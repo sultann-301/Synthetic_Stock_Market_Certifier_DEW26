@@ -1,0 +1,30 @@
+file,check,affected_rows,note
+bars_1m.parquet,OHLC envelope invalid,1282,
+bars_1m.parquet,Nonpositive prices,0,
+bars_1m.parquet,Negative volume,853,
+bars_1m.parquet,Zero volume,0,"Review as a possible no-trade bar, not automatically an error."
+bars_1m.parquet,Unknown run,260,
+bars_1m.parquet,Unknown ticker including history/index,392,
+vendor_daily.csv,OHLC envelope invalid,0,
+vendor_daily.csv,Nonpositive prices,0,
+vendor_daily.csv,Negative volume,0,
+vendor_daily.csv,Zero volume,0,"Review as a possible no-trade bar, not automatically an error."
+vendor_daily.csv,Unknown run,0,
+vendor_daily.csv,Unknown ticker including history/index,0,
+symbols.csv,Ticker differs from uppercase,1,
+symbol_history.csv,Unknown security_id,0,
+sim_runs.json,Annual sigma greater than 1,1,Heuristic unit/outlier flag. Confirm intended units before changing values.
+bars_1m.parquet,Unparseable timestamp,266,
+bars_1m.parquet,Receipt precedes bar start,78,
+bars_1m.parquet,Date absent or nontrading in supplied calendar,11346,
+bars_1m.parquet,"Outside session [open, close)",5475,Assumes timestamps label minute starts; a close-stamped feed requires a different boundary.
+bars_1m.parquet,Timestamp off minute grid,0,
+bars_1m.parquet,Observed day has minute-count mismatch,1352,Only observed run/date/ticker groups; does not infer entirely absent days or listing eligibility.
+bars_1m.parquet,Outside configured run window,0,
+vendor_daily.csv,Outside configured run window,0,
+cross_file,Daily keys absent from one source,128,
+cross_file,Daily open mismatch,182,"Absolute tolerance 0.011; duplicate vendor keys remain visible, no deduplication."
+cross_file,Daily high mismatch,234,"Absolute tolerance 0.011; duplicate vendor keys remain visible, no deduplication."
+cross_file,Daily low mismatch,233,"Absolute tolerance 0.011; duplicate vendor keys remain visible, no deduplication."
+cross_file,Daily close mismatch,201,"Absolute tolerance 0.011; duplicate vendor keys remain visible, no deduplication."
+cross_file,Daily volume mismatch,8694,"Absolute tolerance 0; duplicate vendor keys remain visible, no deduplication."

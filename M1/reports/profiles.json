@@ -1,0 +1,2850 @@
+{
+  "source_directory": "/Users/mws/Downloads/marketsim-pack-v1",
+  "versions": {
+    "pandas": "2.3.1",
+    "numpy": "1.26.4"
+  },
+  "files": [
+    {
+      "file": "bars_1m.parquet",
+      "bytes": 56014037,
+      "sha256": "f4fbee59a002ef3ad48a0f9fc81c554eaf7f839712d7a218bfae6fd6970799bd",
+      "rows": 4276175,
+      "columns": 9,
+      "key": [
+        "run_id",
+        "ticker",
+        "ts"
+      ],
+      "duplicate_rows": 0,
+      "duplicate_key_rows": 30153,
+      "extra_key_rows": 15120,
+      "column_profile": [
+        {
+          "column": "run_id",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 4,
+          "top_values": {
+            "RUN-2025A": 1431358,
+            "RUN-2025B": 1424991,
+            "RUN-2025C": 1419566,
+            "RUN-TEST": 260
+          }
+        },
+        {
+          "column": "ticker",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 33,
+          "top_values": {
+            "BELX": 144633,
+            "LUMX": 144453,
+            "ARVT": 144451,
+            "MARB": 144448,
+            "ISTK": 144435
+          }
+        },
+        {
+          "column": "ts",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 96213,
+          "top_values": {
+            "31/03/2025 10:15": 159,
+            "2025-02-30 10:00:00": 151,
+            "not-a-time": 115,
+            "2025-03-17 12:59:00": 64,
+            "2025-03-06 13:14:00": 63
+          },
+          "first": "2025-01-02 14:30:00+00:00",
+          "last": "2025-06-30 19:59:00+00:00",
+          "invalid_dates": 266
+        },
+        {
+          "column": "open",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 99143,
+          "count": 4276175.0,
+          "mean": 149.36152046396586,
+          "std": 183.4833907361499,
+          "min": 4.81,
+          "1%": 13.74,
+          "25%": 63.54,
+          "50%": 113.11,
+          "75%": 157.54,
+          "99%": 1007.75,
+          "max": 1483.31,
+          "nonfinite": 0
+        },
+        {
+          "column": "high",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 99575,
+          "count": 4276175.0,
+          "mean": 149.51487258589754,
+          "std": 183.6030747629028,
+          "min": 4.84,
+          "1%": 13.75,
+          "25%": 63.59,
+          "50%": 113.25,
+          "75%": 157.75,
+          "99%": 1008.69,
+          "max": 1483.84,
+          "nonfinite": 0
+        },
+        {
+          "column": "low",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 99478,
+          "count": 4276175.0,
+          "mean": 149.20831803422448,
+          "std": 183.3639497524079,
+          "min": 4.8,
+          "1%": 13.72,
+          "25%": 63.48,
+          "50%": 112.97,
+          "75%": 157.35,
+          "99%": 1006.8425999999978,
+          "max": 1482.76,
+          "nonfinite": 0
+        },
+        {
+          "column": "close",
+          "dtype": "float64",
+          "missing": 854,
+          "missing_pct": 0.02,
+          "distinct": 99694,
+          "count": 4275321.0,
+          "mean": 149.35942465138876,
+          "std": 183.47976630087473,
+          "min": 4.81,
+          "1%": 13.74,
+          "25%": 63.54,
+          "50%": 113.11,
+          "75%": 157.54,
+          "99%": 1007.75,
+          "max": 1483.31,
+          "nonfinite": 0
+        },
+        {
+          "column": "volume",
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 124275,
+          "count": 4276175.0,
+          "mean": 8358.851332791572,
+          "std": 25639.98670647565,
+          "min": -47568.0,
+          "1%": 486.0,
+          "25%": 1599.0,
+          "50%": 2825.0,
+          "75%": 5232.0,
+          "99%": 131193.0,
+          "max": 13208790.0,
+          "nonfinite": 0
+        },
+        {
+          "column": "received_at",
+          "dtype": "datetime64[ms, UTC]",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 179463,
+          "top_values": {
+            "2025-06-17 17:00:01+00:00": 53,
+            "2025-06-03 18:49:02+00:00": 51,
+            "2025-04-16 17:20:01+00:00": 51,
+            "2025-03-26 18:04:01+00:00": 50,
+            "2025-04-03 15:20:02+00:00": 50
+          },
+          "first": "2025-01-02 14:31:00+00:00",
+          "last": "2025-06-30 20:28:50+00:00",
+          "invalid_dates": 0
+        }
+      ],
+      "sample": [
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-02 09:30:00",
+          "open": 120.07,
+          "high": 120.08,
+          "low": 119.84,
+          "close": 119.93,
+          "volume": 8570,
+          "received_at": "2025-01-02T14:31:00.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-02 09:31:00",
+          "open": 119.93,
+          "high": 119.98,
+          "low": 119.35,
+          "close": 119.39,
+          "volume": 45001,
+          "received_at": "2025-01-02T14:32:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-02 09:32:00",
+          "open": 119.39,
+          "high": 119.66,
+          "low": 119.3,
+          "close": 119.53,
+          "volume": 5825,
+          "received_at": "2025-01-02T14:33:00.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-02 09:33:00",
+          "open": 119.53,
+          "high": 119.57,
+          "low": 119.23,
+          "close": 119.35,
+          "volume": 8195,
+          "received_at": "2025-01-02T14:34:00.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-02 09:34:00",
+          "open": 119.35,
+          "high": 119.44,
+          "low": 119.33,
+          "close": 119.38,
+          "volume": 5631,
+          "received_at": "2025-01-02T14:35:01.000Z"
+        }
+      ]
+    },
+    {
+      "file": "exchange_calendar.csv",
+      "bytes": 6025,
+      "sha256": "9a14642811a6c8bd51d8e6cce53d06a585624f92628e3d0dc11deeb73bea437c",
+      "rows": 129,
+      "columns": 6,
+      "key": [
+        "date"
+      ],
+      "duplicate_rows": 0,
+      "duplicate_key_rows": 0,
+      "extra_key_rows": 0,
+      "column_profile": [
+        {
+          "column": "date",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 129,
+          "top_values": {
+            "2025-01-02": 1,
+            "2025-04-03": 1,
+            "2025-05-15": 1,
+            "2025-05-14": 1,
+            "2025-05-13": 1
+          },
+          "first": "2025-01-02 00:00:00+00:00",
+          "last": "2025-07-01 00:00:00+00:00",
+          "invalid_dates": 0
+        },
+        {
+          "column": "is_trading_day",
+          "dtype": "bool",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "top_values": {
+            "True": 124,
+            "False": 5
+          }
+        },
+        {
+          "column": "session_open",
+          "dtype": "object",
+          "missing": 5,
+          "missing_pct": 3.876,
+          "distinct": 1,
+          "top_values": {
+            "09:30": 124,
+            "nan": 5
+          }
+        },
+        {
+          "column": "session_close",
+          "dtype": "object",
+          "missing": 5,
+          "missing_pct": 3.876,
+          "distinct": 2,
+          "top_values": {
+            "16:00": 123,
+            "nan": 5,
+            "13:00": 1
+          }
+        },
+        {
+          "column": "timezone",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "America/New_York": 129
+          }
+        },
+        {
+          "column": "note",
+          "dtype": "object",
+          "missing": 123,
+          "missing_pct": 95.3488,
+          "distinct": 6,
+          "top_values": {
+            "nan": 123,
+            "Exchange holiday": 1,
+            "Presidents' Day": 1,
+            "early close": 1,
+            "Good Friday": 1
+          }
+        }
+      ],
+      "sample": [
+        {
+          "date": "2025-01-02",
+          "is_trading_day": true,
+          "session_open": "09:30",
+          "session_close": "16:00",
+          "timezone": "America/New_York",
+          "note": null
+        },
+        {
+          "date": "2025-01-03",
+          "is_trading_day": true,
+          "session_open": "09:30",
+          "session_close": "16:00",
+          "timezone": "America/New_York",
+          "note": null
+        },
+        {
+          "date": "2025-01-06",
+          "is_trading_day": true,
+          "session_open": "09:30",
+          "session_close": "16:00",
+          "timezone": "America/New_York",
+          "note": null
+        },
+        {
+          "date": "2025-01-07",
+          "is_trading_day": true,
+          "session_open": "09:30",
+          "session_close": "16:00",
+          "timezone": "America/New_York",
+          "note": null
+        },
+        {
+          "date": "2025-01-08",
+          "is_trading_day": true,
+          "session_open": "09:30",
+          "session_close": "16:00",
+          "timezone": "America/New_York",
+          "note": null
+        }
+      ]
+    },
+    {
+      "file": "sim_runs.json",
+      "bytes": 5583,
+      "sha256": "0bceb8fd7e5a84e484cd2c4c9f11d08965b5c109d7f368ed5ad343a67dc84fc7",
+      "rows": 4,
+      "columns": 24,
+      "key": [
+        "run_id"
+      ],
+      "duplicate_rows": 0,
+      "duplicate_key_rows": 2,
+      "extra_key_rows": 1,
+      "column_profile": [
+        {
+          "column": "run_id",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 3,
+          "top_values": {
+            "RUN-2025B": 2,
+            "RUN-2025A": 1,
+            "RUN-2025C": 1
+          }
+        },
+        {
+          "column": "config_version",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "top_values": {
+            "1.4.0": 2,
+            "1.4.1": 2
+          }
+        },
+        {
+          "column": "created_at",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "top_values": {
+            "2025-07-02T08:00:00+02:00": 3,
+            "2025-07-03T11:20:00+02:00": 1
+          },
+          "first": "2025-07-02 06:00:00+00:00",
+          "last": "2025-07-03 09:20:00+00:00",
+          "invalid_dates": 0
+        },
+        {
+          "column": "seed",
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 3,
+          "count": 4.0,
+          "mean": 8080851.75,
+          "std": 404220.1425736352,
+          "min": 7737823.0,
+          "1%": 7737823.0,
+          "25%": 7737823.0,
+          "50%": 8031472.0,
+          "75%": 8374500.75,
+          "99%": 8516714.43,
+          "max": 8522640.0,
+          "nonfinite": 0
+        },
+        {
+          "column": "window.start",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "2025-01-02": 4
+          },
+          "first": "2025-01-02 00:00:00+00:00",
+          "last": "2025-01-02 00:00:00+00:00",
+          "invalid_dates": 0
+        },
+        {
+          "column": "window.end",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "2025-06-30": 4
+          },
+          "first": "2025-06-30 00:00:00+00:00",
+          "last": "2025-06-30 00:00:00+00:00",
+          "invalid_dates": 0
+        },
+        {
+          "column": "universe.stocks",
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "count": 4.0,
+          "mean": 30.0,
+          "std": 0.0,
+          "min": 30.0,
+          "1%": 30.0,
+          "25%": 30.0,
+          "50%": 30.0,
+          "75%": 30.0,
+          "99%": 30.0,
+          "max": 30.0,
+          "nonfinite": 0
+        },
+        {
+          "column": "universe.index.ticker",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "INDEX": 4
+          }
+        },
+        {
+          "column": "universe.index.method",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "cap_weighted": 4
+          }
+        },
+        {
+          "column": "universe.index.base_level",
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "count": 4.0,
+          "mean": 1000.0,
+          "std": 0.0,
+          "min": 1000.0,
+          "1%": 1000.0,
+          "25%": 1000.0,
+          "50%": 1000.0,
+          "75%": 1000.0,
+          "99%": 1000.0,
+          "max": 1000.0,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.volatility.sigma_annual",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "count": 4.0,
+          "mean": 4.635,
+          "std": 8.91,
+          "min": 0.18,
+          "1%": 0.18,
+          "25%": 0.18,
+          "50%": 0.18,
+          "75%": 4.635,
+          "99%": 17.465399999999995,
+          "max": 18.0,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.climate.states",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "[\"calm\", \"normal\", \"stressed\"]": 4
+          }
+        },
+        {
+          "column": "parameters.climate.variance_multiplier",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "[0.5, 1.0, 2.8]": 4
+          }
+        },
+        {
+          "column": "parameters.climate.transition_matrix",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "top_values": {
+            "[[0.97, 0.025, 0.005], [0.02, 0.96, 0.02], [0.01, 0.03, 0.96]]": 3,
+            "[[0.95, 0.03, 0.02], [0.015, 0.955, 0.03], [0.005, 0.015, 0.98]]": 1
+          }
+        },
+        {
+          "column": "parameters.news_memory.alpha",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "count": 4.0,
+          "mean": 0.18,
+          "std": 0.17320508075688773,
+          "min": 0.03,
+          "1%": 0.03,
+          "25%": 0.03,
+          "50%": 0.18,
+          "75%": 0.33,
+          "99%": 0.33,
+          "max": 0.33,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.news_memory.beta",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "count": 4.0,
+          "mean": 0.8,
+          "std": 0.0,
+          "min": 0.8,
+          "1%": 0.8,
+          "25%": 0.8,
+          "50%": 0.8,
+          "75%": 0.8,
+          "99%": 0.8,
+          "max": 0.8,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.news_memory.gamma",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "count": 4.0,
+          "mean": 0.3,
+          "std": 0.34641016151377546,
+          "min": 0.0,
+          "1%": 0.0,
+          "25%": 0.0,
+          "50%": 0.3,
+          "75%": 0.6,
+          "99%": 0.6,
+          "max": 0.6,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.intraday.open_boost",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "count": 4.0,
+          "mean": 0.6,
+          "std": 0.6928203230275509,
+          "min": 0.0,
+          "1%": 0.0,
+          "25%": 0.0,
+          "50%": 0.6,
+          "75%": 1.2,
+          "99%": 1.2,
+          "max": 1.2,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.intraday.close_boost",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 2,
+          "count": 4.0,
+          "mean": 0.3,
+          "std": 0.34641016151377546,
+          "min": 0.0,
+          "1%": 0.0,
+          "25%": 0.0,
+          "50%": 0.3,
+          "75%": 0.6,
+          "99%": 0.6,
+          "max": 0.6,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.shocks.distribution",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "student_t": 4
+          }
+        },
+        {
+          "column": "parameters.shocks.df",
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "count": 4.0,
+          "mean": 4.0,
+          "std": 0.0,
+          "min": 4.0,
+          "1%": 4.0,
+          "25%": 4.0,
+          "50%": 4.0,
+          "75%": 4.0,
+          "99%": 4.0,
+          "max": 4.0,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.jumps.rate_per_day",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "count": 4.0,
+          "mean": 0.02,
+          "std": 0.0,
+          "min": 0.02,
+          "1%": 0.02,
+          "25%": 0.02,
+          "50%": 0.02,
+          "75%": 0.02,
+          "99%": 0.02,
+          "max": 0.02,
+          "nonfinite": 0
+        },
+        {
+          "column": "parameters.factors.market_weight",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "top_values": {
+            "[0.12, 0.22, 0.45]": 4
+          }
+        },
+        {
+          "column": "parameters.factors.sector_share",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 1,
+          "count": 4.0,
+          "mean": 0.25,
+          "std": 0.0,
+          "min": 0.25,
+          "1%": 0.25,
+          "25%": 0.25,
+          "50%": 0.25,
+          "75%": 0.25,
+          "99%": 0.25,
+          "max": 0.25,
+          "nonfinite": 0
+        }
+      ],
+      "sample": [
+        {
+          "run_id": "RUN-2025A",
+          "config_version": "1.4.0",
+          "created_at": "2025-07-02T08:00:00+02:00",
+          "seed": 8522640,
+          "window.start": "2025-01-02",
+          "window.end": "2025-06-30",
+          "universe.stocks": 30,
+          "universe.index.ticker": "INDEX",
+          "universe.index.method": "cap_weighted",
+          "universe.index.base_level": 1000,
+          "parameters.volatility.sigma_annual": 0.18,
+          "parameters.climate.states": [
+            "calm",
+            "normal",
+            "stressed"
+          ],
+          "parameters.climate.variance_multiplier": [
+            0.5,
+            1.0,
+            2.8
+          ],
+          "parameters.climate.transition_matrix": [
+            [
+              0.97,
+              0.025,
+              0.005
+            ],
+            [
+              0.02,
+              0.96,
+              0.02
+            ],
+            [
+              0.01,
+              0.03,
+              0.96
+            ]
+          ],
+          "parameters.news_memory.alpha": 0.03,
+          "parameters.news_memory.beta": 0.8,
+          "parameters.news_memory.gamma": 0.6,
+          "parameters.intraday.open_boost": 1.2,
+          "parameters.intraday.close_boost": 0.6,
+          "parameters.shocks.distribution": "student_t",
+          "parameters.shocks.df": 4,
+          "parameters.jumps.rate_per_day": 0.02,
+          "parameters.factors.market_weight": [
+            0.12,
+            0.22,
+            0.45
+          ],
+          "parameters.factors.sector_share": 0.25
+        },
+        {
+          "run_id": "RUN-2025B",
+          "config_version": "1.4.1",
+          "created_at": "2025-07-02T08:00:00+02:00",
+          "seed": 7737823,
+          "window.start": "2025-01-02",
+          "window.end": "2025-06-30",
+          "universe.stocks": 30,
+          "universe.index.ticker": "INDEX",
+          "universe.index.method": "cap_weighted",
+          "universe.index.base_level": 1000,
+          "parameters.volatility.sigma_annual": 0.18,
+          "parameters.climate.states": [
+            "calm",
+            "normal",
+            "stressed"
+          ],
+          "parameters.climate.variance_multiplier": [
+            0.5,
+            1.0,
+            2.8
+          ],
+          "parameters.climate.transition_matrix": [
+            [
+              0.97,
+              0.025,
+              0.005
+            ],
+            [
+              0.02,
+              0.96,
+              0.02
+            ],
+            [
+              0.01,
+              0.03,
+              0.96
+            ]
+          ],
+          "parameters.news_memory.alpha": 0.33,
+          "parameters.news_memory.beta": 0.8,
+          "parameters.news_memory.gamma": 0.0,
+          "parameters.intraday.open_boost": 0.0,
+          "parameters.intraday.close_boost": 0.0,
+          "parameters.shocks.distribution": "student_t",
+          "parameters.shocks.df": 4,
+          "parameters.jumps.rate_per_day": 0.02,
+          "parameters.factors.market_weight": [
+            0.12,
+            0.22,
+            0.45
+          ],
+          "parameters.factors.sector_share": 0.25
+        },
+        {
+          "run_id": "RUN-2025C",
+          "config_version": "1.4.0",
+          "created_at": "2025-07-02T08:00:00+02:00",
+          "seed": 8325121,
+          "window.start": "2025-01-02",
+          "window.end": "2025-06-30",
+          "universe.stocks": 30,
+          "universe.index.ticker": "INDEX",
+          "universe.index.method": "cap_weighted",
+          "universe.index.base_level": 1000,
+          "parameters.volatility.sigma_annual": 18.0,
+          "parameters.climate.states": [
+            "calm",
+            "normal",
+            "stressed"
+          ],
+          "parameters.climate.variance_multiplier": [
+            0.5,
+            1.0,
+            2.8
+          ],
+          "parameters.climate.transition_matrix": [
+            [
+              0.95,
+              0.03,
+              0.02
+            ],
+            [
+              0.015,
+              0.955,
+              0.03
+            ],
+            [
+              0.005,
+              0.015,
+              0.98
+            ]
+          ],
+          "parameters.news_memory.alpha": 0.03,
+          "parameters.news_memory.beta": 0.8,
+          "parameters.news_memory.gamma": 0.6,
+          "parameters.intraday.open_boost": 1.2,
+          "parameters.intraday.close_boost": 0.6,
+          "parameters.shocks.distribution": "student_t",
+          "parameters.shocks.df": 4,
+          "parameters.jumps.rate_per_day": 0.02,
+          "parameters.factors.market_weight": [
+            0.12,
+            0.22,
+            0.45
+          ],
+          "parameters.factors.sector_share": 0.25
+        },
+        {
+          "run_id": "RUN-2025B",
+          "config_version": "1.4.1",
+          "created_at": "2025-07-03T11:20:00+02:00",
+          "seed": 7737823,
+          "window.start": "2025-01-02",
+          "window.end": "2025-06-30",
+          "universe.stocks": 30,
+          "universe.index.ticker": "INDEX",
+          "universe.index.method": "cap_weighted",
+          "universe.index.base_level": 1000,
+          "parameters.volatility.sigma_annual": 0.18,
+          "parameters.climate.states": [
+            "calm",
+            "normal",
+            "stressed"
+          ],
+          "parameters.climate.variance_multiplier": [
+            0.5,
+            1.0,
+            2.8
+          ],
+          "parameters.climate.transition_matrix": [
+            [
+              0.97,
+              0.025,
+              0.005
+            ],
+            [
+              0.02,
+              0.96,
+              0.02
+            ],
+            [
+              0.01,
+              0.03,
+              0.96
+            ]
+          ],
+          "parameters.news_memory.alpha": 0.33,
+          "parameters.news_memory.beta": 0.8,
+          "parameters.news_memory.gamma": 0.0,
+          "parameters.intraday.open_boost": 0.0,
+          "parameters.intraday.close_boost": 0.0,
+          "parameters.shocks.distribution": "student_t",
+          "parameters.shocks.df": 4,
+          "parameters.jumps.rate_per_day": 0.02,
+          "parameters.factors.market_weight": [
+            0.12,
+            0.22,
+            0.45
+          ],
+          "parameters.factors.sector_share": 0.25
+        }
+      ]
+    },
+    {
+      "file": "symbol_history.csv",
+      "bytes": 194,
+      "sha256": "0c11d928e30189259c9c8139eb3da4376dbaca67aadedcf569c73d049c58819e",
+      "rows": 3,
+      "columns": 5,
+      "key": [
+        "security_id",
+        "change_type",
+        "effective_date"
+      ],
+      "duplicate_rows": 0,
+      "duplicate_key_rows": 0,
+      "extra_key_rows": 0,
+      "column_profile": [
+        {
+          "column": "security_id",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 3,
+          "top_values": {
+            "SEC017": 1,
+            "SEC022": 1,
+            "SEC010": 1
+          }
+        },
+        {
+          "column": "change_type",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 3,
+          "top_values": {
+            "ticker": 1,
+            "sector": 1,
+            "shares_outstanding": 1
+          }
+        },
+        {
+          "column": "old_value",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 3,
+          "top_values": {
+            "ORBT": 1,
+            "Energy": 1,
+            "207000000": 1
+          }
+        },
+        {
+          "column": "new_value",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 3,
+          "top_values": {
+            "ORBX": 1,
+            "Technology": 1,
+            "414000000": 1
+          }
+        },
+        {
+          "column": "effective_date",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 3,
+          "top_values": {
+            "2025-03-17": 1,
+            "2025-05-01": 1,
+            "2025-04-01": 1
+          },
+          "first": "2025-03-17 00:00:00+00:00",
+          "last": "2025-05-01 00:00:00+00:00",
+          "invalid_dates": 0
+        }
+      ],
+      "sample": [
+        {
+          "security_id": "SEC017",
+          "change_type": "ticker",
+          "old_value": "ORBT",
+          "new_value": "ORBX",
+          "effective_date": "2025-03-17"
+        },
+        {
+          "security_id": "SEC022",
+          "change_type": "sector",
+          "old_value": "Energy",
+          "new_value": "Technology",
+          "effective_date": "2025-05-01"
+        },
+        {
+          "security_id": "SEC010",
+          "change_type": "shares_outstanding",
+          "old_value": "207000000",
+          "new_value": "414000000",
+          "effective_date": "2025-04-01"
+        }
+      ]
+    },
+    {
+      "file": "symbols.csv",
+      "bytes": 1944,
+      "sha256": "61ed3cf3d83fe03999276459bc1dfba81e8c8027d4de46978edba831658e7ca9",
+      "rows": 31,
+      "columns": 7,
+      "key": [
+        "security_id"
+      ],
+      "duplicate_rows": 0,
+      "duplicate_key_rows": 2,
+      "extra_key_rows": 1,
+      "column_profile": [
+        {
+          "column": "security_id",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 30,
+          "top_values": {
+            "SEC009": 2,
+            "SEC001": 1,
+            "SEC017": 1,
+            "SEC029": 1,
+            "SEC028": 1
+          }
+        },
+        {
+          "column": "ticker",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 31,
+          "top_values": {
+            "ARVT": 1,
+            "ORBX": 1,
+            "DOVV": 1,
+            "CELK": 1,
+            "BRIS": 1
+          }
+        },
+        {
+          "column": "company_name",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 31,
+          "top_values": {
+            "Arvon Systems": 1,
+            "Quaon Industries": 1,
+            "Dovia Brands": 1,
+            "Celon Industries": 1,
+            "Briia Energy": 1
+          }
+        },
+        {
+          "column": "sector",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 7,
+          "top_values": {
+            "Healthcare": 6,
+            "Financials": 5,
+            "Energy": 5,
+            "Industrials": 5,
+            "Consumer": 5
+          }
+        },
+        {
+          "column": "listing_date",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 30,
+          "top_values": {
+            "2022-09-03": 2,
+            "2019-01-03": 1,
+            "2020-05-03": 1,
+            "2025-03-03": 1,
+            "2021-04-03": 1
+          },
+          "first": "2019-01-03 00:00:00+00:00",
+          "last": "2025-05-12 00:00:00+00:00",
+          "invalid_dates": 0
+        },
+        {
+          "column": "delisting_date",
+          "dtype": "object",
+          "missing": 30,
+          "missing_pct": 96.7742,
+          "distinct": 1,
+          "top_values": {
+            "nan": 30,
+            "2025-04-30": 1
+          },
+          "first": "2025-04-30 00:00:00+00:00",
+          "last": "2025-04-30 00:00:00+00:00",
+          "invalid_dates": 0
+        },
+        {
+          "column": "shares_outstanding",
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 30,
+          "count": 31.0,
+          "mean": 422322580.6451613,
+          "std": 247761900.09722027,
+          "min": 41000000.0,
+          "1%": 49400000.0,
+          "25%": 219000000.0,
+          "50%": 410000000.0,
+          "75%": 665000000.0,
+          "99%": 876300000.0,
+          "max": 891000000.0,
+          "nonfinite": 0
+        }
+      ],
+      "sample": [
+        {
+          "security_id": "SEC001",
+          "ticker": "ARVT",
+          "company_name": "Arvon Systems",
+          "sector": "Technology",
+          "listing_date": "2019-01-03",
+          "delisting_date": null,
+          "shares_outstanding": 772000000
+        },
+        {
+          "security_id": "SEC002",
+          "ticker": "BELX",
+          "company_name": "Belia Capital",
+          "sector": "Financials",
+          "listing_date": "2020-02-03",
+          "delisting_date": null,
+          "shares_outstanding": 193000000
+        },
+        {
+          "security_id": "SEC003",
+          "ticker": "CORB",
+          "company_name": "Coron Therapeutics",
+          "sector": "Healthcare",
+          "listing_date": "2021-03-03",
+          "delisting_date": null,
+          "shares_outstanding": 660000000
+        },
+        {
+          "security_id": "SEC004",
+          "ticker": "DALN",
+          "company_name": "Dalia Energy",
+          "sector": "Energy",
+          "listing_date": "2022-04-03",
+          "delisting_date": null,
+          "shares_outstanding": 192000000
+        },
+        {
+          "security_id": "SEC005",
+          "ticker": "ERTL",
+          "company_name": "Erton Industries",
+          "sector": "Industrials",
+          "listing_date": "2023-05-03",
+          "delisting_date": null,
+          "shares_outstanding": 141000000
+        }
+      ]
+    },
+    {
+      "file": "vendor_daily.csv",
+      "bytes": 643576,
+      "sha256": "07d9b4f535c62b5a28480be0bc641fb1cd45330cc0074c65d6c2a79ebf9ec33d",
+      "rows": 10831,
+      "columns": 8,
+      "key": [
+        "run_id",
+        "date",
+        "ticker"
+      ],
+      "duplicate_rows": 0,
+      "duplicate_key_rows": 0,
+      "extra_key_rows": 0,
+      "column_profile": [
+        {
+          "column": "run_id",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 3,
+          "top_values": {
+            "RUN-2025C": 3614,
+            "RUN-2025A": 3612,
+            "RUN-2025B": 3605
+          }
+        },
+        {
+          "column": "date",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 123,
+          "top_values": {
+            "2025-04-01": 90,
+            "2025-03-28": 90,
+            "2025-04-24": 90,
+            "2025-04-17": 90,
+            "2025-04-15": 90
+          },
+          "first": "2025-01-02 00:00:00+00:00",
+          "last": "2025-06-30 00:00:00+00:00",
+          "invalid_dates": 0
+        },
+        {
+          "column": "ticker",
+          "dtype": "object",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 32,
+          "top_values": {
+            "PYRM": 368,
+            "GALR": 368,
+            "ORBL": 368,
+            "LUMX": 367,
+            "INDEX": 367
+          }
+        },
+        {
+          "column": "open",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 8535,
+          "count": 10831.0,
+          "mean": 145.7795097405595,
+          "std": 179.80596399109774,
+          "min": 4.92,
+          "1%": 13.71,
+          "25%": 63.56,
+          "50%": 113.18,
+          "75%": 157.76,
+          "99%": 1003.8320000000007,
+          "max": 1477.49,
+          "nonfinite": 0
+        },
+        {
+          "column": "high",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 8501,
+          "count": 10831.0,
+          "mean": 149.03126304127045,
+          "std": 183.0003008400924,
+          "min": 5.11,
+          "1%": 13.98,
+          "25%": 64.635,
+          "50%": 115.95,
+          "75%": 161.59,
+          "99%": 1031.6390000000033,
+          "max": 1483.84,
+          "nonfinite": 0
+        },
+        {
+          "column": "low",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 8429,
+          "count": 10831.0,
+          "mean": 142.5587683501062,
+          "std": 176.75878149595405,
+          "min": 4.8,
+          "1%": 13.506,
+          "25%": 62.474999999999994,
+          "50%": 110.49,
+          "75%": 153.59,
+          "99%": 991.1090000000005,
+          "max": 1459.62,
+          "nonfinite": 0
+        },
+        {
+          "column": "close",
+          "dtype": "float64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 8492,
+          "count": 10831.0,
+          "mean": 145.71553596159174,
+          "std": 179.8711972783512,
+          "min": 4.9,
+          "1%": 13.71,
+          "25%": 63.565,
+          "50%": 113.05,
+          "75%": 157.74,
+          "99%": 1004.4220000000007,
+          "max": 1474.82,
+          "nonfinite": 0
+        },
+        {
+          "column": "volume",
+          "dtype": "int64",
+          "missing": 0,
+          "missing_pct": 0.0,
+          "distinct": 10730,
+          "count": 10831.0,
+          "mean": 3232363.954851814,
+          "std": 8591558.220005965,
+          "min": 4925.0,
+          "1%": 9091.5,
+          "25%": 844002.0,
+          "50%": 1454426.0,
+          "75%": 2210787.5,
+          "99%": 48674583.900000006,
+          "max": 61330322.0,
+          "nonfinite": 0
+        }
+      ],
+      "sample": [
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "ARVT",
+          "open": 120.07,
+          "high": 121.52,
+          "low": 118.48,
+          "close": 120.76,
+          "volume": 2368997
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "BELX",
+          "open": 193.42,
+          "high": 194.18,
+          "low": 186.43,
+          "close": 189.55,
+          "volume": 959657
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "CORB",
+          "open": 82.26,
+          "high": 83.09,
+          "low": 80.6,
+          "close": 81.45,
+          "volume": 1713124
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "DALN",
+          "open": 157.74,
+          "high": 157.92,
+          "low": 152.09,
+          "close": 152.21,
+          "volume": 8944991
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "ERTL",
+          "open": 116.69,
+          "high": 116.93,
+          "low": 114.04,
+          "close": 115.88,
+          "volume": 1478774
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "file": "bars_1m.parquet",
+      "check": "OHLC envelope invalid",
+      "affected_rows": 1282,
+      "note": "",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-06 12:13:00",
+          "open": 119.65,
+          "high": 119.38,
+          "low": 119.73,
+          "close": 119.41,
+          "volume": 12286,
+          "received_at": "2025-01-06T17:14:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-13 15:12:00",
+          "open": 138.32,
+          "high": 138.28,
+          "low": 138.99,
+          "close": 138.77,
+          "volume": 10532,
+          "received_at": "2025-01-13T20:13:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-14 13:01:00",
+          "open": 143.6,
+          "high": 143.47,
+          "low": 143.7,
+          "close": 143.51,
+          "volume": 2415,
+          "received_at": "2025-01-14T18:02:00.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-03 15:21:00",
+          "open": 134.09,
+          "high": 133.79,
+          "low": 134.32,
+          "close": 133.87,
+          "volume": 4673,
+          "received_at": "2025-02-03T20:22:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-06 09:47:00",
+          "open": 144.27,
+          "high": 144.06,
+          "low": 144.4,
+          "close": 144.11,
+          "volume": 6361,
+          "received_at": "2025-02-06T14:48:01.000Z"
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Nonpositive prices",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Negative volume",
+      "affected_rows": 853,
+      "note": "",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-14 15:36:00",
+          "open": 137.56,
+          "high": 137.7,
+          "low": 137.01,
+          "close": 137.21,
+          "volume": -5552,
+          "received_at": "2025-01-14T20:37:00.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-23 14:25:00",
+          "open": 142.9,
+          "high": 144.21,
+          "low": 142.33,
+          "close": 143.74,
+          "volume": -11889,
+          "received_at": "2025-01-23T19:26:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-18 11:14:00",
+          "open": 98.36,
+          "high": 98.38,
+          "low": 98.12,
+          "close": 98.29,
+          "volume": -2367,
+          "received_at": "2025-02-18T16:15:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-03-14 10:30:00",
+          "open": 114.44,
+          "high": 114.7,
+          "low": 114.36,
+          "close": 114.61,
+          "volume": -8704,
+          "received_at": "2025-03-14T14:31:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-05-15 14:10:00",
+          "open": 93.59,
+          "high": 93.78,
+          "low": 93.52,
+          "close": 93.75,
+          "volume": -4554,
+          "received_at": "2025-05-15T18:11:01.000Z"
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Zero volume",
+      "affected_rows": 0,
+      "note": "Review as a possible no-trade bar, not automatically an error.",
+      "examples": []
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Unknown run",
+      "affected_rows": 260,
+      "note": "",
+      "examples": [
+        {
+          "run_id": "RUN-TEST",
+          "ticker": "BELX",
+          "ts": "2025-01-07 09:30:00",
+          "open": 207.24,
+          "high": 208.56,
+          "low": 207.07,
+          "close": 207.9,
+          "volume": 4852,
+          "received_at": "2025-01-07T14:31:01.000Z"
+        },
+        {
+          "run_id": "RUN-TEST",
+          "ticker": "BELX",
+          "ts": "2025-01-07 09:33:00",
+          "open": 207.24,
+          "high": 208.56,
+          "low": 207.07,
+          "close": 207.9,
+          "volume": 4852,
+          "received_at": "2025-01-07T14:34:01.000Z"
+        },
+        {
+          "run_id": "RUN-TEST",
+          "ticker": "BELX",
+          "ts": "2025-01-07 09:36:00",
+          "open": 207.24,
+          "high": 208.56,
+          "low": 207.07,
+          "close": 207.9,
+          "volume": 4852,
+          "received_at": "2025-01-07T14:37:01.000Z"
+        },
+        {
+          "run_id": "RUN-TEST",
+          "ticker": "BELX",
+          "ts": "2025-01-07 09:39:00",
+          "open": 207.24,
+          "high": 208.56,
+          "low": 207.07,
+          "close": 207.9,
+          "volume": 4852,
+          "received_at": "2025-01-07T14:40:01.000Z"
+        },
+        {
+          "run_id": "RUN-TEST",
+          "ticker": "BELX",
+          "ts": "2025-01-07 09:42:00",
+          "open": 207.24,
+          "high": 208.56,
+          "low": 207.07,
+          "close": 207.9,
+          "volume": 4852,
+          "received_at": "2025-01-07T14:43:01.000Z"
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Unknown ticker including history/index",
+      "affected_rows": 392,
+      "note": "",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ZZZT",
+          "ts": "2025-03-17 09:30:00",
+          "open": 119.24,
+          "high": 119.31,
+          "low": 119.24,
+          "close": 119.29,
+          "volume": 9869,
+          "received_at": "2025-03-17T13:31:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ZZZT",
+          "ts": "2025-03-17 09:31:00",
+          "open": 119.24,
+          "high": 119.31,
+          "low": 119.24,
+          "close": 119.29,
+          "volume": 9869,
+          "received_at": "2025-03-17T13:32:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ZZZT",
+          "ts": "2025-03-17 09:32:00",
+          "open": 119.24,
+          "high": 119.31,
+          "low": 119.24,
+          "close": 119.29,
+          "volume": 9869,
+          "received_at": "2025-03-17T13:33:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ZZZT",
+          "ts": "2025-03-17 09:33:00",
+          "open": 119.24,
+          "high": 119.31,
+          "low": 119.24,
+          "close": 119.29,
+          "volume": 9869,
+          "received_at": "2025-03-17T13:34:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ZZZT",
+          "ts": "2025-03-17 09:34:00",
+          "open": 119.24,
+          "high": 119.31,
+          "low": 119.24,
+          "close": 119.29,
+          "volume": 9869,
+          "received_at": "2025-03-17T13:35:02.000Z"
+        }
+      ]
+    },
+    {
+      "file": "vendor_daily.csv",
+      "check": "OHLC envelope invalid",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "vendor_daily.csv",
+      "check": "Nonpositive prices",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "vendor_daily.csv",
+      "check": "Negative volume",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "vendor_daily.csv",
+      "check": "Zero volume",
+      "affected_rows": 0,
+      "note": "Review as a possible no-trade bar, not automatically an error.",
+      "examples": []
+    },
+    {
+      "file": "vendor_daily.csv",
+      "check": "Unknown run",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "vendor_daily.csv",
+      "check": "Unknown ticker including history/index",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "symbols.csv",
+      "check": "Ticker differs from uppercase",
+      "affected_rows": 1,
+      "note": "",
+      "examples": [
+        {
+          "security_id": "SEC009",
+          "ticker": "istk",
+          "company_name": "ISTON THERAPEUTICS",
+          "sector": "Healthcare",
+          "listing_date": "2022-09-03",
+          "delisting_date": null,
+          "shares_outstanding": 320000000
+        }
+      ]
+    },
+    {
+      "file": "symbol_history.csv",
+      "check": "Unknown security_id",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "sim_runs.json",
+      "check": "Annual sigma greater than 1",
+      "affected_rows": 1,
+      "note": "Heuristic unit/outlier flag. Confirm intended units before changing values.",
+      "examples": [
+        {
+          "run_id": "RUN-2025C",
+          "config_version": "1.4.0",
+          "created_at": "2025-07-02T08:00:00+02:00",
+          "seed": 8325121,
+          "window.start": "2025-01-02",
+          "window.end": "2025-06-30",
+          "universe.stocks": 30,
+          "universe.index.ticker": "INDEX",
+          "universe.index.method": "cap_weighted",
+          "universe.index.base_level": 1000,
+          "parameters.volatility.sigma_annual": 18.0,
+          "parameters.climate.states": [
+            "calm",
+            "normal",
+            "stressed"
+          ],
+          "parameters.climate.variance_multiplier": [
+            0.5,
+            1.0,
+            2.8
+          ],
+          "parameters.climate.transition_matrix": [
+            [
+              0.95,
+              0.03,
+              0.02
+            ],
+            [
+              0.015,
+              0.955,
+              0.03
+            ],
+            [
+              0.005,
+              0.015,
+              0.98
+            ]
+          ],
+          "parameters.news_memory.alpha": 0.03,
+          "parameters.news_memory.beta": 0.8,
+          "parameters.news_memory.gamma": 0.6,
+          "parameters.intraday.open_boost": 1.2,
+          "parameters.intraday.close_boost": 0.6,
+          "parameters.shocks.distribution": "student_t",
+          "parameters.shocks.df": 4,
+          "parameters.jumps.rate_per_day": 0.02,
+          "parameters.factors.market_weight": [
+            0.12,
+            0.22,
+            0.45
+          ],
+          "parameters.factors.sector_share": 0.25
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Unparseable timestamp",
+      "affected_rows": 266,
+      "note": "",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "not-a-time",
+          "open": 115.75,
+          "high": 115.75,
+          "low": 115.7,
+          "close": 115.74,
+          "volume": 2411,
+          "received_at": "2025-03-24T16:15:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-30 10:00:00",
+          "open": 105.8,
+          "high": 105.98,
+          "low": 105.79,
+          "close": 105.91,
+          "volume": 8326,
+          "received_at": "2025-05-09T16:34:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "not-a-time",
+          "open": 115.67,
+          "high": 115.7,
+          "low": 115.64,
+          "close": 115.69,
+          "volume": 2184,
+          "received_at": "2025-06-05T17:30:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "BELX",
+          "ts": "2025-02-30 10:00:00",
+          "open": 183.56,
+          "high": 183.6,
+          "low": 183.14,
+          "close": 183.15,
+          "volume": 4650,
+          "received_at": "2025-02-07T16:02:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "BELX",
+          "ts": "2025-02-30 10:00:00",
+          "open": 144.2,
+          "high": 144.24,
+          "low": 144.15,
+          "close": 144.16,
+          "volume": 4336,
+          "received_at": "2025-04-22T19:23:01.000Z"
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Receipt precedes bar start",
+      "affected_rows": 78,
+      "note": "",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "31/03/2025 10:15",
+          "open": 134.22,
+          "high": 134.33,
+          "low": 133.73,
+          "close": 133.83,
+          "volume": 10727,
+          "received_at": "2025-02-04T19:05:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "DALN",
+          "ts": "31/03/2025 10:15",
+          "open": 181.95,
+          "high": 183.1,
+          "low": 181.94,
+          "close": 182.5,
+          "volume": 22583,
+          "received_at": "2025-01-29T16:29:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "GALR",
+          "ts": "31/03/2025 10:15",
+          "open": 20.61,
+          "high": 20.63,
+          "low": 20.57,
+          "close": 20.58,
+          "volume": 2780,
+          "received_at": "2025-01-09T18:45:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "GALR",
+          "ts": "31/03/2025 10:15",
+          "open": 17.2,
+          "high": 17.2,
+          "low": 17.17,
+          "close": 17.18,
+          "volume": 7179,
+          "received_at": "2025-02-28T15:32:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "HALS",
+          "ts": "31/03/2025 10:15",
+          "open": 60.15,
+          "high": 60.24,
+          "low": 60.15,
+          "close": 60.2,
+          "volume": 4523,
+          "received_at": "2025-01-03T16:42:01.000Z"
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Date absent or nontrading in supplied calendar",
+      "affected_rows": 11346,
+      "note": "",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-20 09:30:00",
+          "open": 146.42,
+          "high": 147.5,
+          "low": 146.36,
+          "close": 146.95,
+          "volume": 4122,
+          "received_at": "2025-01-20T14:31:00.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-20 09:31:00",
+          "open": 146.95,
+          "high": 148.09,
+          "low": 146.55,
+          "close": 148.09,
+          "volume": 22653,
+          "received_at": "2025-01-20T14:32:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-20 09:32:00",
+          "open": 148.09,
+          "high": 148.59,
+          "low": 147.51,
+          "close": 148.23,
+          "volume": 5526,
+          "received_at": "2025-01-20T14:33:01.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-20 09:33:00",
+          "open": 148.23,
+          "high": 149.04,
+          "low": 147.99,
+          "close": 148.64,
+          "volume": 4452,
+          "received_at": "2025-01-20T14:34:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-01-20 09:34:00",
+          "open": 148.64,
+          "high": 149.12,
+          "low": 147.34,
+          "close": 147.93,
+          "volume": 5270,
+          "received_at": "2025-01-20T14:35:02.000Z"
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Outside session [open, close)",
+      "affected_rows": 5475,
+      "note": "Assumes timestamps label minute starts; a close-stamped feed requires a different boundary.",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-04 09:25:00",
+          "open": 135.45,
+          "high": 135.61,
+          "low": 135.15,
+          "close": 135.45,
+          "volume": 6018,
+          "received_at": "2025-02-04T14:26:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-04 09:26:00",
+          "open": 135.45,
+          "high": 135.61,
+          "low": 135.15,
+          "close": 135.45,
+          "volume": 6018,
+          "received_at": "2025-02-04T14:27:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-04 09:27:00",
+          "open": 135.45,
+          "high": 135.61,
+          "low": 135.15,
+          "close": 135.45,
+          "volume": 6018,
+          "received_at": "2025-02-04T14:28:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-04 09:28:00",
+          "open": 135.45,
+          "high": 135.61,
+          "low": 135.15,
+          "close": 135.45,
+          "volume": 6018,
+          "received_at": "2025-02-04T14:29:02.000Z"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "ticker": "ARVT",
+          "ts": "2025-02-04 09:29:00",
+          "open": 135.45,
+          "high": 135.61,
+          "low": 135.15,
+          "close": 135.45,
+          "volume": 6018,
+          "received_at": "2025-02-04T14:30:02.000Z"
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Timestamp off minute grid",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Observed day has minute-count mismatch",
+      "affected_rows": 1352,
+      "note": "Only observed run/date/ticker groups; does not infer entirely absent days or listing eligibility.",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "HALS",
+          "open": 58.93,
+          "high": 59.94,
+          "low": 58.62,
+          "close": 59.51,
+          "volume": 2340824,
+          "rows": 390,
+          "unique_minutes": 389,
+          "expected_minutes": 390.0,
+          "missing_minutes": 1.0
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "INDEX",
+          "open": 1000.0,
+          "high": 1001.57,
+          "low": 979.79,
+          "close": 988.68,
+          "volume": 47445099,
+          "rows": 389,
+          "unique_minutes": 388,
+          "expected_minutes": 390.0,
+          "missing_minutes": 2.0
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "MARB",
+          "open": 146.3,
+          "high": 146.98,
+          "low": 139.92,
+          "close": 140.57,
+          "volume": 1654288,
+          "rows": 389,
+          "unique_minutes": 389,
+          "expected_minutes": 390.0,
+          "missing_minutes": 1.0
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-03",
+          "ticker": "ARVT",
+          "open": 120.98,
+          "high": 124.41,
+          "low": 120.52,
+          "close": 121.43,
+          "volume": 2364917,
+          "rows": 390,
+          "unique_minutes": 389,
+          "expected_minutes": 390.0,
+          "missing_minutes": 1.0
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-03",
+          "ticker": "HALS",
+          "open": 59.5,
+          "high": 61.2,
+          "low": 59.48,
+          "close": 61.16,
+          "volume": 2382401,
+          "rows": 393,
+          "unique_minutes": 389,
+          "expected_minutes": 390.0,
+          "missing_minutes": 1.0
+        }
+      ]
+    },
+    {
+      "file": "bars_1m.parquet",
+      "check": "Outside configured run window",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "vendor_daily.csv",
+      "check": "Outside configured run window",
+      "affected_rows": 0,
+      "note": "",
+      "examples": []
+    },
+    {
+      "file": "cross_file",
+      "check": "Daily keys absent from one source",
+      "affected_rows": 128,
+      "note": "",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-09",
+          "ticker": "XERN",
+          "open_bars": 17.46,
+          "high_bars": 18.78,
+          "low_bars": 17.37,
+          "close_bars": 18.76,
+          "volume_bars": 2628145,
+          "rows": 390,
+          "unique_minutes": 389,
+          "expected_minutes": 390.0,
+          "missing_minutes": 1.0,
+          "open_vendor": null,
+          "high_vendor": null,
+          "low_vendor": null,
+          "close_vendor": null,
+          "volume_vendor": null,
+          "_merge": "left_only"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-17",
+          "ticker": "ERTL",
+          "open_bars": 93.45,
+          "high_bars": 109.11,
+          "low_bars": 92.63,
+          "close_bars": 106.7,
+          "volume_bars": 1526847,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": null,
+          "high_vendor": null,
+          "low_vendor": null,
+          "close_vendor": null,
+          "volume_vendor": null,
+          "_merge": "left_only"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-20",
+          "ticker": "ARVT",
+          "open_bars": 146.42,
+          "high_bars": 156.29,
+          "low_bars": 143.95,
+          "close_bars": 155.56,
+          "volume_bars": 2231911,
+          "rows": 392,
+          "unique_minutes": 390,
+          "expected_minutes": null,
+          "missing_minutes": null,
+          "open_vendor": null,
+          "high_vendor": null,
+          "low_vendor": null,
+          "close_vendor": null,
+          "volume_vendor": null,
+          "_merge": "left_only"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-20",
+          "ticker": "ASTR",
+          "open_bars": 138.13,
+          "high_bars": 158.43,
+          "low_bars": 133.46,
+          "close_bars": 156.21,
+          "volume_bars": 1661061,
+          "rows": 392,
+          "unique_minutes": 390,
+          "expected_minutes": null,
+          "missing_minutes": null,
+          "open_vendor": null,
+          "high_vendor": null,
+          "low_vendor": null,
+          "close_vendor": null,
+          "volume_vendor": null,
+          "_merge": "left_only"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-20",
+          "ticker": "BELX",
+          "open_bars": 195.48,
+          "high_bars": 217.51,
+          "low_bars": 194.5,
+          "close_bars": 217.01,
+          "volume_bars": 936720,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": null,
+          "missing_minutes": null,
+          "open_vendor": null,
+          "high_vendor": null,
+          "low_vendor": null,
+          "close_vendor": null,
+          "volume_vendor": null,
+          "_merge": "left_only"
+        }
+      ]
+    },
+    {
+      "file": "cross_file",
+      "check": "Daily open mismatch",
+      "affected_rows": 182,
+      "note": "Absolute tolerance 0.011; duplicate vendor keys remain visible, no deduplication.",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "JORV",
+          "open_bars": 455.96,
+          "high_bars": 455.97,
+          "low_bars": 443.35,
+          "close_bars": 444.6,
+          "volume_bars": 363543,
+          "rows": 392,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 227.98,
+          "high_vendor": 227.98,
+          "low_vendor": 221.68,
+          "close_vendor": 222.3,
+          "volume_vendor": 724314.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-03",
+          "ticker": "JORV",
+          "open_bars": 445.23,
+          "high_bars": 453.67,
+          "low_bars": 444.62,
+          "close_bars": 449.13,
+          "volume_bars": 370577,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 222.62,
+          "high_vendor": 226.84,
+          "low_vendor": 222.31,
+          "close_vendor": 224.56,
+          "volume_vendor": 736568.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-06",
+          "ticker": "JORV",
+          "open_bars": 446.78,
+          "high_bars": 447.57,
+          "low_bars": 439.99,
+          "close_bars": 443.04,
+          "volume_bars": 391493,
+          "rows": 393,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 223.39,
+          "high_vendor": 223.78,
+          "low_vendor": 220.0,
+          "close_vendor": 221.52,
+          "volume_vendor": 776750.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-07",
+          "ticker": "JORV",
+          "open_bars": 444.94,
+          "high_bars": 445.42,
+          "low_bars": 416.92,
+          "close_bars": 429.54,
+          "volume_bars": 398652,
+          "rows": 390,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 222.47,
+          "high_vendor": 222.71,
+          "low_vendor": 208.46,
+          "close_vendor": 214.77,
+          "volume_vendor": 802812.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-08",
+          "ticker": "JORV",
+          "open_bars": 426.32,
+          "high_bars": 445.75,
+          "low_bars": 416.99,
+          "close_bars": 426.09,
+          "volume_bars": 382426,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 213.16,
+          "high_vendor": 222.88,
+          "low_vendor": 208.5,
+          "close_vendor": 213.04,
+          "volume_vendor": 763798.0,
+          "_merge": "both"
+        }
+      ]
+    },
+    {
+      "file": "cross_file",
+      "check": "Daily high mismatch",
+      "affected_rows": 234,
+      "note": "Absolute tolerance 0.011; duplicate vendor keys remain visible, no deduplication.",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "JORV",
+          "open_bars": 455.96,
+          "high_bars": 455.97,
+          "low_bars": 443.35,
+          "close_bars": 444.6,
+          "volume_bars": 363543,
+          "rows": 392,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 227.98,
+          "high_vendor": 227.98,
+          "low_vendor": 221.68,
+          "close_vendor": 222.3,
+          "volume_vendor": 724314.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-03",
+          "ticker": "JORV",
+          "open_bars": 445.23,
+          "high_bars": 453.67,
+          "low_bars": 444.62,
+          "close_bars": 449.13,
+          "volume_bars": 370577,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 222.62,
+          "high_vendor": 226.84,
+          "low_vendor": 222.31,
+          "close_vendor": 224.56,
+          "volume_vendor": 736568.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-06",
+          "ticker": "JORV",
+          "open_bars": 446.78,
+          "high_bars": 447.57,
+          "low_bars": 439.99,
+          "close_bars": 443.04,
+          "volume_bars": 391493,
+          "rows": 393,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 223.39,
+          "high_vendor": 223.78,
+          "low_vendor": 220.0,
+          "close_vendor": 221.52,
+          "volume_vendor": 776750.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-07",
+          "ticker": "JORV",
+          "open_bars": 444.94,
+          "high_bars": 445.42,
+          "low_bars": 416.92,
+          "close_bars": 429.54,
+          "volume_bars": 398652,
+          "rows": 390,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 222.47,
+          "high_vendor": 222.71,
+          "low_vendor": 208.46,
+          "close_vendor": 214.77,
+          "volume_vendor": 802812.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-08",
+          "ticker": "JORV",
+          "open_bars": 426.32,
+          "high_bars": 445.75,
+          "low_bars": 416.99,
+          "close_bars": 426.09,
+          "volume_bars": 382426,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 213.16,
+          "high_vendor": 222.88,
+          "low_vendor": 208.5,
+          "close_vendor": 213.04,
+          "volume_vendor": 763798.0,
+          "_merge": "both"
+        }
+      ]
+    },
+    {
+      "file": "cross_file",
+      "check": "Daily low mismatch",
+      "affected_rows": 233,
+      "note": "Absolute tolerance 0.011; duplicate vendor keys remain visible, no deduplication.",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "JORV",
+          "open_bars": 455.96,
+          "high_bars": 455.97,
+          "low_bars": 443.35,
+          "close_bars": 444.6,
+          "volume_bars": 363543,
+          "rows": 392,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 227.98,
+          "high_vendor": 227.98,
+          "low_vendor": 221.68,
+          "close_vendor": 222.3,
+          "volume_vendor": 724314.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-03",
+          "ticker": "JORV",
+          "open_bars": 445.23,
+          "high_bars": 453.67,
+          "low_bars": 444.62,
+          "close_bars": 449.13,
+          "volume_bars": 370577,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 222.62,
+          "high_vendor": 226.84,
+          "low_vendor": 222.31,
+          "close_vendor": 224.56,
+          "volume_vendor": 736568.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-06",
+          "ticker": "JORV",
+          "open_bars": 446.78,
+          "high_bars": 447.57,
+          "low_bars": 439.99,
+          "close_bars": 443.04,
+          "volume_bars": 391493,
+          "rows": 393,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 223.39,
+          "high_vendor": 223.78,
+          "low_vendor": 220.0,
+          "close_vendor": 221.52,
+          "volume_vendor": 776750.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-07",
+          "ticker": "JORV",
+          "open_bars": 444.94,
+          "high_bars": 445.42,
+          "low_bars": 416.92,
+          "close_bars": 429.54,
+          "volume_bars": 398652,
+          "rows": 390,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 222.47,
+          "high_vendor": 222.71,
+          "low_vendor": 208.46,
+          "close_vendor": 214.77,
+          "volume_vendor": 802812.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-08",
+          "ticker": "JORV",
+          "open_bars": 426.32,
+          "high_bars": 445.75,
+          "low_bars": 416.99,
+          "close_bars": 426.09,
+          "volume_bars": 382426,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 213.16,
+          "high_vendor": 222.88,
+          "low_vendor": 208.5,
+          "close_vendor": 213.04,
+          "volume_vendor": 763798.0,
+          "_merge": "both"
+        }
+      ]
+    },
+    {
+      "file": "cross_file",
+      "check": "Daily close mismatch",
+      "affected_rows": 201,
+      "note": "Absolute tolerance 0.011; duplicate vendor keys remain visible, no deduplication.",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "JORV",
+          "open_bars": 455.96,
+          "high_bars": 455.97,
+          "low_bars": 443.35,
+          "close_bars": 444.6,
+          "volume_bars": 363543,
+          "rows": 392,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 227.98,
+          "high_vendor": 227.98,
+          "low_vendor": 221.68,
+          "close_vendor": 222.3,
+          "volume_vendor": 724314.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-03",
+          "ticker": "JORV",
+          "open_bars": 445.23,
+          "high_bars": 453.67,
+          "low_bars": 444.62,
+          "close_bars": 449.13,
+          "volume_bars": 370577,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 222.62,
+          "high_vendor": 226.84,
+          "low_vendor": 222.31,
+          "close_vendor": 224.56,
+          "volume_vendor": 736568.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-06",
+          "ticker": "JORV",
+          "open_bars": 446.78,
+          "high_bars": 447.57,
+          "low_bars": 439.99,
+          "close_bars": 443.04,
+          "volume_bars": 391493,
+          "rows": 393,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 223.39,
+          "high_vendor": 223.78,
+          "low_vendor": 220.0,
+          "close_vendor": 221.52,
+          "volume_vendor": 776750.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-07",
+          "ticker": "JORV",
+          "open_bars": 444.94,
+          "high_bars": 445.42,
+          "low_bars": 416.92,
+          "close_bars": 429.54,
+          "volume_bars": 398652,
+          "rows": 390,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 222.47,
+          "high_vendor": 222.71,
+          "low_vendor": 208.46,
+          "close_vendor": 214.77,
+          "volume_vendor": 802812.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-08",
+          "ticker": "JORV",
+          "open_bars": 426.32,
+          "high_bars": 445.75,
+          "low_bars": 416.99,
+          "close_bars": 426.09,
+          "volume_bars": 382426,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 213.16,
+          "high_vendor": 222.88,
+          "low_vendor": 208.5,
+          "close_vendor": 213.04,
+          "volume_vendor": 763798.0,
+          "_merge": "both"
+        }
+      ]
+    },
+    {
+      "file": "cross_file",
+      "check": "Daily volume mismatch",
+      "affected_rows": 8694,
+      "note": "Absolute tolerance 0; duplicate vendor keys remain visible, no deduplication.",
+      "examples": [
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "ARVT",
+          "open_bars": 120.07,
+          "high_bars": 121.52,
+          "low_bars": 118.48,
+          "close_bars": 120.76,
+          "volume_bars": 2380977,
+          "rows": 393,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 120.07,
+          "high_vendor": 121.52,
+          "low_vendor": 118.48,
+          "close_vendor": 120.76,
+          "volume_vendor": 2368997.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "ASTR",
+          "open_bars": 162.67,
+          "high_bars": 162.77,
+          "low_bars": 157.59,
+          "close_bars": 160.51,
+          "volume_bars": 1715616,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 162.67,
+          "high_vendor": 162.77,
+          "low_vendor": 157.59,
+          "close_vendor": 160.51,
+          "volume_vendor": 1712708.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "BRIS",
+          "open_bars": 67.95,
+          "high_bars": 68.28,
+          "low_bars": 65.89,
+          "close_bars": 66.48,
+          "volume_bars": 448660,
+          "rows": 391,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 67.95,
+          "high_vendor": 68.28,
+          "low_vendor": 65.89,
+          "close_vendor": 66.48,
+          "volume_vendor": 448236.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "CORB",
+          "open_bars": 82.26,
+          "high_bars": 83.09,
+          "low_bars": 80.6,
+          "close_bars": 81.45,
+          "volume_bars": 1721320,
+          "rows": 392,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 82.26,
+          "high_vendor": 83.09,
+          "low_vendor": 80.6,
+          "close_vendor": 81.45,
+          "volume_vendor": 1713124.0,
+          "_merge": "both"
+        },
+        {
+          "run_id": "RUN-2025A",
+          "date": "2025-01-02",
+          "ticker": "DALN",
+          "open_bars": 157.74,
+          "high_bars": 157.92,
+          "low_bars": 152.09,
+          "close_bars": 152.21,
+          "volume_bars": 8981434,
+          "rows": 392,
+          "unique_minutes": 390,
+          "expected_minutes": 390.0,
+          "missing_minutes": 0.0,
+          "open_vendor": 157.74,
+          "high_vendor": 157.92,
+          "low_vendor": 152.09,
+          "close_vendor": 152.21,
+          "volume_vendor": 8944991.0,
+          "_merge": "both"
+        }
+      ]
+    }
+  ],
+  "bars_by_run": [
+    {
+      "run_id": "RUN-2025A",
+      "rows": 1431358,
+      "tickers": 33,
+      "dates": 124,
+      "first": "2025-01-02T14:30:00.000Z",
+      "last": "2025-06-30T19:59:00.000Z"
+    },
+    {
+      "run_id": "RUN-2025B",
+      "rows": 1424991,
+      "tickers": 32,
+      "dates": 123,
+      "first": "2025-01-02T14:30:00.000Z",
+      "last": "2025-06-30T19:59:00.000Z"
+    },
+    {
+      "run_id": "RUN-2025C",
+      "rows": 1419566,
+      "tickers": 32,
+      "dates": 123,
+      "first": "2025-01-02T14:30:00.000Z",
+      "last": "2025-06-30T19:59:00.000Z"
+    },
+    {
+      "run_id": "RUN-TEST",
+      "rows": 260,
+      "tickers": 1,
+      "dates": 2,
+      "first": "2025-01-07T14:30:00.000Z",
+      "last": "2025-01-08T20:57:00.000Z"
+    }
+  ]
+}
