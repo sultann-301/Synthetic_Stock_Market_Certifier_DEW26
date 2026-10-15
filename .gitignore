@@ -181,4 +181,5 @@ cython_debug/
 .cursorindexingignore
 
 
-./marketsim-pack-v1
+# A local copy of the course pack at the repo root (the pack lives in M1/data/raw)
+/marketsim-pack-v1/

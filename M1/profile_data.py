@@ -131,7 +131,7 @@ def inspect(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--data-dir', type=Path, default=Path.home() / 'Downloads/marketsim-pack-v1')
+    parser.add_argument('--data-dir', type=Path, default=Path(__file__).parent / 'data' / 'raw')
     parser.add_argument('--output-dir', type=Path, default=Path(__file__).parent / 'reports')
     args = parser.parse_args()
     data, profiles = {}, []

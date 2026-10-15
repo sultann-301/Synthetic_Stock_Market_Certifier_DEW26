@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Raw data is stored byte for byte: no line-ending conversion on any OS,
+# so the files always match the checksums in M1/data/raw/SHA256SUMS
+M1/data/raw/** -text
+*.parquet binary
