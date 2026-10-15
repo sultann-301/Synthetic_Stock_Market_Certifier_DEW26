@@ -47,6 +47,28 @@ findings below are facts the later checks depend on.
 
 ## symbols.csv (T3)
 
+Checked and found correct: every id matches `SEC` plus 3 digits, no value has spaces around it, tickers
+and company names are unique once letter case is ignored, and all share counts are positive whole
+millions. Detected by: `notebooks/01_each_table.ipynb`, section 2, "Profile".
+
+### SYM-1. Security SEC009 appears twice
+- **Evidence:** 31 rows but 30 distinct `security_id`s. The two `SEC009` rows differ only in letter case: `ISTK` / `Iston Therapeutics` and `istk` / `ISTON THERAPEUTICS`. Every other field is identical.
+- **Detected by:** key uniqueness on `security_id`, then comparing the two rows field by field.
+- **Decision:** upper-case the ticker, then keep the copy that needed no fixing (`ISTK`, `Iston Therapeutics`) and drop the other, after checking that the copies agree on everything except letter case. Without this, a join on `security_id` would double every ISTK bar.
+- **Rows affected:** 1 row dropped (row 31 of the file, 30 of the data).
+
+### SYM-2. A sector outside the documented list
+- **Evidence:** MARB (`SEC013`) has sector `Information Technology`. §3.1 allows only Technology, Financials, Healthcare, Energy, Industrials and Consumer, so the file shows 7 sectors instead of 6.
+- **Detected by:** comparing `sector` with the six allowed values.
+- **Decision:** map `Information Technology` to `Technology`. Any other unknown sector stops the cleaning.
+- **Rows affected:** 1 row.
+
+### SYM-3. Three companies list or delist inside the window
+- **Evidence:** CELK (`SEC029`) lists on 2025-03-03 and DOVV (`SEC030`) on 2025-05-12. YARL (`SEC025`) has `delisting_date` 2025-04-30, the first day it is no longer listed, so its last listed day is 2025-04-29.
+- **Detected by:** listing and delisting dates against the window 2025-01-02 to 2025-06-30.
+- **Decision:** kept as they are. They decide which companies are expected to have bars on each day (T17); a bar outside a company's listed period is `UNKNOWN_SYMBOL` (T11).
+- **Rows affected:** 3 rows.
+
 ## symbol_history.csv (T4)
 
 ## sim_runs.json (T5)

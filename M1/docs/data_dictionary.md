@@ -14,6 +14,7 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 
 - Raw CSV files are read as text with `keep_default_na=False`, so pandas never turns a value such as `NA` or `null` into a missing value on its own. A field counts as missing only when it is empty, and only in a column the Dataset Description allows to be empty. Every other column must be filled (T2).
 - `exchange_calendar.csv`: `session_open` and `session_close` are empty exactly on closed days; `note` is optional text (T2).
+- `symbols.csv`: only `delisting_date` may be empty, and empty means the company is still listed (T3).
 
 ### Time-convention policy (T10)
 
@@ -61,6 +62,17 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 | D-T2-3 | Session times are stored as time since midnight (a Timedelta), still in local exchange time, with `timezone` beside them. | Ours | Comparing a bar's minute with the session becomes a simple subtraction. All time-zone conversion happens once, in T10. |
 | D-T2-4 | `session_minutes` = close minus open, in minutes, and 0 on closed days. | Ours | It is the expected number of bars per security per day in metric 1; a closed day expects 0 bars, and a 0 keeps sums simple where a null would not. |
 | D-T2-5 | Each cleaned table is saved to `data/silver/` as Parquet, and git ignores that folder. | Ours | Notebook 02 reads the silver tables; they rebuild from `data/raw` by running notebook 01, so committing them would only duplicate data. |
+
+### T3: symbols.csv
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T3-1 | `security_id` is the key of a company, and the only stable one. | Given (§2, §3.1) | It never changes, while a ticker can (T4). |
+| D-T3-2 | Tickers are trimmed and upper-cased. | Ours | Bars, events and the vendor must join on one spelling of each ticker. |
+| D-T3-3 | When a `security_id` repeats, keep the copy that needed no fixing (ticker already upper case, name not in all capitals), but only after checking that every other field agrees. If they disagree, the cleaning stops. | Ours | The copies differ only in letter case, so dropping one loses nothing. The check stops us from silently choosing between real differences. |
+| D-T3-4 | `Information Technology` is mapped to `Technology`; any other sector outside the six stops the cleaning. | Given (§3.1 list) and Ours (the mapping) | The six sectors are fixed by the Dataset Description, so a seventh spelling is a data error, and this one plainly means Technology. |
+| D-T3-5 | An empty `delisting_date` means the company is still listed. | Given (§3.1: nullable) | §3.1 allows the field to be empty, and an empty value can only mean "no delisting". |
+| D-T3-6 | `delisting_date` is the first day a company is no longer listed, so its last listed day is the day before. | Given (§3.1) | YARL's last listed day is 2025-04-29. |
 
 ## Tables
 
