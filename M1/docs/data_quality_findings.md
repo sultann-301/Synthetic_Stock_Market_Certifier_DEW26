@@ -153,6 +153,64 @@ section 5, "Profile".
 
 ## bars_1m.parquet (T7, T8)
 
+Checked and found correct: the Parquet schema matches §3.5 exactly (zstd compression, 5 row groups),
+and the 4,276,175 rows read equal the file's metadata. Every price is positive and a whole number of
+cents, no volume is 0, and receipt times run from 2025-01-02 14:31 to 2025-06-30 20:28:50 UTC.
+Detected by: `notebooks/01_each_table.ipynb`, section 6, "Profile". The findings below were written
+before any value was changed; their counts can overlap.
+
+### BAR-1. Unknown run RUN-TEST: 260 rows
+- **Evidence:** 260 rows with `run_id = RUN-TEST`: BELX on 2025-01-07 and 2025-01-08, 130 minutes each day. `RUN-TEST` is not in `sim_runs.json`.
+- **Detected by:** comparing the distinct `run_id` values with the cleaned runs.
+- **Decision:** candidate reject `UNKNOWN_RUN` (T11).
+- **Rows affected:** 260.
+
+### BAR-2. Unknown ticker ZZZT: 392 rows
+- **Evidence:** 392 rows of `ZZZT`, all in RUN-2025A. It is no company's current or former ticker and not the index. Not problems: ORBT (59,061 rows) is SEC017's ticker before 2025-03-17, and INDEX (144,422 rows) is the market index defined in `sim_runs.json`.
+- **Detected by:** comparing the distinct tickers with every ticker in `symbols.csv`, the former tickers in `symbol_history.csv`, and the index ticker.
+- **Decision:** candidate reject `UNKNOWN_SYMBOL` (T11).
+- **Rows affected:** 392.
+
+### BAR-3. ts is written in different ways
+- **Evidence:** runs A and C write New York local time without a zone (`2025-01-02 09:30:00`); run B writes UTC with a `Z` (`2025-01-02T14:30:00Z`, the same minute). Three kinds of text are not valid times: `not-a-time` (115 rows), the impossible date `2025-02-30 10:00:00` (151 rows, without a `Z` even in run B), and `31/03/2025 10:15` (159 rows: one single text repeated in all three runs, the only day-first text).
+- **Detected by:** replacing every digit with 9 and counting the patterns per run; parsing the date part of every ISO-shaped text.
+- **Decision:** T8 parses each format explicitly and checks it against `received_at`; T10 converts everything to one convention. Texts that are not valid times become `MALFORMED_TIMESTAMP`.
+- **Rows affected:** 1,424,849 UTC texts in run B; 425 texts that are not valid times.
+
+### BAR-4. close is missing: 854 rows
+- **Evidence:** `close` is null in 854 rows, the only nulls in the file.
+- **Detected by:** null counts per column.
+- **Decision:** candidate reject `MISSING_REQUIRED_FIELD` (T8).
+- **Rows affected:** 854.
+
+### BAR-5. high is below low: 1,282 rows
+- **Evidence:** 1,282 rows break the rule `low ≤ open, close ≤ high`, and in every one of them `high < low`. Example: ARVT, RUN-2025A, 2025-01-06 12:13, high 119.38, low 119.73.
+- **Detected by:** the price-envelope test on every row with a close.
+- **Decision:** candidate reject `INVALID_OHLC` (T8).
+- **Rows affected:** 1,282.
+
+### BAR-6. Negative volume: 853 rows
+- **Evidence:** 853 rows have a volume below 0; the lowest is −47,568. No volume is 0.
+- **Detected by:** a range check on `volume`.
+- **Decision:** candidate reject `INVALID_NUMERIC_RANGE` (T8).
+- **Rows affected:** 853.
+
+### BAR-7. Repeated (run, ticker, ts)
+- **Evidence:** 30,153 rows share their (`run_id`, `ticker`, `ts`) text with another row: 15,120 extra copies. No two rows are identical in every column, because `received_at` always differs; 12,783 extra copies are identical in every value except `received_at`, and the rest also differ in a price.
+- **Detected by:** `duplicated` on the raw key, then on the key plus every value.
+- **Decision:** this raw count is a first look: garbage texts such as `not-a-time` group together here. Duplicates are decided on the parsed minute, keeping the earliest `received_at` (T13).
+- **Rows affected:** 15,120 extra copies on the raw text.
+
+### BAR-8. Not every company-day has 390 minutes
+- **Evidence (distinct minutes per run, ticker and day, counted from the text):** 9,659 of 10,958 company-days have 390. RUN-2025A has a full trading day on 2025-01-20, a holiday (11,346 rows). On 2025-04-17, runs A and C stop at the 13:00 early close (about 210 minutes), but run B trades 390. GALR has 345 minutes on 2025-02-12, the halt (EVT-2). 12 ARVT company-days have 5 extra minutes, 09:25 to 09:29, before the open. 3 company-days miss a block of about 25 minutes, and 1,219 miss 1 to 3 minutes.
+- **Detected by:** counting distinct `ts` texts per (run, ticker, date), and comparing the dates with the calendar.
+- **Decision:** bars on closed days or outside the session become `OUTSIDE_SESSION` (T12); missing minutes are not filled, and count against completeness (T17); the halt's minutes are not expected.
+- **Rows affected:** final counts in T12 and T17.
+
+### Observation: RUN-2025C's prices spread much wider
+RUN-2025C ranges from 4.80 to 1,483.84, against about 12 to 1,060 in runs A and B. This is not a data
+error; Milestone 2's volatility metrics will measure it.
+
 ## vendor_daily.csv (T9)
 
 ## Across tables (T10 to T17)

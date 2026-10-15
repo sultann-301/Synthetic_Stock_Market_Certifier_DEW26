@@ -109,6 +109,16 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 | D-T6-5 | The ticker stays as written, as `ticker_as_traded`; the `security_id` is attached in T11 with the dated symbol table. | Ours | §3.7 names a company by the ticker valid at the event's time, the same as the bars, so both are resolved by the same rule in one place. |
 | D-T6-6 | An event for a company not listed on its date gets the candidate reason `UNKNOWN_SYMBOL`. It stays in the silver table with that flag, and T13 moves it to the rejects table with `events.json` and its position in the list. | Ours | §4 defines `UNKNOWN_SYMBOL` as a ticker that matches no company valid on the date; the same rule as the bars keeps the two consistent. Nothing is dropped silently. |
 
+### T7: bars_1m.parquet, read and profile
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T7-1 | The reader checks the Parquet schema against §3.5 and stops if it differs. | Given (§3.5, §0) | The schema is the contract for this file; reading a different one would turn every later check into guesswork. |
+| D-T7-2 | `source_row` is the row's position in the file, counted from 0, set before any sort or filter. | Ours | The brief requires every reject to point to its source file and row, and positions change once rows are sorted or filtered. |
+| D-T7-3 | `run_id` and `ticker` are read as the `category` type. | Ours | Same values, a fraction of the memory on 4.3 million rows. |
+| D-T7-4 | The profile changes no value; `ts` stays as the raw text. | Given (§3.5: `ts` is stored as a raw string) and Ours | The profile must say what is wrong before anything is fixed. |
+| D-T7-5 | The repeated-key count on the raw text is a first look; duplicates are decided on the parsed minute in T13. | Ours | Garbage texts such as `not-a-time` group together on the raw text, and a valid duplicate only exists once the minute is known. |
+
 ## Tables
 
 ### canonical_bars (T15)
