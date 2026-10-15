@@ -132,6 +132,16 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 | D-T8-5 | Flags now, one reason later: T13 applies the §4 order once. | Ours | One place decides the reason, so a row with two problems is never counted twice. |
 | D-T8-6 | Every raw column is kept unchanged in the silver table; T13 writes the raw payload only for the rejected rows. | Ours | The rejects table needs the raw values, and building a payload for all 4.3 million rows would waste time and space. |
 
+### T9: vendor_daily.csv
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T9-1 | The vendor file is a second opinion and never changes our bars. | Given (§3.6) | Daily bars derived from the minute bars are the source of truth; the vendor is what they are reconciled against. |
+| D-T9-2 | Vendor rows are kept exactly as delivered: missing rows are not filled and no value is rescaled. A row breaking its own key or price rules would be marked in `vendor_issue`, not repaired; none does. | Ours | The vendor's conventions and gaps are findings about the vendor; changing them here would hide the differences T16 has to report. |
+| D-T9-3 | The ticker stays as written, as `ticker_as_traded`; the `security_id` is attached in T11 with the dated symbol table. | Ours | The vendor names companies by the ticker it knew on that date (§3.6), like the bars and events, so all three are resolved by the same rule. |
+| D-T9-4 | The expected company-days are every trading day in each run's window, times every company listed that day (under its ticker that day), plus the index; saved as `expected_company_days`. | Ours | It is the denominator of both the vendor check (T16) and the completeness metric (T17), so it is built once from the cleaned reference tables. |
+| D-T9-5 | The vendor's conventions (FENM's volume unit, split-adjusted prices) are handled in T16, which reports the comparison both as delivered and with conventions matched. | Ours | Both results are informative, and documenting the convention keeps the reconciliation honest. |
+
 ## Tables
 
 ### canonical_bars (T15)

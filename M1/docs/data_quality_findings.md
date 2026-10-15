@@ -224,4 +224,28 @@ error; Milestone 2's volatility metrics will measure it.
 
 ## vendor_daily.csv (T9)
 
+Checked and found correct: 10,831 rows with no empty field and no repeated (`run_id`, `date`, `ticker`);
+one row for every trading day in the window and none on closed days; every price positive and in whole
+cents, every volume positive, every row within `low ≤ open, close ≤ high`. Every ticker belongs to a known
+company or is the index, is the ticker valid on its date (ORBT until 2025-03-14, ORBX from 2025-03-17),
+and belongs to a company listed that day. Detected by: `notebooks/01_each_table.ipynb`, section 8, "Profile".
+
+### VEN-1. 95 company-days are missing at the vendor
+- **Evidence:** 10,926 company-days are expected (every trading day in each run's window, every company listed that day, plus the index); the vendor delivers 10,831. The 95 missing are spread over 31 tickers (A 30, B 37, C 28), at most 3 for one company in one run. The vendor has no row that is not expected.
+- **Detected by:** building the expected company-days from the cleaned calendar, symbols, history and runs, and comparing with an outer join.
+- **Decision:** not filled. T16 reports them as "missing at the vendor"; the expected list is saved as `expected_company_days` for T16 and T17.
+- **Rows affected:** 95 missing rows.
+
+### VEN-2. FENM's volume is on a different scale
+- **Evidence:** FENM's median daily volume is 9,236; the next-lowest company, BRIS, has 475,816, about 50 times more. FENM's prices look normal.
+- **Detected by:** comparing median daily volume across tickers.
+- **Decision:** the vendor probably reports FENM's volume in a different unit. Kept as delivered; T16 checks it against our own bars and compares on matching units.
+- **Rows affected:** FENM's 364 vendor rows (A 121, B 122, C 121).
+
+### VEN-3. JORV's vendor prices do not jump on its split day
+- **Evidence:** JORV split 2-for-1 on the morning of 2025-04-01 (EVT-1), and its raw bar prices halve that day (about 387 to about 193). The vendor shows about 193 both before and after: in RUN-2025A, close 193.36 on 31 March and open 192.84 on 1 April.
+- **Detected by:** listing JORV's vendor rows around the split date.
+- **Decision:** the vendor's prices before the split are probably already adjusted for it. Kept as delivered; T16 compares them with our split-adjusted daily bars.
+- **Rows affected:** JORV's vendor rows before 2025-04-01 in every run.
+
 ## Across tables (T10 to T17)
