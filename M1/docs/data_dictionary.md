@@ -15,9 +15,11 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 - Raw CSV files are read as text with `keep_default_na=False`, so pandas never turns a value such as `NA` or `null` into a missing value on its own. A field counts as missing only when it is empty, and only in a column the Dataset Description allows to be empty. Every other column must be filled (T2).
 - `exchange_calendar.csv`: `session_open` and `session_close` are empty exactly on closed days; `note` is optional text (T2).
 - `symbols.csv`: only `delisting_date` may be empty, and empty means the company is still listed (T3).
+- `bars_1m.parquet`: every column is required. A bar with an empty field (only `close` is ever empty) is flagged `MISSING_REQUIRED_FIELD` and is not filled in (T8).
 
 ### Time-convention policy (T10)
 
+- Bars: a `ts` without a zone is New York time (the exchange's zone, from the calendar), and a `ts` ending in `Z` is UTC. Every format is parsed with its own explicit format string, and a `ts` is valid only if its bar was received 0 to 3,600 s after the bar's end; T8 stores the valid ones as `bar_start_utc` (D-T8-1 to D-T8-3).
 - A timestamp written with an explicit offset is read with that offset and stored in UTC: `sim_runs.created_at` becomes `created_at_utc` (D-T5-4), and `events.time` becomes `event_time_utc`, with the original text kept in `time_raw` and the exchange-local date in `event_date` (D-T6-1).
 
 ### Symbol-resolution policy (T11)
@@ -118,6 +120,17 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 | D-T7-3 | `run_id` and `ticker` are read as the `category` type. | Ours | Same values, a fraction of the memory on 4.3 million rows. |
 | D-T7-4 | The profile changes no value; `ts` stays as the raw text. | Given (§3.5: `ts` is stored as a raw string) and Ours | The profile must say what is wrong before anything is fixed. |
 | D-T7-5 | The repeated-key count on the raw text is a first look; duplicates are decided on the parsed minute in T13. | Ours | Garbage texts such as `not-a-time` group together on the raw text, and a valid duplicate only exists once the minute is known. |
+
+### T8: bars_1m.parquet, timestamps and value flags
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T8-1 | A `ts` without a zone is New York time (the exchange's zone from the calendar); a `ts` ending in `Z` is UTC. | Ours, from the evidence (§0 says not every source uses the exchange's zone) | Under these readings every bar arrives 0 to about 39 minutes after its end. Under the other reading, zone-less texts would all arrive 4 to 5.5 hours late, and `Z` texts would arrive before the bar happened. |
+| D-T8-2 | Each format is parsed with its own explicit format string; a text matching no known pattern is `unreadable`. Day-first text (`31/03/2025 10:15`) is read day first, as New York time, and checked like every other row. | Ours | No guessing: one format per pattern. 31 can only be a day, and the receipt check decides whether the time is believable. |
+| D-T8-3 | A `ts` is valid only if it parses, names a time that exists in New York, falls on a whole minute, and was received between 0 and 3,600 seconds after the bar's end. Otherwise the row is flagged `MALFORMED_TIMESTAMP` and its `bar_start_utc` is left empty. | Ours | Real bars arrive 0 to 2,319 s after their end, so one hour leaves room and catches all 159 rows whose `ts` is the placeholder text `31/03/2025 10:15`. An empty `bar_start_utc` stops a contradicted time from being used by mistake, for example in deduplication. |
+| D-T8-4 | Invalid values are flagged, never repaired: `INVALID_OHLC` when `low ≤ open, close ≤ high` fails; `INVALID_NUMERIC_RANGE` for a price at or below 0 (or infinite) or a negative volume; `MISSING_REQUIRED_FIELD` for an empty required field. | Given (Appendix A, §4) and Ours (no repair) | A repair invents a value the source never sent; swapping every `high < low` would fix all 1,282, but nothing proves the swap is right. |
+| D-T8-5 | Flags now, one reason later: T13 applies the §4 order once. | Ours | One place decides the reason, so a row with two problems is never counted twice. |
+| D-T8-6 | Every raw column is kept unchanged in the silver table; T13 writes the raw payload only for the rejected rows. | Ours | The rejects table needs the raw values, and building a payload for all 4.3 million rows would waste time and space. |
 
 ## Tables
 

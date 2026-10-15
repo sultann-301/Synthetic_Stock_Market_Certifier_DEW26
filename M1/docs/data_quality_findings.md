@@ -207,6 +207,17 @@ before any value was changed; their counts can overlap.
 - **Decision:** bars on closed days or outside the session become `OUTSIDE_SESSION` (T12); missing minutes are not filled, and count against completeness (T17); the halt's minutes are not expected.
 - **Rows affected:** final counts in T12 and T17.
 
+### BAR-9. The text 31/03/2025 10:15 overwrote real timestamps: 159 rows (T8)
+- **Evidence:** the same text appears 159 times across the three runs (A 45, B 59, C 55), but those rows were received anywhere from 2025-01-02 to 2025-06-30, and 78 of them before 31 March 10:16 even existed. Every real bar arrives 0 to 2,319 s after its end. We call these 159 rows placeholder rows, because one fixed text stands in for their real time. Each placeholder row sits exactly where its ticker is missing one minute: for example, RUN-2025A ARVT has bars at 19:01, 19:02, 19:03 and 19:05 UTC on 2025-02-04, and the placeholder was received at 19:05:01, right after the missing 19:04 bar would have ended.
+- **Detected by:** comparing each parsed time with its `received_at`, then listing the same ticker's bars in the minutes before the receipt.
+- **Decision:** `MALFORMED_TIMESTAMP`. The true minute cannot be known for certain, so it is not guessed; the gap it leaves counts against completeness (T17). Checking times before deduplication matters: read literally, these rows would collide with the genuine 31 March 10:15 bars and, being received earlier, would replace them in T13.
+- **Rows affected:** 159.
+
+### Timestamp and value flags after T8
+- **Evidence:** `ts` is valid in 4,275,750 rows. 425 rows are flagged `MALFORMED_TIMESTAMP` (115 unreadable, 151 impossible dates, 159 contradicted by their receipt), 1,282 `INVALID_OHLC`, 853 `INVALID_NUMERIC_RANGE` and 854 `MISSING_REQUIRED_FIELD`. No row has two of these flags: 3,414 rows are flagged in total.
+- **Detected by:** `notebooks/01_each_table.ipynb`, section 7.
+- **Decision:** flags only; T13 turns them into one reject reason per row, in the order of §4.
+
 ### Observation: RUN-2025C's prices spread much wider
 RUN-2025C ranges from 4.80 to 1,483.84, against about 12 to 1,060 in runs A and B. This is not a data
 error; Milestone 2's volatility metrics will measure it.
