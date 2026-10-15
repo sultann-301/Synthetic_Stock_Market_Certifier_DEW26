@@ -34,6 +34,27 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 
 ### Late bars (T10)
 
+- A bar covers the minute starting at its label. `lateness_s = received_at - (bar_start_utc + 60 seconds)`.
+- More than 60 seconds after bar end sets `flag_late=True`; exactly 60 seconds does not. Lateness alone does not reject a batch bar. Other rejection flags still apply in T13.
+- For T8's malformed timestamps, lateness and the late flag are unknown, not zero or false.
+
+### T10 time columns
+
+T10 is section 9 of `notebooks/01_each_table.ipynb`. It reuses T5/T6/T8's parsed UTC values and the calendar's `America/New_York` zone, including daylight saving.
+
+| Column | Type | Meaning | Can be empty? |
+|---|---|---|---|
+| `bar_start_local` | Zoned timestamp | Start of the bar's minute in the exchange's time zone. | Yes, if T8 found the timestamp malformed. |
+| `bar_start_utc` | UTC timestamp | The same instant, already validated in T8. | Yes, if malformed. |
+| `trading_date` | Date stored as midnight timestamp | Local calendar date, before deciding whether trading is allowed. | Yes, if malformed. |
+| `minute_of_session` | Nullable integer | Minutes since that date's calendar opening; opening is 0, pre-open values are negative. | Yes, if malformed or the date has no known trading session. |
+| `lateness_s` | Float | Seconds from bar end to receipt. | Yes, if malformed or receipt missing. |
+| `flag_late` | Nullable boolean | True when lateness exceeds 60 seconds. | Yes, when lateness is unknown. |
+| `event_time_local` | Zoned timestamp | Local copy of `event_time_utc`. | No for the validated events. |
+| `created_at_local` | Zoned timestamp | Local copy of the run export's `created_at_utc`. | No for the validated run records. |
+
+Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook's Decide table. New derived tables are saved as `bars_timed`, `events_timed` and `sim_runs_timed` in `data/silver/`. The earlier tables and all raw fields remain unchanged.
+
 ### Price adjustment (T14)
 
 ### Non-fatal quality flags (T15)

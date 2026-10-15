@@ -249,3 +249,10 @@ and belongs to a company listed that day. Detected by: `notebooks/01_each_table.
 - **Rows affected:** JORV's vendor rows before 2025-04-01 in every run.
 
 ## Across tables (T10 to T17)
+
+### TIME-1. One time convention and late arrivals (T10)
+- **Evidence:** 34,896 raw bar rows arrived more than 60 seconds after their minute ended. Maximum lateness is 2,319 seconds. T8's 425 malformed timestamps have no reliable date or lateness. There are 60 pre-opening bars with negative minute numbers.
+- **Detected by:** section 9 of `notebooks/01_each_table.ipynb`: convert validated UTC timestamps to the calendar's named zone; subtract the calendar opening to get the minute number; subtract bar end from receipt time to get lateness.
+- **Decision:** keep late batch rows with `flag_late`; other rejection rules still apply later. Malformed times remain empty. Closed or unknown dates have no minute number; pre-open minutes stay negative for T12. These are raw counts, before T13 deduplication and rejection, not the final late-accepted metric.
+- **Rows affected:** 34,896 late rows, 425 unknown lateness values, and 60 pre-opening rows; these are separate checks, not a combined rejection total.
+- **Proof:** the complete notebook runs successfully. March 7 at 14:30 UTC and March 10 at 13:30 UTC both become 09:30 local and minute 0. Small tests cover 60/61-second lateness, malformed times, holidays, unknown dates and a UTC/local date change. All original columns, rows and flags remain unchanged; the three timed tables read back identically from Parquet.
