@@ -12,9 +12,10 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `profile_data.py`, `reports/`, `data_problems.md` | The initial full-data profile: the starting point for the findings. |
 | `docs/data_quality_findings.md` | Each problem found, how it was detected, and the decision. Filled in task by task. |
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
+| `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-Still to come: `docker-compose.yml` (T1), `notebooks/02_connect_tables.ipynb` (T10), `output/` (T15),
-the `marketsim/` cleaning package (T18) and the Docker run (T19).
+Still to come: `notebooks/02_connect_tables.ipynb` (T10), `output/` (T15), the `marketsim/` cleaning
+package (T18) and the pipeline service in Docker (T19).
 
 ## Set up, once
 
@@ -28,52 +29,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-<<<<<<< Updated upstream
 macOS or Linux:
-=======
-## Reproduce
-
-### Database setup (roadmap T1)
-
-Install and start Docker Desktop. From the repository root:
-
-```sh
-cd M1
-docker compose up -d --wait
-docker compose ps
-```
-
-This starts PostgreSQL (the database) and Adminer (a web page for viewing it),
-following [roadmap task T1](https://claude.ai/artifact/WayYoT631CywA8KDzcs9em).
-No data is loaded yet.
-
-Open <http://localhost:8080> and log in:
-
-| Field | Value |
-|---|---|
-| System | PostgreSQL |
-| Server | postgres |
-| Username | marketsim |
-| Password | marketsim_local |
-| Database | marketsim |
-
-Programs on your laptop connect to `localhost:5433`; Adminer uses `postgres:5432`
-inside Docker. Both published ports are limited to your laptop.
-The project name `marketsim_m1` keeps these containers separate from the lab stack.
-Port 8080 must still be free.
-
-The public login defaults are for local coursework only. Optional overrides go in
-`.env` (already ignored by Git); copy [.env.example](.env.example) to start.
-Postgres applies these settings when creating a new database; changing them later
-does not change an existing database's login.
-
-Run `docker compose down` to stop. The named volume preserves the database.
-Do not add `--volumes` unless you intend to delete its stored data.
-
-### Initial profile
-
-From the repository root, create a local environment and run:
->>>>>>> Stashed changes
 
 ```sh
 python3 -m venv .venv
@@ -82,8 +38,30 @@ python3 -m venv .venv
 
 In Antigravity (or VS Code), open the repository, open `M1/notebooks/01_each_table.ipynb`, and choose
 the `M1/.venv` interpreter as the notebook kernel. If PowerShell refuses to run `Activate.ps1`, skip it:
-the kernel picker uses `.venv` without activating it. The notebook's setup cells print the library
-versions and check every raw file against `SHA256SUMS`.
+the kernel picker uses `.venv` without activating it. If `.venv` is not in the kernel list, run
+**Python: Select Interpreter** → **Enter interpreter path…** and pick `M1/.venv/Scripts/python.exe`
+(`M1/.venv/bin/python` on macOS). The notebook's setup cells print the library versions and check every
+raw file against `SHA256SUMS`.
+
+## Database: PostgreSQL and Adminer
+
+Needs Docker Desktop running. From this `M1` folder:
+
+```sh
+docker compose up -d     # start both; the first run downloads the images
+docker compose ps        # postgres should say "healthy"
+```
+
+| | Address | Login |
+|---|---|---|
+| Adminer (in the browser) | <http://localhost:8081> | System **PostgreSQL**, server **postgres**, username **marketsim**, password **marketsim**, database **marketsim** |
+| PostgreSQL (from Python on the laptop) | `127.0.0.1:5434` | `postgresql+psycopg://marketsim:marketsim@127.0.0.1:5434/marketsim` |
+
+Both ports listen on `127.0.0.1` only, and they differ from the labs' (5433, 8080), so this stack and a
+lab stack can run at the same time. From Python, connect to `127.0.0.1`, not `localhost`: on Windows,
+`localhost` tries IPv6 first, and that attempt can stall for a minute before falling back. The values come from defaults in `docker-compose.yml`; to change one,
+copy `.env.example` to `.env` and edit it. `docker compose down` stops the stack and keeps the data;
+`docker compose down -v` deletes the data too.
 
 ## The initial profile
 

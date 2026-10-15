@@ -1,32 +1,49 @@
+# MarketSim Milestone 1 stack, built from the Lab 3 compose file without the course API.
+#
+#   docker compose up -d       start Postgres and Adminer
+#   docker compose ps          postgres should say "healthy"
+#   http://localhost:8081      Adminer: system PostgreSQL, server postgres,
+#                              user, password and database from .env.example
+#   docker compose down        stop; the data stays in the pgdata volume
+#   docker compose down -v     stop and delete the data
+#
+# Every setting has a default here, so a clean clone needs no .env file. To change one,
+# copy .env.example to .env and edit it; docker compose reads .env automatically.
+# The ports differ from the labs' (5433, 8080), so this stack and a lab stack can run at once.
+# The pipeline service that loads the curated tables joins this file in T19.
+
 name: marketsim_m1
 
 services:
   postgres:
-    image: postgres:16
+    image: postgres:17.11
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-marketsim}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-marketsim_local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-marketsim}
       POSTGRES_DB: ${POSTGRES_DB:-marketsim}
     ports:
-      - "127.0.0.1:5433:5432"
+      - '127.0.0.1:${POSTGRES_PORT:-5434}:5432' # 127.0.0.1: reachable from this laptop only
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -U ${POSTGRES_USER:-marketsim} -d ${POSTGRES_DB:-marketsim}',
+        ]
       interval: 5s
-      timeout: 5s
+      timeout: 3s
       retries: 10
-      start_period: 10s
 
   adminer:
-    image: adminer:5
-    environment:
-      ADMINER_DEFAULT_SERVER: postgres
+    image: adminer:5.5.1
     ports:
-      - "127.0.0.1:8080:8080"
+      - '127.0.0.1:${ADMINER_PORT:-8081}:8080'
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres # inside the compose network, services are reached by name
     depends_on:
       postgres:
         condition: service_healthy
 
 volumes:
-  postgres_data:
+  pgdata:
