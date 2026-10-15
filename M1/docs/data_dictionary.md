@@ -18,7 +18,7 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 
 ### Time-convention policy (T10)
 
-- A timestamp written with an explicit offset is read with that offset and stored in UTC: `sim_runs.created_at` becomes `created_at_utc` (D-T5-4).
+- A timestamp written with an explicit offset is read with that offset and stored in UTC: `sim_runs.created_at` becomes `created_at_utc` (D-T5-4), and `events.time` becomes `event_time_utc`, with the original text kept in `time_raw` and the exchange-local date in `event_date` (D-T6-1).
 
 ### Symbol-resolution policy (T11)
 
@@ -97,6 +97,17 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 | D-T5-4 | `created_at` is read with its own offset and stored in UTC as `created_at_utc`. | Ours | The offset is part of the value, so converting loses nothing; UTC needs no time-zone rules. |
 | D-T5-5 | Lists become columns: `variance_multiplier_<state>`, `market_weight_<state>`, and the 3×3 transition matrix as nine `p_<from>_to_<to>` columns. `states` is checked to be calm, normal, stressed, then dropped. | Ours | A cell holding a list cannot be compared, filtered or loaded into Postgres. The states only name the positions in the other lists. |
 | D-T5-6 | Differences in parameters between the runs are kept as they are. | Given (§6) | The runs were configured differently on purpose; certification decides what those settings did. |
+
+### T6: events.json
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T6-1 | `time` is read with its own offset and stored in UTC as `event_time_utc`; the text stays in `time_raw`, and `event_date` is the exchange-local date written in it. | Ours | The offset is part of the value, so converting loses nothing, and every offset is New York's, so the written date is the trading date. |
+| D-T6-2 | `details` becomes one column per type: `earnings_session`, `split_ratio` (new shares per old share, so `2:1` is 2.0) and `halt_minutes`. Each must be filled exactly for its own type, or the cleaning stops. | Ours | Each column then has one meaning and one type, and T14 can divide by `split_ratio` directly. |
+| D-T6-3 | Events apply to all three runs. | Given (§3.7) | Events carry no run_id. |
+| D-T6-4 | In Milestone 1, the split drives the price adjustment (T14), the halt lowers the expected bars (T17), and earnings are context only. | Ours | Only splits change how prices must be read, and only halts change how many bars should exist. |
+| D-T6-5 | The ticker stays as written, as `ticker_as_traded`; the `security_id` is attached in T11 with the dated symbol table. | Ours | §3.7 names a company by the ticker valid at the event's time, the same as the bars, so both are resolved by the same rule in one place. |
+| D-T6-6 | An event for a company not listed on its date gets the candidate reason `UNKNOWN_SYMBOL`. It stays in the silver table with that flag, and T13 moves it to the rejects table with `events.json` and its position in the list. | Ours | §4 defines `UNKNOWN_SYMBOL` as a ticker that matches no company valid on the date; the same rule as the bars keeps the two consistent. Nothing is dropped silently. |
 
 ## Tables
 

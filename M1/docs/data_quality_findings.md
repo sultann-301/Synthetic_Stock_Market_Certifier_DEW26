@@ -126,6 +126,31 @@ delivered.
 
 ## events.json (T6)
 
+Checked and found correct: 62 events (60 earnings, 1 split, 1 halt) with unique ids, each with exactly
+the `details` field of its type; every time is on a trading day, and every written offset equals New
+York's offset on that date (−05:00 until 2025-03-09, −04:00 after, because of daylight saving time).
+Every ticker belongs to a known company and is the ticker valid on its date: SEC017's event on
+2025-03-12 says ORBT and its event on 2025-04-30 says ORBX. Detected by: `notebooks/01_each_table.ipynb`,
+section 5, "Profile".
+
+### EVT-1. JORV splits 2-for-1 on 2025-04-01
+- **Evidence:** `EV0032`, type `split`, JORV, 2025-04-01T09:30:00-04:00, ratio `2:1`. It matches HIS-3: JORV's shares double from 207,000,000 to 414,000,000 on the same day.
+- **Detected by:** listing the events that are not earnings, then comparing with `symbol_history.csv`.
+- **Decision:** the ratio is stored as `split_ratio = 2.0`. Prices before 2025-04-01 are on a different scale from prices after it; T14 builds `adj_factor` and `adj_close` from this event.
+- **Rows affected:** 1 event; JORV's bars before the split in every run (counted in T14).
+
+### EVT-2. GALR is halted for 45 minutes on 2025-02-12
+- **Evidence:** `EV0012`, type `halt`, GALR, 2025-02-12T11:00:00-05:00, `duration_minutes` 45: no trading from 11:00 to 11:44.
+- **Detected by:** the same listing of non-earnings events.
+- **Decision:** not a defect. The 45 halted minutes are removed from GALR's expected bars that day (T17), so their absence does not count as missing data.
+- **Rows affected:** 1 event; 45 expected minutes per run.
+
+### EVT-3. Three earnings events for companies not listed that day
+- **Evidence:** `EV0016` CELK on 2025-02-14 (listed from 2025-03-03), `EV0021` DOVV on 2025-03-06 (listed from 2025-05-12), and `EV0055` YARL on 2025-05-30 (delisted from 2025-04-30).
+- **Detected by:** matching each event's ticker to its company, current or former ticker, and comparing the event date with the company's listing period from `symbols.csv`.
+- **Decision:** a company cannot announce earnings while it is not on the exchange, so each gets the candidate reason `UNKNOWN_SYMBOL`, the same rule as for bars (§4). T13 moves them to the rejects table, pointing to `events.json` and their position in the list. They do not affect the bars.
+- **Rows affected:** 3 events.
+
 ## bars_1m.parquet (T7, T8)
 
 ## vendor_daily.csv (T9)
