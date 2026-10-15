@@ -28,7 +28,52 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+<<<<<<< Updated upstream
 macOS or Linux:
+=======
+## Reproduce
+
+### Database setup (roadmap T1)
+
+Install and start Docker Desktop. From the repository root:
+
+```sh
+cd M1
+docker compose up -d --wait
+docker compose ps
+```
+
+This starts PostgreSQL (the database) and Adminer (a web page for viewing it),
+following [roadmap task T1](https://claude.ai/artifact/WayYoT631CywA8KDzcs9em).
+No data is loaded yet.
+
+Open <http://localhost:8080> and log in:
+
+| Field | Value |
+|---|---|
+| System | PostgreSQL |
+| Server | postgres |
+| Username | marketsim |
+| Password | marketsim_local |
+| Database | marketsim |
+
+Programs on your laptop connect to `localhost:5433`; Adminer uses `postgres:5432`
+inside Docker. Both published ports are limited to your laptop.
+The project name `marketsim_m1` keeps these containers separate from the lab stack.
+Port 8080 must still be free.
+
+The public login defaults are for local coursework only. Optional overrides go in
+`.env` (already ignored by Git); copy [.env.example](.env.example) to start.
+Postgres applies these settings when creating a new database; changing them later
+does not change an existing database's login.
+
+Run `docker compose down` to stop. The named volume preserves the database.
+Do not add `--volumes` unless you intend to delete its stored data.
+
+### Initial profile
+
+From the repository root, create a local environment and run:
+>>>>>>> Stashed changes
 
 ```sh
 python3 -m venv .venv
