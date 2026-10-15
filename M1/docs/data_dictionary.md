@@ -20,6 +20,8 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 
 ### Symbol-resolution policy (T11)
 
+- When `symbols.csv` and `symbol_history.csv` disagree, the history wins, because it is the dated record of each change (D-T4-3).
+
 ### Deduplication policy (T13)
 
 ### Reconciliation policy (T16)
@@ -73,6 +75,15 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 | D-T3-4 | `Information Technology` is mapped to `Technology`; any other sector outside the six stops the cleaning. | Given (§3.1 list) and Ours (the mapping) | The six sectors are fixed by the Dataset Description, so a seventh spelling is a data error, and this one plainly means Technology. |
 | D-T3-5 | An empty `delisting_date` means the company is still listed. | Given (§3.1: nullable) | §3.1 allows the field to be empty, and an empty value can only mean "no delisting". |
 | D-T3-6 | `delisting_date` is the first day a company is no longer listed, so its last listed day is the day before. | Given (§3.1) | YARL's last listed day is 2025-04-29. |
+
+### T4: symbol_history.csv
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T4-1 | `effective_date` is the first trading day the new value applies; the old value holds until the day before. | Given (§3.2) | That is how §3.2 defines it, and all three dates are trading days. |
+| D-T4-2 | `old_value` and `new_value` stay as text, and each is checked against the rules of its change type: a ticker in upper case, a sector among the six, a share count as a positive whole number. | Ours | One column holds tickers, sectors and numbers, so it cannot have one numeric type. T11 converts each value where it is used. |
+| D-T4-3 | When `symbols.csv` and the history disagree, the history wins: VALX is Energy until 2025-04-30 and Technology from 2025-05-01. | Ours | The history is a dated record of the change, while the `symbols.csv` value breaks its own end-of-window rule; for the other two changes `symbols.csv` agrees with the history. |
+| D-T4-4 | The dated symbol table (one row per version, with `valid_from` and `valid_to`) is built in T11, not here. | Ours | It combines `symbols.csv` and this file, and T11 is where tables are joined. |
 
 ## Tables
 

@@ -71,6 +71,29 @@ millions. Detected by: `notebooks/01_each_table.ipynb`, section 2, "Profile".
 
 ## symbol_history.csv (T4)
 
+Checked and found correct: 3 changes, no empty fields, no repeated (`security_id`, `change_type`,
+`effective_date`), only the three allowed change types, every company present in `symbols.csv`, every
+effective date a trading day inside the window, and every value valid for its type. Detected by:
+`notebooks/01_each_table.ipynb`, section 3, "Profile".
+
+### HIS-1. Ticker ORBT is renamed ORBX on 2025-03-17
+- **Evidence:** `SEC017`, change `ticker`, `ORBT` to `ORBX`, effective 2025-03-17. `symbols.csv` holds only `ORBX`, the end-of-window ticker.
+- **Detected by:** comparing each change with the value `symbols.csv` holds for that company.
+- **Decision:** bars dated before 2025-03-17 carry `ORBT`, which `symbols.csv` does not contain. A plain join on the ticker would wrongly reject them as `UNKNOWN_SYMBOL`, so T11 matches each bar to the ticker valid on its own date.
+- **Rows affected:** 1 history row; the ORBT bars are counted in T7 and T11.
+
+### HIS-2. symbols.csv and the history disagree on VALX's sector
+- **Evidence:** `SEC022` (VALX) moves from `Energy` to `Technology` on 2025-05-01, so its end-of-window sector is Technology. `symbols.csv`, which §3.1 says holds end-of-window values, still says `Energy`. For the other two changes, `symbols.csv` does hold the new value.
+- **Detected by:** the same comparison with `symbols.csv`.
+- **Decision:** the history wins: VALX is Energy until 2025-04-30 and Technology from 2025-05-01 (D-T4-3, applied in T11).
+- **Rows affected:** 1 history row, 1 company.
+
+### HIS-3. JORV's share count doubles on 2025-04-01
+- **Evidence:** `SEC010` (JORV), change `shares_outstanding`, 207,000,000 to 414,000,000, effective 2025-04-01: exactly twice as many shares.
+- **Detected by:** reading the change, then comparing old and new values.
+- **Decision:** doubling the shares is what a 2-for-1 stock split does. No change here; T6 confirms the split in `events.json`, and T14 uses it to make prices comparable across the date.
+- **Rows affected:** 1 history row.
+
 ## sim_runs.json (T5)
 
 ## events.json (T6)
