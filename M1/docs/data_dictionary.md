@@ -12,6 +12,9 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 
 ### Null policy
 
+- Raw CSV files are read as text with `keep_default_na=False`, so pandas never turns a value such as `NA` or `null` into a missing value on its own. A field counts as missing only when it is empty, and only in a column the Dataset Description allows to be empty. Every other column must be filled (T2).
+- `exchange_calendar.csv`: `session_open` and `session_close` are empty exactly on closed days; `note` is optional text (T2).
+
 ### Time-convention policy (T10)
 
 ### Symbol-resolution policy (T11)
@@ -48,6 +51,16 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 | D-T1-4 | Every setting has a default inside `docker-compose.yml`; `.env.example` documents them and `.env` stays out of git. | Ours | A clean clone starts with `docker compose up` and no extra files, and no personal passwords go into git. |
 | D-T1-5 | The data lives in the named volume `pgdata`. | Ours | It survives `docker compose down` and restarts; `docker compose down -v` gives a fresh database. |
 | D-T1-6 | Python on the laptop connects to `127.0.0.1:5434`, never `localhost:5434`. | Ours | Postgres listens on IPv4 `127.0.0.1` only. On Windows, `localhost` tries IPv6 first: measured 60 s to connect through `localhost` against 0.15 s through `127.0.0.1`. |
+
+### T2: exchange_calendar.csv
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T2-1 | The calendar decides when bars may exist. | Given (§3.3) | A bar outside the declared session is `OUTSIDE_SESSION`, whatever its source says. |
+| D-T2-2 | A field is missing only when it is empty, and only in `session_open`, `session_close` and `note`. | Ours | §3.3 marks only the session times as nullable, and the note is optional text. Reading with `keep_default_na=False` stops pandas from treating texts like `NA` as missing. |
+| D-T2-3 | Session times are stored as time since midnight (a Timedelta), still in local exchange time, with `timezone` beside them. | Ours | Comparing a bar's minute with the session becomes a simple subtraction. All time-zone conversion happens once, in T10. |
+| D-T2-4 | `session_minutes` = close minus open, in minutes, and 0 on closed days. | Ours | It is the expected number of bars per security per day in metric 1; a closed day expects 0 bars, and a 0 keeps sums simple where a null would not. |
+| D-T2-5 | Each cleaned table is saved to `data/silver/` as Parquet, and git ignores that folder. | Ours | Notebook 02 reads the silver tables; they rebuild from `data/raw` by running notebook 01, so committing them would only duplicate data. |
 
 ## Tables
 

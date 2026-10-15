@@ -9,6 +9,7 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 |---|---|
 | `data/raw/` | The course pack (`marketsim-pack-v1`, 9 files) exactly as delivered, plus `SHA256SUMS`. Never edited. |
 | `notebooks/01_each_table.ipynb` | Each raw file on its own: read, profile, problems, decisions, per-file cleaning. The profiling deliverable. |
+| `data/silver/` | The cleaned table of each file, written by notebook 01 for notebook 02. Not committed: run notebook 01 from top to bottom to rebuild it. |
 | `profile_data.py`, `reports/`, `data_problems.md` | The initial full-data profile: the starting point for the findings. |
 | `docs/data_quality_findings.md` | Each problem found, how it was detected, and the decision. Filled in task by task. |
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |

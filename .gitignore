@@ -183,3 +183,6 @@ cython_debug/
 
 # A local copy of the course pack at the repo root (the pack lives in M1/data/raw)
 /marketsim-pack-v1/
+
+# Cleaned tables written by notebook 01; rebuilt from M1/data/raw, so not committed
+M1/data/silver/

@@ -21,6 +21,30 @@ Every finding has an ID (a letter for its file, then a number) and four parts:
 
 ## exchange_calendar.csv (T2)
 
+Checked and found correct: one row per weekday from 2025-01-02 to 2025-07-01 (129 rows, unique dates,
+no gaps, no weekends), one time zone (`America/New_York`), and session times filled on exactly the
+124 trading days. The empty session times on the 5 closed days and the 123 empty notes are expected.
+Detected by: `notebooks/01_each_table.ipynb`, section 1, "Profile". The file has no defects; the three
+findings below are facts the later checks depend on.
+
+### CAL-1. Five exchange holidays
+- **Evidence:** `is_trading_day = false` on 2025-01-20, 2025-02-17, 2025-04-18, 2025-05-26 and 2025-06-19. Only 2025-01-20 has the generic note "Exchange holiday"; the others name the holiday.
+- **Detected by:** value counts of `is_trading_day`, and listing every row with a note.
+- **Decision:** the calendar is the authority (§3.3). Any bar on these dates is `OUTSIDE_SESSION` (T12), and they expect 0 bars (`session_minutes = 0`).
+- **Rows affected:** 5 calendar rows; the bars on these dates are counted in T12.
+
+### CAL-2. One early close
+- **Evidence:** 2025-04-17 trades 09:30 to 13:00, 210 minutes, against 09:30 to 16:00 (390 minutes) on the other 123 trading days. Its note is "early close".
+- **Detected by:** grouping trading days by (`session_open`, `session_close`).
+- **Decision:** that day's own close applies: a bar starting at 13:00 or later is `OUTSIDE_SESSION` (T12), and it expects 210 bars per security (T17).
+- **Rows affected:** 1 calendar row.
+
+### CAL-3. The calendar runs one day past the batch window
+- **Evidence:** the last date is 2025-07-01, while the batch bars cover 2025-01-02 to 2025-06-30.
+- **Detected by:** the date range of the calendar against the window in `sim_runs.json`.
+- **Decision:** kept. §3.3 lists it as the stream day used in Milestone 2; no batch bar is expected on it.
+- **Rows affected:** 1 calendar row.
+
 ## symbols.csv (T3)
 
 ## symbol_history.csv (T4)
