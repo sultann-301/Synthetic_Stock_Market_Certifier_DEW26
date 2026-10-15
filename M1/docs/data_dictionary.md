@@ -18,6 +18,8 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 
 ### Time-convention policy (T10)
 
+- A timestamp written with an explicit offset is read with that offset and stored in UTC: `sim_runs.created_at` becomes `created_at_utc` (D-T5-4).
+
 ### Symbol-resolution policy (T11)
 
 - When `symbols.csv` and `symbol_history.csv` disagree, the history wins, because it is the dated record of each change (D-T4-3).
@@ -84,6 +86,17 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 | D-T4-2 | `old_value` and `new_value` stay as text, and each is checked against the rules of its change type: a ticker in upper case, a sector among the six, a share count as a positive whole number. | Ours | One column holds tickers, sectors and numbers, so it cannot have one numeric type. T11 converts each value where it is used. |
 | D-T4-3 | When `symbols.csv` and the history disagree, the history wins: VALX is Energy until 2025-04-30 and Technology from 2025-05-01. | Ours | The history is a dated record of the change, while the `symbols.csv` value breaks its own end-of-window rule; for the other two changes `symbols.csv` agrees with the history. |
 | D-T4-4 | The dated symbol table (one row per version, with `valid_from` and `valid_to`) is built in T11, not here. | Ours | It combines `symbols.csv` and this file, and T11 is where tables are joined. |
+
+### T5: sim_runs.json
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T5-1 | A run's natural key is (`run_id`, `config_version`). | Given (§3.4) | §3.4 calls the run configuration a Type-2 dimension keyed on these two columns. |
+| D-T5-2 | Copies with the same key may differ only in `created_at`; the latest export is kept and the others are dropped. If any setting differed, the cleaning would stop. | Ours | Identical settings mean the same run exported twice, so keeping one loses nothing. A copy with different settings would be a real new version, which must not be dropped silently. |
+| D-T5-3 | A `sigma_annual` above 1 is read as a percent and divided by 100. The delivered value stays in `sigma_annual_raw`, and the row gets the flag `SIGMA_PERCENT_UNITS`. | Ours | A yearly volatility of 1,800% is impossible; 18% matches the other runs. Keeping the raw value and a flag means nothing is fixed silently. |
+| D-T5-4 | `created_at` is read with its own offset and stored in UTC as `created_at_utc`. | Ours | The offset is part of the value, so converting loses nothing; UTC needs no time-zone rules. |
+| D-T5-5 | Lists become columns: `variance_multiplier_<state>`, `market_weight_<state>`, and the 3×3 transition matrix as nine `p_<from>_to_<to>` columns. `states` is checked to be calm, normal, stressed, then dropped. | Ours | A cell holding a list cannot be compared, filtered or loaded into Postgres. The states only name the positions in the other lists. |
+| D-T5-6 | Differences in parameters between the runs are kept as they are. | Given (§6) | The runs were configured differently on purpose; certification decides what those settings did. |
 
 ## Tables
 

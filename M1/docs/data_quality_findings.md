@@ -96,6 +96,34 @@ effective date a trading day inside the window, and every value valid for its ty
 
 ## sim_runs.json (T5)
 
+Checked and found correct: the file is a list of objects with the same seven keys, every run has the
+window 2025-01-02 to 2025-06-30 and a universe of 30 stocks plus a cap-weighted `INDEX` starting at 1000,
+the climate states are always calm, normal, stressed, and every row of every transition matrix sums
+to 1. Detected by: `notebooks/01_each_table.ipynb`, section 4, "Profile".
+
+### RUN-1. RUN-2025B appears twice
+- **Evidence:** 4 objects but 3 runs. Objects 1 and 3 share the key (`RUN-2025B`, `1.4.1`) and every setting; only `created_at` differs: 2025-07-02T08:00:00+02:00 and 2025-07-03T11:20:00+02:00.
+- **Detected by:** key uniqueness on (`run_id`, `config_version`), then comparing the copies field by field with lists turned into text.
+- **Decision:** keep the latest export (object 3) and drop the other. Copies may differ only in `created_at`; any other difference stops the cleaning. Without this, a join on `run_id` would double every RUN-2025B bar.
+- **Rows affected:** 1 object dropped.
+
+### RUN-2. RUN-2025C's sigma_annual is 18
+- **Evidence:** `parameters.volatility.sigma_annual` is 0.18 in RUN-2025A and RUN-2025B and 18 in RUN-2025C. As a fraction, 18 would mean a yearly volatility of 1,800%, about $113 a day on a $100 stock.
+- **Detected by:** comparing each parameter across runs, and a range check (a yearly volatility above 1 is not plausible).
+- **Decision:** read values above 1 as percents: `sigma_annual` = 0.18, with the delivered 18 kept in `sigma_annual_raw` and the flag `SIGMA_PERCENT_UNITS`. Milestone 2 can confirm it against RUN-2025C's measured volatility.
+- **Rows affected:** 1 run.
+
+### RUN-3. created_at uses a +02:00 clock
+- **Evidence:** every `created_at` ends in `+02:00`: neither the exchange's New York time nor UTC.
+- **Detected by:** listing the `created_at` values.
+- **Decision:** read each value with its own offset and store it in UTC as `created_at_utc`. Nothing is lost, because the offset is part of the text.
+- **Rows affected:** 4 objects (3 runs after RUN-1).
+
+### Not defects: the runs are configured differently on purpose
+RUN-2025B has `news_memory.alpha` 0.33, `gamma` 0 and both intraday boosts at 0; RUN-2025C has a different
+transition matrix. §6 says the runs were configured differently on purpose, so these values are kept as
+delivered.
+
 ## events.json (T6)
 
 ## bars_1m.parquet (T7, T8)
