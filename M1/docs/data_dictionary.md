@@ -84,6 +84,12 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 
 ### Price adjustment (T14)
 
+- Rule: backward split adjustment. `adj_factor` is the product of 1 / `split_ratio` over every split of the bar's company dated after the bar's `trading_date`; `adj_close = close × adj_factor`, not rounded. The latest prices stay as traded; older prices are written in today's share units.
+- A split counts from its own trading date: JORV's split is at the 1 April 2025 open, so its bars before 1 April get 0.5 and every other bar gets 1.0. The same factor applies in every run (§3.7).
+- The factor comes from the split events that matched a listed company, not from a hand-typed list. The INDEX keeps 1.0: a market-value index does not jump on a split.
+- Raw `open`, `high`, `low`, `close` and `volume` are never changed (§5). Where another adjusted field is needed (T16), prices are multiplied by `adj_factor` and volume is divided by it.
+- Daily returns are log returns of `adj_close`, last accepted bar to last accepted bar (Appendix A). A bar whose company or date is unknown has an empty factor; all such bars are rejected.
+
 ### Non-fatal quality flags (T15)
 
 ## Decisions by task
@@ -247,16 +253,35 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 | `reject_reason` | Nullable string | The one §4 reason the bar is rejected for; empty means accepted. |
 | `reject_detail` | Nullable string | That reason in words, for example `high below low` or `copy of source_row 1194694, which arrived first`. |
 
+### T14: prices comparable across time
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T14-1 | Adjust backwards: `adj_factor` is the product of 1 / `split_ratio` over every split of the bar's company dated after the bar's `trading_date`; `adj_close = close × adj_factor`. JORV's bars before 1 April 2025 get 0.5; every other bar gets 1.0. | Ours | The standard convention: the latest prices stay exactly as traded. |
+| D-T14-2 | A split counts from its own trading date: every bar of 1 April 2025 is already after the split. | Ours (from the event time) | The split is at 09:30, before the first bar of the day; the 1 April bars already trade near 193. |
+| D-T14-3 | Raw `open`, `high`, `low`, `close` and `volume` stay as delivered; only `adj_factor` and `adj_close` are added. | Given (§5) | §5 keeps prices "as delivered, after validation" and the comparable prices in separate columns. |
+| D-T14-4 | The same factor applies in all three runs. | Given (§3.7: "Events apply to every run") | All three runs halve on the same day. |
+| D-T14-5 | The factor is built from the split events that matched a listed company, not typed in by hand. | Ours | Another split in the pack would be picked up by the same code; the three unmatched events are earnings. |
+| D-T14-6 | Every bar gets a factor, accepted or rejected; a bar with an unknown company or date gets an empty factor (817 bars, all rejected). | Ours, continuing the null policy | A factor needs a company and a date; guessing either would be a repair. |
+| D-T14-7 | The INDEX keeps factor 1.0. | Ours | A market-value index does not jump on a split; its overnight move on 1 April is +0.002 or less in every run. |
+| D-T14-8 | `adj_close` is not rounded. | Ours | 386.73 × 0.5 = 193.365; rounding to cents would change returns for no reason. |
+| D-T14-9 | Other adjusted fields, when needed, use the same factor: prices × `adj_factor`, volume ÷ `adj_factor`. | Ours | §5 asks only for `adj_close`; T16 needs adjusted daily bars to compare with the vendor, whose JORV prices are already adjusted (VEN-3). |
+
+| Added column (T14) | Type | Meaning |
+|---|---|---|
+| `adj_factor` | Float | Multiply a raw price by this to put it in today's share units: 0.5 for JORV before 1 April 2025, 1.0 otherwise; empty when the bar's company or date is unknown. |
+| `adj_close` | Float | `close × adj_factor`, not rounded; empty when either is empty. |
+
 ## Tables
 
-The implemented T2–T11 functions now live in `marketsim/cleaning.py`, imported by
+The implemented T2–T14 functions live in `marketsim/cleaning.py`, imported by
 both notebook 01 and `marketsim/pipeline.py`. No second implementation is maintained.
 The runner saves the current prepared tables and optionally loads them into the
 PostgreSQL `marketsim` schema. It replaces those generated tables in one transaction;
 it does not append to them or alter tables outside that schema.
 Database timestamps represent UTC instants. Calendar durations are stored as nullable
 integer nanoseconds in PostgreSQL; Parquet retains their duration types and named time zones.
-These are intermediate outputs; final canonical and reject definitions below remain T13/T15 work.
+These are intermediate outputs; the rejects table below is final (T13), and the canonical table is T15 work.
 
 ### canonical_bars (T15)
 

@@ -16,14 +16,14 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
 | `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-T10 to T13 continue in notebook 01. Its readers and cleaning functions are shared with
+T10 to T14 continue in notebook 01. Its readers and cleaning functions are shared with
 the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
 The notebook keeps the inspection, explanations and checks; it imports the same
 functions that Docker runs.
 
-Still to come: T14–T17: split adjustments, the final canonical table, vendor
-reconciliation and the four metrics. The current runner produces prepared tables and the
-rejects table through T13, not the final milestone outputs.
+Still to come: T15–T17: the final canonical table, vendor reconciliation and the four
+metrics. The current runner produces prepared tables and the rejects table through T14,
+not the final milestone outputs.
 
 ## Reproduce the current processing
 
@@ -44,10 +44,11 @@ docker compose logs pipeline
 ```
 
 In Adminer, select database `marketsim` and schema `marketsim` to see the tables.
-`bars_checked` (the bars after T13) holds every bar with its flags and `reject_reason`: an empty
-reason means accepted (4,240,455 bars). `rejects` lists the 35,723 rejected records (35,720 bars
-and 3 events), each with its source file and row, one reason and its raw payload.
-Tables named `bars_resolved` or `bars_session_checked`, left by runs before T13, can be ignored.
+`bars_adjusted` (the bars after T14) holds every bar with its flags, `reject_reason` (empty means
+accepted: 4,240,455 bars) and the split-adjusted `adj_factor` and `adj_close`. `rejects` lists the
+35,723 rejected records (35,720 bars and 3 events), each with its source file and row, one reason
+and its raw payload. Tables named `bars_resolved`, `bars_session_checked` or `bars_checked`, left by
+earlier runs, can be ignored.
 The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `symbol_versions`,
 `sim_runs_timed`, `events_resolved`, `vendor_resolved` and `expected_company_days`.
 The notebook also saves intermediate tables such as `bars_timed`; older intermediate
@@ -101,6 +102,12 @@ loaded `bars_checked` (4,276,175 bars, 4,240,455 accepted) and `rejects` (35,723
 database counts per reason match the notebook: 16,764 outside the session, 14,913 duplicates,
 1,272 invalid OHLC, 850 missing fields, 846 out of range, 425 malformed times, 390 unknown
 symbols (plus 3 events) and 260 unknown runs.
+
+T14 verification: the full notebook and the 18 unit tests pass, and `docker compose up --build`
+loaded `bars_adjusted` (4,276,175 bars). 71,975 JORV bars before the 1 April 2025 split have
+`adj_factor` 0.5, 4,203,383 bars have 1.0, and 817 bars with an unknown company or date (all
+rejected) have none. JORV's RUN-2025A daily log return from 31 March to 1 April is −0.698 using
+`close` and −0.0045 using `adj_close`.
 
 ## Set up, once
 

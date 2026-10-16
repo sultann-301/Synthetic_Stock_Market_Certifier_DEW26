@@ -1,4 +1,4 @@
-"""Shared MarketSim readers and cleaning steps through T13."""
+"""Shared MarketSim readers and cleaning steps through T14."""
 import hashlib
 import json
 from pathlib import Path
@@ -636,6 +636,32 @@ def assign_reject_reason(bars: pd.DataFrame) -> pd.DataFrame:
     out = bars.copy(deep=False)
     out['reject_reason'] = reason
     out['reject_detail'] = detail
+    return out
+
+
+def valid_splits(events: pd.DataFrame) -> pd.DataFrame:
+    """The split events that matched a listed company (T6, T11), with their company and ratio."""
+    splits = events[events['type'].eq('split') & ~events['flag_unknown_symbol'].fillna(False).astype(bool)]
+    assert splits['security_id'].notna().all() and splits['split_ratio'].gt(0).all(), 'a split without company or ratio'
+    return splits[['event_id', 'security_id', 'ticker_as_traded', 'event_date', 'split_ratio']]
+
+
+def add_split_adjustment(bars: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
+    """Add adj_factor and adj_close so prices are comparable across splits (backward adjustment).
+
+    adj_factor multiplies 1/ratio for every split of the bar's company dated after the bar's
+    trading date: 1.0 from the last split on, 0.5 before a 2-for-1 split. It is empty when the
+    bar's company or date is unknown. Raw open, high, low, close and volume are not changed.
+    """
+    known = (bars['security_id'].notna() & bars['trading_date'].notna()).to_numpy(dtype=bool)
+    factor = pd.Series(1.0, index=bars.index)
+    for split in valid_splits(events).itertuples():
+        before = known & bars['security_id'].eq(split.security_id).fillna(False).to_numpy(dtype=bool) & (
+            bars['trading_date'] < split.event_date).to_numpy(dtype=bool)
+        factor.loc[before] = factor.loc[before] / split.split_ratio
+    out = bars.copy(deep=False)
+    out['adj_factor'] = factor.where(known)
+    out['adj_close'] = out['close'] * out['adj_factor']
     return out
 
 

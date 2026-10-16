@@ -10,7 +10,7 @@ from . import cleaning as c
 
 
 def prepare(raw_dir):
-    """Yield prepared tables through T13; the canonical table and metrics come in T14–T17."""
+    """Yield prepared tables through T14; the canonical table and metrics come in T15–T17."""
     checks = c.check_raw_files(raw_dir)
     if not checks['unchanged'].all():
         raise ValueError('Raw files differ from SHA256SUMS')
@@ -40,7 +40,7 @@ def prepare(raw_dir):
     resolved = c.resolve_bars(timed, versions, runs)
     del timed
     checked = c.assign_reject_reason(c.flag_duplicates(c.flag_session(resolved, calendar)))
-    yield 'bars_checked', checked
+    yield 'bars_adjusted', c.add_split_adjustment(checked, events_resolved)
     yield 'rejects', c.build_rejects(checked, events_resolved, c.event_payloads(raw_dir / 'events.json'))
 
 
