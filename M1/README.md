@@ -16,14 +16,14 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
 | `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-T10 and T11 continue in notebook 01. Its readers and cleaning functions are shared with
+T10 to T12 continue in notebook 01. Its readers and cleaning functions are shared with
 the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
 The notebook keeps the inspection, explanations and checks; it imports the same
 functions that Docker runs.
 
-Still to come: T12–T17, including final accepted/rejected bars, split adjustments,
+Still to come: T13–T17, including final accepted/rejected bars, split adjustments,
 vendor reconciliation and the four metrics. The current runner produces prepared
-tables through T11, not final milestone outputs.
+tables through T12, not final milestone outputs.
 
 ## Reproduce the current processing
 
@@ -44,7 +44,8 @@ docker compose logs pipeline
 ```
 
 In Adminer, select database `marketsim` and schema `marketsim` to see the tables.
-`bars_resolved` still contains flagged rows and duplicates; it is not the final accepted table.
+`bars_session_checked` (the bars after T12) still contains flagged rows and duplicates; it is not
+the final accepted table. A `bars_resolved` table left by runs before T12 can be ignored.
 The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `symbol_versions`,
 `sim_runs_timed`, `events_resolved`, `vendor_resolved` and `expected_company_days`.
 The notebook also saves intermediate tables such as `bars_timed`; older intermediate
@@ -86,7 +87,12 @@ T11 verification: the full notebook and standalone runner pass. The dated symbol
 has 34 versions; resolved bars preserve all 4,276,175 source rows and prior flags.
 There are 260 unknown-run bars, 392 unknown-symbol bars, and 425 with unassessable dates.
 All vendor rows resolve; three events remain flagged. T11-specific tests cover date
-boundaries, history consistency and ambiguous matches. Docker was not rerun for this step.
+boundaries, history consistency and ambiguous matches. Docker was rerun during the T11 review:
+the pipeline loaded all nine tables with matching row counts.
+
+T12 verification: the full notebook and the 11 unit tests pass, and `docker compose up --build`
+loaded `bars_session_checked` with all 4,276,175 rows. 16,821 bars are flagged outside the
+session (11,346 on the 20 January holiday, 5,415 after the 17 April early close, 60 before the open).
 
 ## Set up, once
 

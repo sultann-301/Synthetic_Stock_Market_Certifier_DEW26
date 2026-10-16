@@ -10,7 +10,7 @@ from . import cleaning as c
 
 
 def prepare(raw_dir):
-    """Yield prepared tables through T11; final accepted/rejected bars come in T12–T17."""
+    """Yield prepared tables through T12; final accepted/rejected bars come in T13–T17."""
     checks = c.check_raw_files(raw_dir)
     if not checks['unchanged'].all():
         raise ValueError('Raw files differ from SHA256SUMS')
@@ -36,7 +36,9 @@ def prepare(raw_dir):
     del bars
     timed = c.add_bar_clock(flagged, calendar)
     del flagged
-    yield 'bars_resolved', c.resolve_bars(timed, versions, runs)
+    resolved = c.resolve_bars(timed, versions, runs)
+    del timed
+    yield 'bars_session_checked', c.flag_session(resolved, calendar)
 
 
 def copy_rows(table, connection, keys, rows):

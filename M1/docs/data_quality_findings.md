@@ -265,3 +265,26 @@ and belongs to a company listed that day. Detected by: `notebooks/01_each_table.
 - **Decision:** keep late batch rows with `flag_late`; other rejection rules still apply later. Malformed times remain empty. Closed or unknown dates have no minute number; pre-open minutes stay negative for T12. These are raw counts, before T13 deduplication and rejection, not the final late-accepted metric.
 - **Rows affected:** 34,896 late rows, 425 unknown lateness values, and 60 pre-opening rows; these are separate checks, not a combined rejection total.
 - **Proof:** the complete notebook runs successfully. March 7 at 14:30 UTC and March 10 at 13:30 UTC both become 09:30 local and minute 0. Small tests cover 60/61-second lateness, malformed times, holidays, unknown dates and a UTC/local date change. All original columns, rows and flags remain unchanged; the three timed tables read back identically from Parquet.
+
+### SES-1. Run A trades a full day on the 20 January holiday (T12)
+- **Evidence:** 11,346 RUN-2025A bars are dated 2025-01-20, which the calendar marks as closed ("Exchange holiday"). Runs B and C have no bars that day, and the vendor has no rows for it.
+- **Detected by:** looking up each bar's `trading_date` in the calendar (notebook 01, section 11).
+- **Decision:** candidate `OUTSIDE_SESSION`. The calendar is the authority on when bars may exist (§3.3), whatever the run says.
+- **Rows affected:** 11,346.
+
+### SES-2. Run B keeps trading after the 17 April early close (T12)
+- **Evidence:** the calendar closes the market at 13:00 on 2025-04-17. Runs A and C stop at 12:59, but RUN-2025B has 5,415 bars from 13:00 to 15:59.
+- **Detected by:** comparing each bar's `minute_of_session` with that day's `session_minutes` (210 on 17 April).
+- **Decision:** candidate `OUTSIDE_SESSION`. A bar starting at the closing time is already after the close, because a bar is labelled by the start of its minute.
+- **Rows affected:** 5,415.
+
+### SES-3. ARVT trades before the open (T12)
+- **Evidence:** 60 ARVT bars start between 09:25 and 09:29, on 4 days in each run (20 bars per run); their `minute_of_session` is −5 to −1.
+- **Detected by:** bars with a negative `minute_of_session` on a trading day.
+- **Decision:** candidate `OUTSIDE_SESSION`.
+- **Rows affected:** 60.
+
+### Session check summary (T12)
+- **Evidence:** 16,821 bars are outside the session (SES-1 to SES-3). Checked and fine: no bar on a weekend or on a date missing from the calendar, none at or after 16:00 on a normal day, none outside 2025-01-02 to 2025-06-30, and no GALR bar inside its 45-minute halt (EVT-2). The 425 bars without a usable date cannot be checked; their flag stays empty, and they are rejected as `MALFORMED_TIMESTAMP`, which ranks higher.
+- **For T13:** 114 outside bars share their run, ticker and minute with another row, and 11 also have a value problem (5 `INVALID_OHLC`, 5 `INVALID_NUMERIC_RANGE`, 1 `MISSING_REQUIRED_FIELD`). By the §4 order, a duplicate copy is `DUPLICATE_BAR`, and a value problem on an outside bar gives way to `OUTSIDE_SESSION`.
+- **Proof:** `tests/test_session.py` tests 09:29, 09:30, 15:59, 16:00, the 13:00 early close, a holiday, a date missing from the calendar and a missing date. Every real bar keeps its row, values and earlier flags.

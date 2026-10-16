@@ -205,6 +205,21 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 | D-T11-6 | With no usable date, leave the match and unknown-symbol flag empty. Still check the run ID. | Ours | A missing date cannot prove a ticker was invalid on that date; retain the malformed-time flag. None of the 425 rows without a usable date has a ticker that matches no company on any date, so this never hides an `UNKNOWN_SYMBOL` in this pack. |
 | D-T11-7 | Apply the same symbol lookup to bars, events and vendor days. | Ours | All three sources should identify companies consistently. |
 
+### T12: inside the session
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T12-1 | A bar outside the calendar's session is `OUTSIDE_SESSION`, whatever its source says, including run A's holiday bars and run B's bars after the early close. | Given (§3.3) | The calendar is the authority on when bars may exist. |
+| D-T12-2 | A bar is inside the session when the open ≤ its start < the close, using that day's own hours: 09:30 to 15:59 normally, 09:30 to 12:59 on 17 April. | Given (§0, §3.3) | A bar is labelled by the start of its minute and lasts one minute, so a bar starting at the closing time ends after the close. |
+| D-T12-3 | `session_problem` records why a bar is outside (`closed day`, `date not in calendar`, `before the open`, `at or after the close`); `flag_outside_session` is True for those and False inside. | Ours | One reason column keeps the findings and rejects explainable; the flag keeps T13 simple. |
+| D-T12-4 | A bar with no usable date gets an empty session flag. | Ours | Its day is unknown, so its session cannot be checked; it is rejected anyway as `MALFORMED_TIMESTAMP`, which ranks higher. |
+| D-T12-5 | Flags only; no bar is dropped. T13 gives each rejected bar one reason in the §4 order. | Ours, continuing D-T8-5 | 114 outside bars are in duplicate groups and 11 also have a value problem; T13 decides their single reason. |
+
+| Added column (T12) | Type | Meaning |
+|---|---|---|
+| `session_problem` | Nullable string | Why the bar is outside the session; empty when inside or when the date is unknown. |
+| `flag_outside_session` | Nullable boolean | True outside the session, False inside, empty when the bar has no usable date. |
+
 ## Tables
 
 The implemented T2–T11 functions now live in `marketsim/cleaning.py`, imported by

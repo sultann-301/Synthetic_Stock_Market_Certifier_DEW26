@@ -1,4 +1,4 @@
-"""Shared MarketSim readers and cleaning steps through T11."""
+"""Shared MarketSim readers and cleaning steps through T12."""
 import hashlib
 import json
 from pathlib import Path
@@ -533,4 +533,31 @@ def resolve_bars(bars: pd.DataFrame, versions: pd.DataFrame, runs: pd.DataFrame)
     """Resolve company versions and flag unknown run IDs; final rejection is deferred to T13."""
     out = resolve_symbols(bars, versions, 'ticker', 'trading_date')
     out['flag_unknown_run'] = ~out['run_id'].isin(runs['run_id'])
+    return out
+
+
+def flag_session(bars: pd.DataFrame, calendar: pd.DataFrame) -> pd.DataFrame:
+    """Check each bar's minute against its own day's session in the calendar (§3.3).
+
+    Adds session_problem (why the bar is outside the session, NA when inside) and
+    flag_outside_session (empty when the bar has no usable date). Nothing is dropped.
+    """
+    assert calendar['date'].is_unique, 'the calendar repeats a date'
+    day = calendar.set_index('date')
+    has_date = bars['trading_date'].notna()
+    trading = bars['trading_date'].map(day['is_trading_day'])
+    session_minutes = bars['trading_date'].map(day['session_minutes'])
+    minute = bars['minute_of_session']
+
+    problem = pd.Series(pd.NA, index=bars.index, dtype='string')
+    problem[has_date & trading.isna()] = 'date not in calendar'
+    problem[trading.eq(False)] = 'closed day'
+    open_day = problem.isna() & trading.eq(True)
+    # A bar is labelled by the start of its minute, so the last valid start is close minus one minute.
+    problem[open_day & minute.lt(0).fillna(False)] = 'before the open'
+    problem[open_day & minute.ge(session_minutes).fillna(False)] = 'at or after the close'
+
+    out = bars.copy(deep=False)  # only adds columns; avoids copying 4.3 million rows again
+    out['session_problem'] = problem
+    out['flag_outside_session'] = problem.notna().astype('boolean').mask(~has_date)
     return out
