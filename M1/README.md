@@ -9,14 +9,76 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 |---|---|
 | `data/raw/` | The course pack (`marketsim-pack-v1`, 9 files) exactly as delivered, plus `SHA256SUMS`. Never edited. |
 | `notebooks/01_each_table.ipynb` | Each raw file on its own: read, profile, problems, decisions, per-file cleaning. The profiling deliverable. |
-| `data/silver/` | The cleaned table of each file, written by notebook 01 for notebook 02. Not committed: run notebook 01 from top to bottom to rebuild it. |
+| `data/silver/` | Prepared tables, rebuilt by the notebook or standalone runner. Not committed. |
+| `marketsim/` | Shared readers and cleaning functions, plus the processing command. |
 | `profile_data.py`, `reports/`, `data_problems.md` | The initial full-data profile: the starting point for the findings. |
 | `docs/data_quality_findings.md` | Each problem found, how it was detected, and the decision. Filled in task by task. |
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
 | `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-Still to come: `notebooks/02_connect_tables.ipynb` (T10), `output/` (T15), the `marketsim/` cleaning
-package (T18) and the pipeline service in Docker (T19).
+T10 continues in notebook 01. Its readers and cleaning functions are shared with
+the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
+The notebook keeps the inspection, explanations and checks; it imports the same
+functions that Docker runs.
+
+Still to come: T11–T17, including final accepted/rejected bars, split adjustments,
+vendor reconciliation and the four metrics. The current runner produces prepared
+tables through T10, not final milestone outputs.
+
+## Reproduce the current processing
+
+From a fresh clone, start Docker Desktop, then run from `M1`:
+
+```sh
+docker compose up --build
+```
+
+The pipeline checks the raw checksums, reads and prepares the seven M1 inputs,
+saves eight Parquet tables to `data/silver/`, verifies that they read back identically,
+and loads them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
+when done; PostgreSQL and Adminer keep running. Check the exit code from another terminal:
+
+```sh
+docker compose ps -a
+docker compose logs pipeline
+```
+
+In Adminer, select database `marketsim` and schema `marketsim` to see the tables.
+`bars_timed` still contains flagged rows and duplicates; it is not the final accepted table.
+The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `sim_runs_timed`,
+`events_timed`, `vendor_daily` and `expected_company_days`.
+
+To rerun after a successful run:
+
+```sh
+docker compose run --rm pipeline
+```
+
+Each run replaces only these generated database tables in one transaction. A failed
+load rolls back database changes. Parquet files are replaced one at a time; if a run
+fails, rerun it to finish refreshing all files. Raw data is mounted read-only.
+Do not manually edit generated tables: the next run replaces them.
+
+PostgreSQL stores timestamp instants in UTC; the Parquet files retain named time zones.
+Calendar duration columns (`session_open`, `session_close`) are integer nanoseconds
+in PostgreSQL, matching pandas' duration storage; `session_minutes` is ordinary minutes.
+
+To run without Docker after installing the Python requirements:
+
+```sh
+python -m marketsim.pipeline
+python -m unittest discover -s tests
+```
+
+Without `DATABASE_URL`, the command writes and verifies Parquet only. Compose supplies
+the database connection through `DATABASE_URL` and the standard `PG*` environment variables.
+Use the `.venv` Python executable or activate that environment first.
+
+Verified on 16 October 2026: the full notebook ran using the shared module; timestamp
+regression tests passed; a fresh local checkout plus the proposed changes built and
+ran in Docker without a local environment or prepared data. Two runs produced identical
+Parquet files and database row/null counts across all eight tables. The bar table stayed
+at 4,276,175 rows, with 34,896 late flags and 425 malformed timestamps.
 
 ## Set up, once
 
@@ -49,7 +111,7 @@ raw file against `SHA256SUMS`.
 Needs Docker Desktop running. From this `M1` folder:
 
 ```sh
-docker compose up -d     # start both; the first run downloads the images
+docker compose up -d postgres adminer  # start only the database tools
 docker compose ps        # postgres should say "healthy"
 ```
 

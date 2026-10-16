@@ -10,11 +10,27 @@
 # Every setting has a default here, so a clean clone needs no .env file. To change one,
 # copy .env.example to .env and edit it; docker compose reads .env automatically.
 # The ports differ from the labs' (5433, 8080), so this stack and a lab stack can run at once.
-# The pipeline service that loads the curated tables joins this file in T19.
+# The pipeline runs the implemented steps through T10, not the final curated output.
 
 name: marketsim_m1
 
 services:
+  pipeline:
+    build: .
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${POSTGRES_USER:-marketsim}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-marketsim}
+      PGDATABASE: ${POSTGRES_DB:-marketsim}
+      DATABASE_URL: postgresql+psycopg://
+    volumes:
+      - ./data/raw:/app/data/raw:ro
+      - ./data/silver:/app/data/silver
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   postgres:
     image: postgres:17.11
     environment:

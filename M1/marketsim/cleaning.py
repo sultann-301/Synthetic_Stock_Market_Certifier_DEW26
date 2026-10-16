@@ -1,0 +1,462 @@
+"""Shared MarketSim readers and cleaning steps through T10."""
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pyarrow.parquet as pq
+
+
+def check_raw_files(raw_dir: Path) -> pd.DataFrame:
+    """Compare every raw file with the SHA-256 recorded in raw_dir/SHA256SUMS."""
+    rows = []
+    for line in (raw_dir / "SHA256SUMS").read_text().splitlines():
+        expected, name = line.split(maxsplit=1)
+        path = raw_dir / name.lstrip("*")
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        rows.append({"file": path.name, "size_kb": round(path.stat().st_size / 1024, 1), "unchanged": actual == expected})
+    return pd.DataFrame(rows)
+
+
+CALENDAR_COLUMNS = ["date", "is_trading_day", "session_open", "session_close", "timezone", "note"]
+
+
+def read_calendar(path: Path) -> pd.DataFrame:
+    """Read exchange_calendar.csv exactly as written: every value as text, nothing converted yet."""
+    raw = pd.read_csv(path, dtype="string", keep_default_na=False)
+    assert list(raw.columns) == CALENDAR_COLUMNS, f"unexpected columns: {list(raw.columns)}"
+    return raw
+
+
+def clean_calendar(raw: pd.DataFrame) -> pd.DataFrame:
+    """Typed calendar with session_minutes. Times stay local; the timezone column names the zone."""
+    unexpected = set(raw["is_trading_day"]) - {"true", "false"}
+    assert not unexpected, f"unexpected is_trading_day values: {unexpected}"
+    out = pd.DataFrame({
+        "date": pd.to_datetime(raw["date"], format="%Y-%m-%d"),
+        "is_trading_day": raw["is_trading_day"].map({"true": True, "false": False}).astype(bool),
+        "session_open": pd.to_timedelta(raw["session_open"].replace("", pd.NA) + ":00"),
+        "session_close": pd.to_timedelta(raw["session_close"].replace("", pd.NA) + ":00"),
+        "timezone": raw["timezone"],
+        "note": raw["note"].replace("", pd.NA),
+    })
+    minutes = (out["session_close"] - out["session_open"]).dt.total_seconds() / 60
+    out["session_minutes"] = minutes.fillna(0).astype("int64")
+    return out
+
+
+SYMBOL_COLUMNS = ["security_id", "ticker", "company_name", "sector", "listing_date", "delisting_date", "shares_outstanding"]
+
+
+def read_symbols(path: Path) -> pd.DataFrame:
+    """Read symbols.csv exactly as written: every value as text, nothing converted yet."""
+    raw = pd.read_csv(path, dtype="string", keep_default_na=False)
+    assert list(raw.columns) == SYMBOL_COLUMNS, f"unexpected columns: {list(raw.columns)}"
+    return raw
+
+
+SECTORS = {"Technology", "Financials", "Healthcare", "Energy", "Industrials", "Consumer"}  # §3.1
+
+
+SECTOR_FIXES = {"Information Technology": "Technology"}
+
+
+def clean_symbols(raw: pd.DataFrame) -> pd.DataFrame:
+    """One typed row per security_id, with tickers upper-cased and sectors in the allowed six."""
+    df = raw.copy()
+    df["ticker"] = df["ticker"].str.strip().str.upper()
+    df["company_name"] = df["company_name"].str.strip()
+    df["sector"] = df["sector"].replace(SECTOR_FIXES)
+    unknown = set(df["sector"]) - SECTORS
+    assert not unknown, f"sectors outside the allowed six: {unknown}"
+
+    # Copies of one security_id may differ only in letter case; anything else stops the cleaning.
+    same = df.assign(company_name=df["company_name"].str.lower()).groupby("security_id").nunique()
+    assert (same <= 1).all().all(), "copies of a security_id disagree beyond letter case"
+    needed_fix = (raw["ticker"] != df["ticker"]) | (raw["company_name"] == raw["company_name"].str.upper())
+    df = (df.assign(needed_fix=needed_fix)
+            .sort_values(["security_id", "needed_fix"], kind="stable")
+            .drop_duplicates("security_id", keep="first"))
+
+    return pd.DataFrame({
+        "security_id": df["security_id"],
+        "ticker": df["ticker"],
+        "company_name": df["company_name"],
+        "sector": df["sector"],
+        "listing_date": pd.to_datetime(df["listing_date"], format="%Y-%m-%d"),
+        "delisting_date": pd.to_datetime(df["delisting_date"].replace("", pd.NA), format="%Y-%m-%d"),
+        "shares_outstanding": df["shares_outstanding"].astype("int64"),
+    }).sort_values("security_id").reset_index(drop=True)
+
+
+HISTORY_COLUMNS = ["security_id", "change_type", "old_value", "new_value", "effective_date"]
+
+
+CHANGE_TYPES = {"ticker", "sector", "shares_outstanding"}  # §3.2
+
+
+def read_symbol_history(path: Path) -> pd.DataFrame:
+    """Read symbol_history.csv exactly as written: every value as text, nothing converted yet."""
+    raw = pd.read_csv(path, dtype="string", keep_default_na=False)
+    assert list(raw.columns) == HISTORY_COLUMNS, f"unexpected columns: {list(raw.columns)}"
+    return raw
+
+
+def clean_symbol_history(raw: pd.DataFrame) -> pd.DataFrame:
+    """Typed history: one row per change, values checked against the rules of their change type."""
+    out = pd.DataFrame({
+        "security_id": raw["security_id"].str.strip(),
+        "change_type": raw["change_type"].str.strip(),
+        "old_value": raw["old_value"].str.strip(),
+        "new_value": raw["new_value"].str.strip(),
+        "effective_date": pd.to_datetime(raw["effective_date"], format="%Y-%m-%d"),
+    })
+    unknown = set(out["change_type"]) - CHANGE_TYPES
+    assert not unknown, f"unknown change types: {unknown}"
+    assert not out.duplicated(["security_id", "change_type", "effective_date"]).any(), "a change appears twice"
+
+    values = pd.concat([out[["change_type", "old_value"]].rename(columns={"old_value": "value"}),
+                        out[["change_type", "new_value"]].rename(columns={"new_value": "value"})])
+    rules = {
+        "ticker": lambda v: v.str.fullmatch(r"[A-Z]+").all(),
+        "sector": lambda v: v.isin(SECTORS).all(),
+        "shares_outstanding": lambda v: v.str.fullmatch(r"[0-9]+").all() and (v.astype("int64") > 0).all(),
+    }
+    for change_type, rule in rules.items():
+        group = values.loc[values["change_type"] == change_type, "value"]
+        assert group.empty or rule(group), f"a {change_type} value breaks its rule: {group.tolist()}"
+    return out.sort_values(["security_id", "effective_date"]).reset_index(drop=True)
+
+
+RUN_KEYS = {"run_id", "config_version", "created_at", "seed", "window", "universe", "parameters"}
+
+
+def read_sim_runs(path: Path) -> pd.DataFrame:
+    """Read sim_runs.json and flatten each run object into one row ('parent_child' column names)."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert isinstance(data, list), "sim_runs.json should hold a list of run objects"
+    for i, run in enumerate(data):
+        assert set(run) == RUN_KEYS, f"object {i} has keys {sorted(run)}"
+    flat = pd.json_normalize(data, sep="_")
+    flat.insert(0, "source_index", range(len(flat)))
+    return flat
+
+
+def lists_as_text(df: pd.DataFrame) -> pd.DataFrame:
+    """Turn list or dict cells into JSON text so they can be counted and compared."""
+    return df.map(lambda v: json.dumps(v) if isinstance(v, (list, dict)) else v)
+
+
+STATES = ["calm", "normal", "stressed"]
+
+
+def clean_sim_runs(raw: pd.DataFrame) -> pd.DataFrame:
+    """One typed row per (run_id, config_version), with every setting in its own column."""
+    settings = lists_as_text(raw.drop(columns=["source_index", "created_at"]))
+    same = settings.groupby(["run_id", "config_version"]).nunique()
+    assert (same <= 1).all().all(), "copies of a run differ in more than created_at"
+    assert all(list(s) == STATES for s in raw["parameters_climate_states"]), "unexpected climate states"
+
+    df = (raw.assign(created_at_utc=pd.to_datetime(raw["created_at"], utc=True))
+             .sort_values("created_at_utc")
+             .drop_duplicates(["run_id", "config_version"], keep="last"))
+    sigma_raw = df["parameters_volatility_sigma_annual"].astype("float64")
+
+    out = pd.DataFrame({
+        "run_id": df["run_id"].astype("string"),
+        "config_version": df["config_version"].astype("string"),
+        "created_at_utc": df["created_at_utc"],
+        "source_index": df["source_index"].astype("int64"),
+        "seed": df["seed"].astype("int64"),
+        "window_start": pd.to_datetime(df["window_start"], format="%Y-%m-%d"),
+        "window_end": pd.to_datetime(df["window_end"], format="%Y-%m-%d"),
+        "universe_stocks": df["universe_stocks"].astype("int64"),
+        "index_ticker": df["universe_index_ticker"].astype("string"),
+        "index_method": df["universe_index_method"].astype("string"),
+        "index_base_level": df["universe_index_base_level"].astype("float64"),
+        "sigma_annual_raw": sigma_raw,
+        "sigma_annual": sigma_raw.where(sigma_raw <= 1, sigma_raw / 100),
+    })
+    for i, state in enumerate(STATES):
+        out[f"variance_multiplier_{state}"] = df["parameters_climate_variance_multiplier"].map(lambda v: float(v[i]))
+    for i, from_state in enumerate(STATES):
+        for j, to_state in enumerate(STATES):
+            out[f"p_{from_state}_to_{to_state}"] = df["parameters_climate_transition_matrix"].map(lambda m: float(m[i][j]))
+    out["news_memory_alpha"] = df["parameters_news_memory_alpha"].astype("float64")
+    out["news_memory_beta"] = df["parameters_news_memory_beta"].astype("float64")
+    out["news_memory_gamma"] = df["parameters_news_memory_gamma"].astype("float64")
+    out["intraday_open_boost"] = df["parameters_intraday_open_boost"].astype("float64")
+    out["intraday_close_boost"] = df["parameters_intraday_close_boost"].astype("float64")
+    out["shocks_distribution"] = df["parameters_shocks_distribution"].astype("string")
+    out["shocks_df"] = df["parameters_shocks_df"].astype("int64")
+    out["jumps_rate_per_day"] = df["parameters_jumps_rate_per_day"].astype("float64")
+    for i, state in enumerate(STATES):
+        out[f"market_weight_{state}"] = df["parameters_factors_market_weight"].map(lambda v: float(v[i]))
+    out["sector_share"] = df["parameters_factors_sector_share"].astype("float64")
+    out["quality_flags"] = pd.Series(["SIGMA_PERCENT_UNITS" if s > 1 else "" for s in sigma_raw],
+                                     index=df.index, dtype="string")
+    return out.sort_values("run_id").reset_index(drop=True)
+
+
+EVENT_KEYS = {"event_id", "type", "security", "time", "details"}
+
+
+EVENT_TYPES = {"earnings", "split", "halt"}  # §3.7
+
+
+def read_events(path: Path) -> pd.DataFrame:
+    """Read events.json and flatten each event into one row ('parent_child' column names)."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert isinstance(data, dict) and set(data) == {"exchange", "events"}, f"unexpected top level: {list(data)}"
+    for i, event in enumerate(data["events"]):
+        assert set(event) == EVENT_KEYS, f"event {i} has keys {sorted(event)}"
+    print(f"exchange: {data['exchange']}, events: {len(data['events'])}")
+    flat = pd.json_normalize(data["events"], sep="_")
+    flat.insert(0, "source_index", range(len(flat)))
+    return flat
+
+
+def company_listing(symbols: pd.DataFrame, symbol_history: pd.DataFrame) -> pd.DataFrame:
+    """Every ticker a company has used (current and former), with the company's listing period."""
+    renames = symbol_history[symbol_history["change_type"] == "ticker"]
+    tickers = pd.concat([
+        symbols[["security_id", "ticker"]],
+        renames[["security_id", "old_value"]].rename(columns={"old_value": "ticker"}),
+    ])
+    return tickers.merge(symbols[["security_id", "listing_date", "delisting_date"]], on="security_id")
+
+
+def ticker_valid_on(ticker: str, date: pd.Timestamp, symbol_history: pd.DataFrame) -> bool:
+    """False if the ticker was renamed before this date, or only came into use after it."""
+    renames = symbol_history[symbol_history["change_type"] == "ticker"]
+    for _, r in renames.iterrows():
+        if ticker == r["old_value"] and date >= r["effective_date"]:
+            return False
+        if ticker == r["new_value"] and date < r["effective_date"]:
+            return False
+    return True
+
+
+def parse_ratio(text):
+    """'2:1' -> 2.0: new shares for each old share."""
+    if pd.isna(text):
+        return float("nan")
+    new, old = text.split(":")
+    return int(new) / int(old)
+
+
+def clean_events(raw: pd.DataFrame) -> pd.DataFrame:
+    """One typed row per event; details split into one column per event type."""
+    unknown = set(raw["type"]) - EVENT_TYPES
+    assert not unknown, f"unknown event types: {unknown}"
+    expected = {"earnings": "details_session", "split": "details_ratio", "halt": "details_duration_minutes"}
+    for event_type, column in expected.items():
+        is_type = raw["type"] == event_type
+        assert raw.loc[is_type, column].notna().all(), f"a {event_type} event has no {column}"
+        assert raw.loc[~is_type, column].isna().all(), f"{column} is filled on an event that is not {event_type}"
+    assert raw["event_id"].is_unique, "an event_id repeats"
+
+    return pd.DataFrame({
+        "event_id": raw["event_id"].astype("string"),
+        "source_index": raw["source_index"].astype("int64"),
+        "type": raw["type"].astype("string"),
+        "ticker_as_traded": raw["security_ticker"].str.strip().str.upper().astype("string"),
+        "time_raw": raw["time"].astype("string"),
+        "event_time_utc": pd.to_datetime(raw["time"], utc=True),
+        "event_date": pd.to_datetime(raw["time"].str[:10], format="%Y-%m-%d"),
+        "earnings_session": raw["details_session"].astype("string"),
+        "split_ratio": raw["details_ratio"].map(parse_ratio).astype("float64"),
+        "halt_minutes": raw["details_duration_minutes"].astype("Int64"),
+    })
+
+
+def flag_unlisted_events(events: pd.DataFrame, symbols: pd.DataFrame, symbol_history: pd.DataFrame) -> pd.DataFrame:
+    """Add candidate_reject = UNKNOWN_SYMBOL where the ticker's company was not listed on the event date."""
+    check = events.merge(company_listing(symbols, symbol_history),
+                         left_on="ticker_as_traded", right_on="ticker", how="left")
+    assert len(check) == len(events), "a ticker matches more than one company"
+    listed =(check["listing_date"] <= check["event_date"]) & (
+        check["delisting_date"].isna() | (check["event_date"] < check["delisting_date"]))
+    out = events.copy()
+    out["candidate_reject"] = pd.Series(
+        [pd.NA if ok else "UNKNOWN_SYMBOL" for ok in listed], index=events.index, dtype="string")
+    return out
+
+
+EXPECTED_BAR_SCHEMA = {  # Dataset Description §3.5
+    "run_id": "string", "ticker": "string", "ts": "string",
+    "open": "double", "high": "double", "low": "double", "close": "double",
+    "volume": "int64", "received_at": "timestamp[ms, tz=UTC]",
+}
+
+
+def read_bars(path: Path) -> pd.DataFrame:
+    """Read bars_1m.parquet after checking its schema; add source_row, the 0-based position in the file."""
+    file = pq.ParquetFile(path)
+    found = {field.name: str(field.type) for field in file.schema_arrow}
+    assert found == EXPECTED_BAR_SCHEMA, f"schema differs from §3.5: {found}"
+    bars = file.read().to_pandas()
+    assert len(bars) == file.metadata.num_rows, "rows read differ from the file's metadata"
+    bars.insert(0, "source_row", np.arange(len(bars), dtype="int64"))
+    bars["run_id"] = bars["run_id"].astype("category")
+    bars["ticker"] = bars["ticker"].astype("category")
+    return bars
+
+
+TS_FORMATS = {  # kind: (pattern of the whole text, format to parse it, zone the text is written in)
+    "local": (r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}", "%Y-%m-%d %H:%M:%S", "exchange"),
+    "utc": (r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", "%Y-%m-%dT%H:%M:%S", "UTC"),  # Z removed first
+    "day_first": (r"[0-9]{2}/[0-9]{2}/[0-9]{4} [0-9]{2}:[0-9]{2}", "%d/%m/%Y %H:%M", "exchange"),
+}
+
+
+def classify_ts(ts: pd.Series) -> pd.Series:
+    """Name the format of each ts text: local, utc, day_first, or unreadable."""
+    kind = pd.Series("unreadable", index=ts.index, dtype="object")
+    for name, (pattern, _, _) in TS_FORMATS.items():
+        kind[ts.str.fullmatch(pattern)] = name
+    return kind.astype("category").rename("ts_kind")
+
+
+def to_utc(text: pd.Series, fmt: str, zone: str, exchange_tz: str) -> pd.Series:
+    """Parse texts with one explicit format, attach the zone they are written in, return UTC."""
+    parsed = pd.to_datetime(text, format=fmt, errors="coerce")
+    if zone == "UTC":
+        return parsed.dt.tz_localize("UTC")
+    return parsed.dt.tz_localize(exchange_tz, nonexistent="NaT", ambiguous="NaT").dt.tz_convert("UTC")
+
+
+def minutes_after_bar_end(start_utc: pd.Series, received_at: pd.Series) -> pd.Series:
+    return (received_at - (start_utc + pd.Timedelta(minutes=1))).dt.total_seconds() / 60
+
+
+def parse_bar_times(ts: pd.Series, kind: pd.Series, received_at: pd.Series, exchange_tz: str) -> pd.DataFrame:
+    """bar_start_utc for every valid ts, and ts_problem naming why a ts is not valid (NA when it is)."""
+    start = pd.Series(pd.NaT, index=ts.index, dtype="datetime64[ns, UTC]")
+    for name, (_, fmt, zone) in TS_FORMATS.items():
+        rows = kind == name
+        start[rows] = to_utc(ts[rows].str.rstrip("Z"), fmt, zone, exchange_tz)
+
+    problem = pd.Series(pd.NA, index=ts.index, dtype="string")
+    problem[kind == "unreadable"] = "unreadable text"
+    problem[(kind != "unreadable") & start.isna()] = "date or time does not exist"
+    problem[problem.isna() & (start.dt.second != 0)] = "not a whole minute"
+    delay_s = (received_at - (start + pd.Timedelta(minutes=1))).dt.total_seconds()
+    # This exact text overwrote real minutes in this pack; see BAR-9's sequence evidence.
+    # shortcut: pack-specific placeholder, review this rule when accepting another dataset.
+    problem[problem.isna() & ts.eq("31/03/2025 10:15")] = "known placeholder timestamp"
+    problem[problem.isna() & (delay_s < 0)] = "receipt precedes bar end"
+    start[problem.notna()] = pd.NaT
+    return pd.DataFrame({"bar_start_utc": start, "ts_problem": problem})
+
+
+REQUIRED_COLUMNS = ["run_id", "ticker", "ts", "open", "high", "low", "close", "volume", "received_at"]
+
+
+PRICE_COLUMNS = ["open", "high", "low", "close"]
+
+
+def value_flags(bars: pd.DataFrame) -> pd.DataFrame:
+    """One boolean column per value problem; True means the row has that problem."""
+    text_empty = bars[["run_id", "ticker", "ts"]].astype("string").apply(lambda s: s.str.strip() == "").any(axis=1)
+    missing = bars[REQUIRED_COLUMNS].isna().any(axis=1) | text_empty
+    o, h, l, c = (bars[col] for col in PRICE_COLUMNS)
+    # low <= open, close <= high; a missing close is checked by MISSING_REQUIRED_FIELD instead
+    invalid_ohlc = (h < l) | (o < l) | (o > h) | (c.notna() & ((c < l) | (c > h)))
+    prices = bars[PRICE_COLUMNS]
+    invalid_range = (prices <= 0).any(axis=1) | np.isinf(prices).any(axis=1) | (bars["volume"] < 0)
+    return pd.DataFrame({
+        "flag_invalid_ohlc": invalid_ohlc.fillna(False).astype(bool),
+        "flag_invalid_numeric_range": invalid_range.fillna(False).astype(bool),
+        "flag_missing_required_field": missing.fillna(False).astype(bool),
+    })
+
+
+def flag_bars(bars: pd.DataFrame, exchange_tz: str) -> pd.DataFrame:
+    """The raw bars with ts_kind, bar_start_utc, ts_problem and one flag column per problem. Nothing is dropped."""
+    kind = classify_ts(bars["ts"])
+    times = parse_bar_times(bars["ts"], kind, bars["received_at"], exchange_tz)
+    out = bars[["source_row", "run_id", "ticker", "ts"]].copy()
+    out["ts_kind"] = kind
+    out["bar_start_utc"] = times["bar_start_utc"]
+    out[["open", "high", "low", "close", "volume", "received_at"]] = bars[["open", "high", "low", "close", "volume", "received_at"]]
+    out["ts_problem"] = times["ts_problem"]
+    out["flag_malformed_timestamp"] = times["ts_problem"].notna().to_numpy()
+    out[["flag_invalid_ohlc", "flag_invalid_numeric_range", "flag_missing_required_field"]] = value_flags(bars)
+    return out
+
+
+VENDOR_COLUMNS = ["run_id", "date", "ticker", "open", "high", "low", "close", "volume"]
+
+
+def read_vendor(path: Path) -> pd.DataFrame:
+    """Read vendor_daily.csv exactly as written: every value as text, nothing converted yet."""
+    raw = pd.read_csv(path, dtype="string", keep_default_na=False)
+    assert list(raw.columns) == VENDOR_COLUMNS, f"unexpected columns: {list(raw.columns)}"
+    return raw
+
+
+def expected_company_days(calendar: pd.DataFrame, symbols: pd.DataFrame, symbol_history: pd.DataFrame,
+                          sim_runs: pd.DataFrame) -> pd.DataFrame:
+    """Every (run_id, date, ticker, security_id) that should trade: each listed company, plus the index."""
+    days = calendar.loc[calendar["is_trading_day"], ["date"]]
+    run_days = sim_runs[["run_id", "window_start", "window_end"]].merge(days, how="cross")
+    run_days = run_days[run_days["date"].between(run_days["window_start"], run_days["window_end"])][["run_id", "date"]]
+
+    grid = run_days.merge(symbols[["security_id", "ticker", "listing_date", "delisting_date"]], how="cross")
+    listed_that_day = (grid["listing_date"] <= grid["date"]) & (
+        grid["delisting_date"].isna() | (grid["date"] < grid["delisting_date"]))
+    grid = grid[listed_that_day].copy()
+    for _, change in symbol_history[symbol_history["change_type"] == "ticker"].iterrows():
+        before = (grid["security_id"] == change["security_id"]) & (grid["date"] < change["effective_date"])
+        grid.loc[before, "ticker"] = change["old_value"]
+
+    index_ticker = sim_runs["index_ticker"].iloc[0]
+    index_rows = run_days.assign(ticker=index_ticker, security_id=index_ticker)
+    out = pd.concat([grid[["run_id", "date", "ticker", "security_id"]], index_rows], ignore_index=True)
+    return out.astype({"run_id": "string", "ticker": "string", "security_id": "string"}).sort_values(
+        ["run_id", "date", "ticker"]).reset_index(drop=True)
+
+
+def clean_vendor(raw: pd.DataFrame) -> pd.DataFrame:
+    """Typed vendor rows, kept as delivered; vendor_issue names a broken rule (NA when the row is fine)."""
+    assert not (raw == "").any().any(), "an empty field in vendor_daily.csv"
+    out = pd.DataFrame({
+        "source_row": np.arange(len(raw), dtype="int64"),
+        "run_id": raw["run_id"].str.strip(),
+        "date": pd.to_datetime(raw["date"], format="%Y-%m-%d"),
+        "ticker_as_traded": raw["ticker"].str.strip().str.upper(),
+        "open": raw["open"].astype("float64"),
+        "high": raw["high"].astype("float64"),
+        "low": raw["low"].astype("float64"),
+        "close": raw["close"].astype("float64"),
+        "volume": raw["volume"].astype("int64"),
+    })
+    assert not out.duplicated(["run_id", "date", "ticker_as_traded"]).any(), "a vendor key repeats"
+    prices = out[["open", "high", "low", "close"]]
+    bad_ohlc = (out["low"] > prices[["open", "close"]].min(axis=1)) | (out["high"] < prices[["open", "close"]].max(axis=1))
+    bad_range = (prices <= 0).any(axis=1) | (out["volume"] < 0)
+    issue = pd.Series(pd.NA, index=out.index, dtype="string")
+    issue[bad_range] = "INVALID_NUMERIC_RANGE"
+    issue[bad_ohlc] = "INVALID_OHLC"
+    out["vendor_issue"] = issue
+    return out
+
+
+def add_bar_clock(bars: pd.DataFrame, calendar: pd.DataFrame) -> pd.DataFrame:
+    """Add local dates, session positions and lateness without changing the input rows."""
+    assert calendar["date"].is_unique and calendar["timezone"].nunique() == 1
+    zone = calendar["timezone"].iloc[0]
+    out = bars.copy()
+    local = out["bar_start_utc"].dt.tz_convert(zone)
+    local_clock = local.dt.tz_localize(None)
+    out["bar_start_local"] = local
+    out["trading_date"] = local_clock.dt.normalize()
+    opens = calendar.loc[calendar["is_trading_day"]].set_index("date")["session_open"]
+    session_open = out["trading_date"].map(opens)
+    minutes = (local_clock - out["trading_date"] - session_open).dt.total_seconds() / 60
+    out["minute_of_session"] = minutes.astype("Int64")
+    out["lateness_s"] = (out["received_at"] - (out["bar_start_utc"] + pd.Timedelta(minutes=1))).dt.total_seconds()
+    out["flag_late"] = out["lateness_s"].gt(60).astype("boolean").mask(out["lateness_s"].isna())
+    return out
