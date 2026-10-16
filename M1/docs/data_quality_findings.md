@@ -251,6 +251,14 @@ and belongs to a company listed that day. Detected by: `notebooks/01_each_table.
 
 ## Across tables (T10 to T17)
 
+### REF-1. Dated run and symbol resolution (T11)
+- **Evidence:** the dimension has 34 rows: 33 company versions and one INDEX entry. ORBT and ORBX both resolve to SEC017 on their valid dates. VALX changes from Energy to Technology on 1 May; JORV's share count changes from 207M to 414M on 1 April.
+- **Detected by:** notebook 01, section 10, using the shared `build_symbol_versions`, `resolve_symbols` and `resolve_bars` functions.
+- **Decision:** flag unknown runs and unmatched ticker/date pairs without dropping any row. History wins over stale master values; dates before listing or from delisting onward do not match. Missing dates remain unassessable rather than being labelled unknown symbols.
+- **Rows affected:** 260 unknown-run bars; 392 unknown-symbol bars (ZZZT, including its duplicates); 425 bars with no usable date. These are flags before T13, not final rejection counts. 144,408 INDEX bars match; the other 14 INDEX rows are among the 425 unusable dates.
+- **Other sources:** all 10,831 vendor rows resolve. Three events do not: EV0016, EV0021 and EV0055, matching the earlier lifecycle finding. All 62 events remain present.
+- **Checks:** boundary tests cover rename, listing, delisting, sector and shares; INDEX and unknown runs are tested separately. Ambiguous matches fail. Source row count, order, values and earlier flags are preserved.
+
 ### TIME-1. One time convention and late arrivals (T10)
 - **Evidence:** 34,896 raw bar rows arrived more than 60 seconds after their minute ended. Maximum lateness is 2,319 seconds. T8's 425 malformed timestamps have no reliable date or lateness. There are 60 pre-opening bars with negative minute numbers.
 - **Detected by:** section 9 of `notebooks/01_each_table.ipynb`: convert validated UTC timestamps to the calendar's named zone; subtract the calendar opening to get the minute number; subtract bar end from receipt time to get lateness.

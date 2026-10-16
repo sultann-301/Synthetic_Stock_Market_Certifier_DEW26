@@ -16,14 +16,14 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
 | `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-T10 continues in notebook 01. Its readers and cleaning functions are shared with
+T10 and T11 continue in notebook 01. Its readers and cleaning functions are shared with
 the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
 The notebook keeps the inspection, explanations and checks; it imports the same
 functions that Docker runs.
 
-Still to come: T11–T17, including final accepted/rejected bars, split adjustments,
+Still to come: T12–T17, including final accepted/rejected bars, split adjustments,
 vendor reconciliation and the four metrics. The current runner produces prepared
-tables through T10, not final milestone outputs.
+tables through T11, not final milestone outputs.
 
 ## Reproduce the current processing
 
@@ -34,7 +34,7 @@ docker compose up --build
 ```
 
 The pipeline checks the raw checksums, reads and prepares the seven M1 inputs,
-saves eight Parquet tables to `data/silver/`, verifies that they read back identically,
+saves nine Parquet tables to `data/silver/`, verifies that they read back identically,
 and loads them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
 when done; PostgreSQL and Adminer keep running. Check the exit code from another terminal:
 
@@ -44,9 +44,11 @@ docker compose logs pipeline
 ```
 
 In Adminer, select database `marketsim` and schema `marketsim` to see the tables.
-`bars_timed` still contains flagged rows and duplicates; it is not the final accepted table.
-The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `sim_runs_timed`,
-`events_timed`, `vendor_daily` and `expected_company_days`.
+`bars_resolved` still contains flagged rows and duplicates; it is not the final accepted table.
+The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `symbol_versions`,
+`sim_runs_timed`, `events_resolved`, `vendor_resolved` and `expected_company_days`.
+The notebook also saves intermediate tables such as `bars_timed`; older intermediate
+tables may remain from earlier runs. Use the resolved tables for subsequent steps.
 
 To rerun after a successful run:
 
@@ -74,11 +76,17 @@ Without `DATABASE_URL`, the command writes and verifies Parquet only. Compose su
 the database connection through `DATABASE_URL` and the standard `PG*` environment variables.
 Use the `.venv` Python executable or activate that environment first.
 
-Verified on 16 October 2026: the full notebook ran using the shared module; timestamp
+T10 verification on 16 October 2026: the full notebook ran using the shared module; timestamp
 regression tests passed; a fresh local checkout plus the proposed changes built and
 ran in Docker without a local environment or prepared data. Two runs produced identical
 Parquet files and database row/null counts across all eight tables. The bar table stayed
 at 4,276,175 rows, with 34,896 late flags and 425 malformed timestamps.
+
+T11 verification: the full notebook and standalone runner pass. The dated symbol table
+has 34 versions; resolved bars preserve all 4,276,175 source rows and prior flags.
+There are 260 unknown-run bars, 392 unknown-symbol bars, and 425 with unassessable dates.
+All vendor rows resolve; three events remain flagged. T11-specific tests cover date
+boundaries, history consistency and ambiguous matches. Docker was not rerun for this step.
 
 ## Set up, once
 

@@ -25,6 +25,25 @@ The five policies the brief asks for, plus the others the pipeline depends on. E
 ### Symbol-resolution policy (T11)
 
 - When `symbols.csv` and `symbol_history.csv` disagree, the history wins, because it is the dated record of each change (D-T4-3).
+- `symbol_versions` has one row per dated company version. Both `valid_from` and `valid_to` are inclusive; an empty end means still valid. A version ends the day before the next change or delisting. History supplies the old values before its first change and the new values from each effective date.
+- Match the original ticker and exchange-local date to exactly one version. Overlapping ticker versions or a broken history chain stop processing. No source rows are dropped, reordered or multiplied.
+- `INDEX` is a separate instrument, with `security_id=INDEX`, `is_index=True`, no sector or shares, and validity over the supplied simulation window. It must be excluded from later company-only averages.
+- `flag_unknown_symbol=True` means no version matches a known date, including records outside listing dates. With no usable date, the match and this flag stay empty; the existing malformed-timestamp flag remains. `flag_unknown_run` is checked independently against the supplied run IDs, even if the date is missing.
+- The same lookup attaches `security_id`, `company_name`, `sector`, `shares_outstanding` and `is_index` to bars, events and vendor records. Original tickers and all prior flags stay unchanged. Rejection is deferred to T13.
+
+| Added column | Type | Meaning |
+|---|---|---|
+| `security_id` | Nullable string | Stable company ID, or INDEX; empty when unresolved. |
+| `company_name` | Nullable string | Name from the matching company version. |
+| `sector` | Nullable string | Sector on that date; empty for INDEX or unresolved records. |
+| `shares_outstanding` | Nullable integer | Share count on that date; empty for INDEX or unresolved records. |
+| `is_index` | Nullable boolean | True for a matched INDEX row, false for a matched company, empty when unresolved. |
+| `flag_unknown_symbol` | Nullable boolean | No match on a known date; empty if the date cannot be checked. |
+| `flag_unknown_run` | Boolean, bars only | The run ID is absent from the cleaned run metadata. |
+
+The eight-column `symbol_versions` table contains `security_id`, `ticker`,
+`company_name`, `sector`, `shares_outstanding`, `is_index`, `valid_from` and `valid_to`.
+The ticker is text and the validity boundaries are dates; only the end may be empty.
 
 ### Deduplication policy (T13)
 
@@ -165,7 +184,7 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 
 ## Tables
 
-The implemented T2–T10 functions now live in `marketsim/cleaning.py`, imported by
+The implemented T2–T11 functions now live in `marketsim/cleaning.py`, imported by
 both notebook 01 and `marketsim/pipeline.py`. No second implementation is maintained.
 The runner saves the current prepared tables and optionally loads them into the
 PostgreSQL `marketsim` schema. It replaces those generated tables in one transaction;

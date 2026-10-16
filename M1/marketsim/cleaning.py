@@ -1,4 +1,4 @@
-"""Shared MarketSim readers and cleaning steps through T10."""
+"""Shared MarketSim readers and cleaning steps through T11."""
 import hashlib
 import json
 from pathlib import Path
@@ -459,4 +459,78 @@ def add_bar_clock(bars: pd.DataFrame, calendar: pd.DataFrame) -> pd.DataFrame:
     out["minute_of_session"] = minutes.astype("Int64")
     out["lateness_s"] = (out["received_at"] - (out["bar_start_utc"] + pd.Timedelta(minutes=1))).dt.total_seconds()
     out["flag_late"] = out["lateness_s"].gt(60).astype("boolean").mask(out["lateness_s"].isna())
+    return out
+
+
+def build_symbol_versions(symbols: pd.DataFrame, history: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame:
+    """One company record per dated version; valid_to is inclusive and NA means still valid."""
+    assert symbols['security_id'].is_unique
+    assert history['security_id'].isin(symbols['security_id']).all(), 'history has an unknown company'
+    assert not history.duplicated(['security_id', 'change_type', 'effective_date']).any()
+    assert history['change_type'].isin(CHANGE_TYPES).all()
+    rows = []
+    for company in symbols.to_dict('records'):
+        changes = history.loc[history['security_id'].eq(company['security_id'])].sort_values('effective_date')
+        state = {key: company[key] for key in ['security_id', 'ticker', 'company_name', 'sector', 'shares_outstanding']}
+        state['is_index'] = False
+        for field, group in changes.groupby('change_type'):
+            value = group.iloc[0]['old_value']
+            state[field] = int(value) if field == 'shares_outstanding' else value
+        start, delisting = company['listing_date'], company['delisting_date']
+        assert pd.isna(delisting) or start < delisting, 'invalid listing interval'
+        for date, group in changes.groupby('effective_date', sort=True):
+            assert date >= start and (pd.isna(delisting) or date < delisting), 'change outside listing period'
+            if date > start:
+                rows.append(dict(state, valid_from=start, valid_to=date - pd.Timedelta(days=1)))
+            for change in group.to_dict('records'):
+                field = change['change_type']
+                old, new = change['old_value'], change['new_value']
+                if field == 'shares_outstanding':
+                    old, new = int(old), int(new)
+                assert state[field] == old, 'history change does not follow its previous value'
+                state[field] = new
+            start = date
+        end = delisting - pd.Timedelta(days=1) if pd.notna(delisting) else pd.NaT
+        rows.append(dict(state, valid_from=start, valid_to=end))
+
+    assert runs['index_ticker'].nunique() == 1, 'expected one shared index'
+    index_ticker = runs['index_ticker'].iloc[0]
+    assert 'INDEX' not in set(symbols['security_id']) and index_ticker not in {r['ticker'] for r in rows}
+    rows.append(dict(security_id='INDEX', ticker=index_ticker, company_name='Market index',
+                     sector=pd.NA, shares_outstanding=pd.NA, is_index=True,
+                     valid_from=runs['window_start'].min(), valid_to=runs['window_end'].max()))
+    out = pd.DataFrame(rows).astype({'security_id': 'string', 'ticker': 'string',
+        'company_name': 'string', 'sector': 'string', 'shares_outstanding': 'Int64', 'is_index': 'boolean'})
+    for ticker, versions in out.groupby('ticker'):
+        versions = list(versions.sort_values('valid_from').itertuples())
+        for before, after in zip(versions, versions[1:]):
+            assert pd.notna(before.valid_to) and before.valid_to < after.valid_from, f'overlapping ticker: {ticker}'
+    return out.sort_values(['security_id', 'valid_from']).reset_index(drop=True)
+
+
+def resolve_symbols(frame: pd.DataFrame, versions: pd.DataFrame, ticker_column: str, date_column: str) -> pd.DataFrame:
+    """Attach the dated company record without dropping, sorting or multiplying source rows."""
+    fields = ['security_id', 'company_name', 'sector', 'shares_outstanding', 'is_index']
+    assert not set(fields + ['flag_unknown_symbol']).intersection(frame.columns), 'symbols already attached'
+    keys = frame[[ticker_column, date_column]].rename(columns={ticker_column: 'ticker', date_column: 'date'})
+    keys = keys.astype({'ticker': 'string'})
+    # Match distinct ticker-days once, rather than joining millions of minute rows to every version.
+    candidates = keys.dropna().drop_duplicates().merge(versions, on='ticker', how='inner')
+    valid = candidates['date'].ge(candidates['valid_from']) & (
+        candidates['valid_to'].isna() | candidates['date'].le(candidates['valid_to']))
+    matched = candidates.loc[valid]
+    assert not matched.duplicated(['ticker', 'date']).any(), 'more than one company matches a ticker-day'
+    lookup = matched.set_index(['ticker', 'date'])[fields]
+    attached = lookup.reindex(pd.MultiIndex.from_frame(keys))
+    out = frame.copy()
+    for field in fields:
+        out[field] = attached[field].array
+    out['flag_unknown_symbol'] = out['security_id'].isna().astype('boolean').mask(frame[date_column].isna())
+    return out
+
+
+def resolve_bars(bars: pd.DataFrame, versions: pd.DataFrame, runs: pd.DataFrame) -> pd.DataFrame:
+    """Resolve company versions and flag unknown run IDs; final rejection is deferred to T13."""
+    out = resolve_symbols(bars, versions, 'ticker', 'trading_date')
+    out['flag_unknown_run'] = ~out['run_id'].isin(runs['run_id'])
     return out

@@ -10,7 +10,7 @@ from . import cleaning as c
 
 
 def prepare(raw_dir):
-    """Yield current prepared tables; final accepted/rejected bars come in T11–T17."""
+    """Yield prepared tables through T11; final accepted/rejected bars come in T12–T17."""
     checks = c.check_raw_files(raw_dir)
     if not checks['unchanged'].all():
         raise ValueError('Raw files differ from SHA256SUMS')
@@ -20,17 +20,23 @@ def prepare(raw_dir):
     runs = c.clean_sim_runs(c.read_sim_runs(raw_dir / 'sim_runs.json'))
     events = c.flag_unlisted_events(c.clean_events(c.read_events(raw_dir / 'events.json')), symbols, history)
     zone = calendar['timezone'].iloc[0]
+    versions = c.build_symbol_versions(symbols, history, runs)
     yield 'exchange_calendar', calendar
     yield 'symbols', symbols
     yield 'symbol_history', history
+    yield 'symbol_versions', versions
     yield 'sim_runs_timed', runs.assign(created_at_local=runs['created_at_utc'].dt.tz_convert(zone))
-    yield 'events_timed', events.assign(event_time_local=events['event_time_utc'].dt.tz_convert(zone))
-    yield 'vendor_daily', c.clean_vendor(c.read_vendor(raw_dir / 'vendor_daily.csv'))
+    events_timed = events.assign(event_time_local=events['event_time_utc'].dt.tz_convert(zone))
+    yield 'events_resolved', c.resolve_symbols(events_timed, versions, 'ticker_as_traded', 'event_date')
+    vendor = c.clean_vendor(c.read_vendor(raw_dir / 'vendor_daily.csv'))
+    yield 'vendor_resolved', c.resolve_symbols(vendor, versions, 'ticker_as_traded', 'date')
     yield 'expected_company_days', c.expected_company_days(calendar, symbols, history, runs)
     bars = c.read_bars(raw_dir / 'bars_1m.parquet')
     flagged = c.flag_bars(bars, zone)
     del bars
-    yield 'bars_timed', c.add_bar_clock(flagged, calendar)
+    timed = c.add_bar_clock(flagged, calendar)
+    del flagged
+    yield 'bars_resolved', c.resolve_bars(timed, versions, runs)
 
 
 def copy_rows(table, connection, keys, rows):
