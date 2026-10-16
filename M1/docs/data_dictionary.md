@@ -47,9 +47,17 @@ The ticker is text and the validity boundaries are dates; only the end may be em
 
 ### Deduplication policy (T13)
 
+- Duplicates are found on (`run_id`, `ticker`, minute), where the minute is the validated `bar_start_utc` (Appendix A). Only bars with a valid minute take part; a malformed time cannot be anyone's copy.
+- The copy with the earliest `received_at` is kept, even when it has another problem (then it is rejected for that problem). Every other copy is `DUPLICATE_BAR`, and `duplicate_of_source_row` names the kept copy. Equal arrival times would keep the earlier `source_row`; none occur.
+- Evidence: where copies disagree on `close`, the earliest copy's close equals the next minute's open in 100% of 2,121 cases, against 0.09% for the second copy.
+
 ### Reconciliation policy (T16)
 
 ### Rejection precedence (T13)
+
+- Each rejected bar gets exactly one reason: the first that applies in the §4 order `DUPLICATE_BAR`, `UNKNOWN_SYMBOL`, `UNKNOWN_RUN`, `MALFORMED_TIMESTAMP`, `OUTSIDE_SESSION`, `INVALID_OHLC`, `INVALID_NUMERIC_RANGE`, `MISSING_REQUIRED_FIELD` (§4: "If two apply, use the first in this order").
+- An empty flag means the check was impossible and counts as no problem; every such bar is `MALFORMED_TIMESTAMP` anyway.
+- `LATE_BEYOND_WATERMARK`, `UNPARSEABLE_RECORD` and `SCHEMA_VIOLATION` are not used for the batch bars (lateness belongs to the M2 stream; every Parquet row was readable and matched the schema).
 
 ### Late bars (T10)
 
@@ -220,6 +228,25 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 | `session_problem` | Nullable string | Why the bar is outside the session; empty when inside or when the date is unknown. |
 | `flag_outside_session` | Nullable boolean | True outside the session, False inside, empty when the bar has no usable date. |
 
+### T13: duplicates and one reason per reject
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T13-1 | Duplicates are found on (`run_id`, `ticker`, minute). The copy with the earliest `received_at` is kept; every other copy is `DUPLICATE_BAR` and records the `source_row` of the kept copy. | Given (Appendix A) | Every team keeps the same copy; the earliest copy also matches the next minute's open, the later copies do not. |
+| D-T13-2 | The earliest copy is kept even when it has another problem; it is then rejected for that problem, and its later copies stay duplicates. | Given (Appendix A, applied as written) | The rule names the earliest arrival. Choosing a cleaner later copy would mean judging which values are right, a repair. 69 minutes are affected. |
+| D-T13-3 | Only bars with a valid minute take part in deduplication; equal arrival times would keep the earlier `source_row` (none occur). | Ours | A malformed time has no minute to compare; the tie rule keeps the result the same on every run. |
+| D-T13-4 | Each rejected bar gets exactly one reason, the first that applies in the §4 order; `reject_detail` says why in words. | Given (§4) | Every team gets the same reason for the same bar. |
+| D-T13-5 | An empty flag counts as no problem. | Ours, continuing D-T11-6 and D-T12-4 | All 425 bars with empty flags are `MALFORMED_TIMESTAMP`, the reason that made the other checks impossible. |
+| D-T13-6 | `LATE_BEYOND_WATERMARK`, `UNPARSEABLE_RECORD` and `SCHEMA_VIOLATION` are not used for the batch bars. | Ours | Lateness belongs to the M2 stream (D-T10-5); every Parquet row was readable and matched §3.5 (T7). |
+| D-T13-7 | One rejects table holds every rejected record, bars and the 3 events from T6, each with its source file and row, one reason, a detail and its raw payload as JSON. The duplicate rows removed while cleaning `symbols.csv` and `sim_runs.json` stay documented in SYM-1 and RUN-1 instead. | Given (M1 brief, §5) and Ours (the columns) | Every rejected record must carry one reason and a pointer to its source; those two cleaning duplicates are not bars, and no §4 reason describes them. |
+
+| Added column (T13) | Type | Meaning |
+|---|---|---|
+| `flag_duplicate` | Nullable boolean | True for every copy after the earliest of its (run, ticker, minute); empty when the bar has no valid minute. |
+| `duplicate_of_source_row` | Nullable integer | For a duplicate, the `source_row` of the copy that was kept. |
+| `reject_reason` | Nullable string | The one §4 reason the bar is rejected for; empty means accepted. |
+| `reject_detail` | Nullable string | That reason in words, for example `high below low` or `copy of source_row 1194694, which arrived first`. |
+
 ## Tables
 
 The implemented T2–T11 functions now live in `marketsim/cleaning.py`, imported by
@@ -234,3 +261,15 @@ These are intermediate outputs; final canonical and reject definitions below rem
 ### canonical_bars (T15)
 
 ### rejects (T13, T15)
+
+One row per rejected record; 35,723 rows (35,720 bars and 3 events). Nothing else is ever dropped.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `source_file` | String | `bars_1m.parquet` or `events.json`. |
+| `source_row` | Integer | The record's position in its file, counted from 0 (the `source_row` of the bar, or the event's position in the `events` list). |
+| `reject_reason` | String | Exactly one reason from the closed list of §4. |
+| `reject_detail` | String | The reason in words. |
+| `run_id` | Nullable string | The run as delivered; empty for events, which apply to every run. |
+| `ticker` | String | The ticker as delivered. |
+| `raw_payload` | String (JSON) | The original record: the 9 raw bar fields, or the event object exactly as in `events.json`. |

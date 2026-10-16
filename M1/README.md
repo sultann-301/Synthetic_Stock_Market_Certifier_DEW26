@@ -16,14 +16,14 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
 | `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-T10 to T12 continue in notebook 01. Its readers and cleaning functions are shared with
+T10 to T13 continue in notebook 01. Its readers and cleaning functions are shared with
 the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
 The notebook keeps the inspection, explanations and checks; it imports the same
 functions that Docker runs.
 
-Still to come: T13–T17, including final accepted/rejected bars, split adjustments,
-vendor reconciliation and the four metrics. The current runner produces prepared
-tables through T12, not final milestone outputs.
+Still to come: T14–T17: split adjustments, the final canonical table, vendor
+reconciliation and the four metrics. The current runner produces prepared tables and the
+rejects table through T13, not the final milestone outputs.
 
 ## Reproduce the current processing
 
@@ -34,7 +34,7 @@ docker compose up --build
 ```
 
 The pipeline checks the raw checksums, reads and prepares the seven M1 inputs,
-saves nine Parquet tables to `data/silver/`, verifies that they read back identically,
+saves ten Parquet tables to `data/silver/`, verifies that they read back identically,
 and loads them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
 when done; PostgreSQL and Adminer keep running. Check the exit code from another terminal:
 
@@ -44,8 +44,10 @@ docker compose logs pipeline
 ```
 
 In Adminer, select database `marketsim` and schema `marketsim` to see the tables.
-`bars_session_checked` (the bars after T12) still contains flagged rows and duplicates; it is not
-the final accepted table. A `bars_resolved` table left by runs before T12 can be ignored.
+`bars_checked` (the bars after T13) holds every bar with its flags and `reject_reason`: an empty
+reason means accepted (4,240,455 bars). `rejects` lists the 35,723 rejected records (35,720 bars
+and 3 events), each with its source file and row, one reason and its raw payload.
+Tables named `bars_resolved` or `bars_session_checked`, left by runs before T13, can be ignored.
 The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `symbol_versions`,
 `sim_runs_timed`, `events_resolved`, `vendor_resolved` and `expected_company_days`.
 The notebook also saves intermediate tables such as `bars_timed`; older intermediate
@@ -93,6 +95,12 @@ the pipeline loaded all nine tables with matching row counts.
 T12 verification: the full notebook and the 11 unit tests pass, and `docker compose up --build`
 loaded `bars_session_checked` with all 4,276,175 rows. 16,821 bars are flagged outside the
 session (11,346 on the 20 January holiday, 5,415 after the 17 April early close, 60 before the open).
+
+T13 verification: the full notebook and the 15 unit tests pass, and `docker compose up --build`
+loaded `bars_checked` (4,276,175 bars, 4,240,455 accepted) and `rejects` (35,723 rows). The
+database counts per reason match the notebook: 16,764 outside the session, 14,913 duplicates,
+1,272 invalid OHLC, 850 missing fields, 846 out of range, 425 malformed times, 390 unknown
+symbols (plus 3 events) and 260 unknown runs.
 
 ## Set up, once
 

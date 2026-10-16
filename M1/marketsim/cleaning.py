@@ -1,4 +1,4 @@
-"""Shared MarketSim readers and cleaning steps through T12."""
+"""Shared MarketSim readers and cleaning steps through T13."""
 import hashlib
 import json
 from pathlib import Path
@@ -560,4 +560,120 @@ def flag_session(bars: pd.DataFrame, calendar: pd.DataFrame) -> pd.DataFrame:
     out = bars.copy(deep=False)  # only adds columns; avoids copying 4.3 million rows again
     out['session_problem'] = problem
     out['flag_outside_session'] = problem.notna().astype('boolean').mask(~has_date)
+    return out
+
+
+DEDUP_KEY = ['run_id', 'ticker', 'bar_start_utc']  # Appendix A: (run_id, ticker, minute)
+
+
+def flag_duplicates(bars: pd.DataFrame) -> pd.DataFrame:
+    """Mark every copy after the earliest received_at of a (run_id, ticker, minute) as a duplicate.
+
+    Only bars with a valid minute take part. Ties on received_at keep the earlier source_row.
+    duplicate_of_source_row points each later copy at the copy that is kept.
+    """
+    valid = bars['bar_start_utc'].notna()
+    keys = bars.loc[valid, DEDUP_KEY + ['received_at', 'source_row']]
+    repeated = keys[keys.duplicated(DEDUP_KEY, keep=False)]
+    ordered = repeated.sort_values(DEDUP_KEY + ['received_at', 'source_row'])
+    kept = ordered.groupby(DEDUP_KEY, observed=True, sort=False)['source_row'].transform('first')
+    later = ordered.duplicated(DEDUP_KEY, keep='first')
+
+    flag = pd.Series(False, index=bars.index)
+    flag.loc[later[later].index] = True
+    duplicate_of = pd.Series(pd.NA, index=bars.index, dtype='Int64')
+    duplicate_of.loc[later[later].index] = kept[later].astype('int64')
+    out = bars.copy(deep=False)
+    out['flag_duplicate'] = flag.astype('boolean').mask(~valid)
+    out['duplicate_of_source_row'] = duplicate_of
+    return out
+
+
+REJECT_REASONS = [  # §4, in priority order: when several apply, the first one wins
+    'DUPLICATE_BAR', 'UNKNOWN_SYMBOL', 'UNKNOWN_RUN', 'MALFORMED_TIMESTAMP', 'OUTSIDE_SESSION',
+    'INVALID_OHLC', 'INVALID_NUMERIC_RANGE', 'MISSING_REQUIRED_FIELD',
+    'LATE_BEYOND_WATERMARK', 'UNPARSEABLE_RECORD', 'SCHEMA_VIOLATION',
+]
+
+
+def assign_reject_reason(bars: pd.DataFrame) -> pd.DataFrame:
+    """reject_reason = the first problem in the §4 order (NA means accepted); reject_detail says why.
+
+    Expects the flags of T8 (values, time), T11 (run, symbol), T12 (session) and flag_duplicates.
+    An empty flag (the check was impossible) counts as no problem; those rows carry another reason.
+    """
+    def flagged(column):
+        return bars[column].fillna(False).astype(bool)
+
+    def either(condition, yes, no):
+        return lambda b: pd.Series(np.where(condition(b), yes, no), index=b.index)
+
+    # Each detail is built only for the rows that get that reason, not for all 4.3 million bars.
+    checks = [
+        ('DUPLICATE_BAR', flagged('flag_duplicate'),
+         lambda b: 'copy of source_row ' + b['duplicate_of_source_row'].astype('string') + ', which arrived first'),
+        ('UNKNOWN_SYMBOL', flagged('flag_unknown_symbol'),
+         lambda b: 'ticker ' + b['ticker'].astype('string') + ' matches no company on that date'),
+        ('UNKNOWN_RUN', flagged('flag_unknown_run'),
+         lambda b: 'run ' + b['run_id'].astype('string') + ' is not in sim_runs.json'),
+        ('MALFORMED_TIMESTAMP', flagged('flag_malformed_timestamp'), lambda b: b['ts_problem']),
+        ('OUTSIDE_SESSION', flagged('flag_outside_session'), lambda b: b['session_problem']),
+        ('INVALID_OHLC', flagged('flag_invalid_ohlc'),
+         either(lambda b: b['high'] < b['low'], 'high below low', 'open or close outside the low-high range')),
+        ('INVALID_NUMERIC_RANGE', flagged('flag_invalid_numeric_range'),
+         either(lambda b: b['volume'] < 0, 'negative volume', 'price at or below zero')),
+        ('MISSING_REQUIRED_FIELD', flagged('flag_missing_required_field'),
+         lambda b: b[REQUIRED_COLUMNS].isna().apply(lambda row: 'empty: ' + ', '.join(row.index[row.to_numpy()]), axis=1)),
+    ]
+    assert [name for name, _, _ in checks] == REJECT_REASONS[:len(checks)], 'checks must follow the §4 order'
+    reason = pd.Series(pd.NA, index=bars.index, dtype='string')
+    detail = pd.Series(pd.NA, index=bars.index, dtype='string')
+    for name, problem, describe in checks:
+        take = reason.isna() & problem
+        if take.any():
+            reason[take] = name
+            detail[take] = describe(bars.loc[take]).astype('string').to_numpy()
+    out = bars.copy(deep=False)
+    out['reject_reason'] = reason
+    out['reject_detail'] = detail
+    return out
+
+
+RAW_BAR_COLUMNS = ['run_id', 'ticker', 'ts', 'open', 'high', 'low', 'close', 'volume', 'received_at']
+
+
+def event_payloads(path: Path) -> list:
+    """The original JSON text of every event in events.json, by position in its list."""
+    data = json.loads(path.read_text(encoding='utf-8'))
+    return [json.dumps(event, ensure_ascii=False) for event in data['events']]
+
+
+def build_rejects(bars: pd.DataFrame, events: pd.DataFrame, raw_events: list) -> pd.DataFrame:
+    """One row per rejected record: its source file and row, one reason, a detail and the raw payload."""
+    bad = bars[bars['reject_reason'].notna()]
+    payload = bad[RAW_BAR_COLUMNS].astype({'run_id': 'string', 'ticker': 'string'}).to_json(
+        orient='records', lines=True, date_format='iso', date_unit='ms').splitlines()
+    from_bars = pd.DataFrame({
+        'source_file': 'bars_1m.parquet',
+        'source_row': bad['source_row'].astype('int64').to_numpy(),
+        'reject_reason': bad['reject_reason'].to_numpy(),
+        'reject_detail': bad['reject_detail'].to_numpy(),
+        'run_id': bad['run_id'].astype('string').to_numpy(),
+        'ticker': bad['ticker'].astype('string').to_numpy(),
+        'raw_payload': payload,
+    })
+    bad_events = events[events['flag_unknown_symbol'].fillna(False).astype(bool)]
+    from_events = pd.DataFrame({
+        'source_file': 'events.json',
+        'source_row': bad_events['source_index'].astype('int64').to_numpy(),
+        'reject_reason': 'UNKNOWN_SYMBOL',
+        'reject_detail': ('company ' + bad_events['ticker_as_traded'] + ' is not listed on the event date').to_numpy(),
+        'run_id': pd.NA,
+        'ticker': bad_events['ticker_as_traded'].to_numpy(),
+        'raw_payload': [raw_events[i] for i in bad_events['source_index']],
+    })
+    out = pd.concat([from_bars, from_events], ignore_index=True)
+    out = out.astype({'source_file': 'string', 'reject_reason': 'string', 'reject_detail': 'string',
+                      'run_id': 'string', 'ticker': 'string', 'raw_payload': 'string'})
+    assert out['reject_reason'].isin(REJECT_REASONS).all() and out['reject_detail'].notna().all()
     return out

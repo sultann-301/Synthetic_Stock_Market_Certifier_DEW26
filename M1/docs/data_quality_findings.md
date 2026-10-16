@@ -288,3 +288,27 @@ and belongs to a company listed that day. Detected by: `notebooks/01_each_table.
 - **Evidence:** 16,821 bars are outside the session (SES-1 to SES-3). Checked and fine: no bar on a weekend or on a date missing from the calendar, none at or after 16:00 on a normal day, none outside 2025-01-02 to 2025-06-30, and no GALR bar inside its 45-minute halt (EVT-2). The 425 bars without a usable date cannot be checked; their flag stays empty, and they are rejected as `MALFORMED_TIMESTAMP`, which ranks higher.
 - **For T13:** 114 outside bars share their run, ticker and minute with another row, and 11 also have a value problem (5 `INVALID_OHLC`, 5 `INVALID_NUMERIC_RANGE`, 1 `MISSING_REQUIRED_FIELD`). By the §4 order, a duplicate copy is `DUPLICATE_BAR`, and a value problem on an outside bar gives way to `OUTSIDE_SESSION`.
 - **Proof:** `tests/test_session.py` tests 09:29, 09:30, 15:59, 16:00, the 13:00 early close, a holiday, a date missing from the calendar and a missing date. Every real bar keeps its row, values and earlier flags.
+
+### DUP-1. 14,913 bars are later copies of a minute already received (T13)
+- **Evidence:** on the parsed minute, 14,909 (run, ticker, minute) combinations arrive more than once: 14,905 twice and 4 three times, so 14,913 extra copies (T7's 15,120 was counted on the raw text, where junk such as `not-a-time` looked like repeats). No two copies are identical: the later copies arrived 5 to 2,319 seconds after the bar ended, so they are re-sends. `open` and `volume` never differ between copies; `close` differs in 2,130 minutes, `high` in 433 and `low` in 206.
+- **Detected by:** `duplicated` on (`run_id`, `ticker`, `bar_start_utc`) among bars with a valid time, then comparing the copies' values (notebook 01, section 12).
+- **Decision:** keep the copy with the earliest `received_at` (Appendix A) and reject the others as `DUPLICATE_BAR`, recording the kept copy's `source_row`. The data agrees with the rule: where copies disagree on `close`, the earliest copy's close equals the next minute's open in 100% of 2,121 cases, against 0.09% for the second copy. In 69 minutes the earliest copy has another problem too; it is kept as the rule says and rejected for that problem, so those minutes end with no accepted bar.
+- **Rows affected:** 14,913.
+
+### Final reject counts (T13)
+- **Evidence:** every one of the 4,276,175 bars is either accepted (4,240,455) or rejected with exactly one reason (35,720, 0.84%). With the 3 events from EVT-3, the rejects table has 35,723 rows.
+
+| Reason | Bars | Bars with the flag that got a higher reason instead |
+|---|---|---|
+| `OUTSIDE_SESSION` | 16,764 | 57 (duplicates) |
+| `DUPLICATE_BAR` | 14,913 | 0 |
+| `INVALID_OHLC` | 1,272 | 10 |
+| `MISSING_REQUIRED_FIELD` | 850 | 4 |
+| `INVALID_NUMERIC_RANGE` | 846 | 7 |
+| `MALFORMED_TIMESTAMP` | 425 | 0 |
+| `UNKNOWN_SYMBOL` | 390 (plus 3 events) | 2 (ZZZT duplicates) |
+| `UNKNOWN_RUN` | 260 | 0 |
+
+- **Detected by:** taking, for each bar, the first problem in the §4 order (notebook 01, section 12).
+- **Decision:** the rejects table keeps each record's source file, source row, reason, a detail in words and the original record as JSON. 21,199 of the accepted bars are late (0.50%); they stay accepted (D-T10-5).
+- **Proof:** accepted plus rejected equals every bar; no (run, ticker, minute) repeats among accepted bars; 200 sampled payloads match their original rows; `tests/test_rejects.py` covers the earliest-copy rule, ties, malformed times and the §4 order.

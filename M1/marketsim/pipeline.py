@@ -10,7 +10,7 @@ from . import cleaning as c
 
 
 def prepare(raw_dir):
-    """Yield prepared tables through T12; final accepted/rejected bars come in T13–T17."""
+    """Yield prepared tables through T13; the canonical table and metrics come in T14–T17."""
     checks = c.check_raw_files(raw_dir)
     if not checks['unchanged'].all():
         raise ValueError('Raw files differ from SHA256SUMS')
@@ -27,7 +27,8 @@ def prepare(raw_dir):
     yield 'symbol_versions', versions
     yield 'sim_runs_timed', runs.assign(created_at_local=runs['created_at_utc'].dt.tz_convert(zone))
     events_timed = events.assign(event_time_local=events['event_time_utc'].dt.tz_convert(zone))
-    yield 'events_resolved', c.resolve_symbols(events_timed, versions, 'ticker_as_traded', 'event_date')
+    events_resolved = c.resolve_symbols(events_timed, versions, 'ticker_as_traded', 'event_date')
+    yield 'events_resolved', events_resolved
     vendor = c.clean_vendor(c.read_vendor(raw_dir / 'vendor_daily.csv'))
     yield 'vendor_resolved', c.resolve_symbols(vendor, versions, 'ticker_as_traded', 'date')
     yield 'expected_company_days', c.expected_company_days(calendar, symbols, history, runs)
@@ -38,7 +39,9 @@ def prepare(raw_dir):
     del flagged
     resolved = c.resolve_bars(timed, versions, runs)
     del timed
-    yield 'bars_session_checked', c.flag_session(resolved, calendar)
+    checked = c.assign_reject_reason(c.flag_duplicates(c.flag_session(resolved, calendar)))
+    yield 'bars_checked', checked
+    yield 'rejects', c.build_rejects(checked, events_resolved, c.event_payloads(raw_dir / 'events.json'))
 
 
 def copy_rows(table, connection, keys, rows):
