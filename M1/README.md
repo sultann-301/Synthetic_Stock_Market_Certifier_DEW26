@@ -10,20 +10,20 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `data/raw/` | The course pack (`marketsim-pack-v1`, 9 files) exactly as delivered, plus `SHA256SUMS`. Never edited. |
 | `notebooks/01_each_table.ipynb` | Each raw file on its own: read, profile, problems, decisions, per-file cleaning. The profiling deliverable. |
 | `data/silver/` | Prepared tables, rebuilt by the notebook or standalone runner. Not committed. |
+| `output/` | The two curated tables: `canonical_bars/` (one Parquet file per run) and `rejects.parquet`. Committed; a rerun writes identical files. |
 | `marketsim/` | Shared readers and cleaning functions, plus the processing command. |
 | `profile_data.py`, `reports/`, `data_problems.md` | The initial full-data profile: the starting point for the findings. |
 | `docs/data_quality_findings.md` | Each problem found, how it was detected, and the decision. Filled in task by task. |
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
 | `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-T10 to T14 continue in notebook 01. Its readers and cleaning functions are shared with
+T10 to T15 continue in notebook 01. Its readers and cleaning functions are shared with
 the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
 The notebook keeps the inspection, explanations and checks; it imports the same
 functions that Docker runs.
 
-Still to come: T15–T17: the final canonical table, vendor reconciliation and the four
-metrics. The current runner produces prepared tables and the rejects table through T14,
-not the final milestone outputs.
+Still to come: T16–T17: the vendor reconciliation and the four metrics. The runner already
+writes the two curated tables (T15).
 
 ## Reproduce the current processing
 
@@ -33,9 +33,9 @@ From a fresh clone, start Docker Desktop, then run from `M1`:
 docker compose up --build
 ```
 
-The pipeline checks the raw checksums, reads and prepares the seven M1 inputs,
-saves ten Parquet tables to `data/silver/`, verifies that they read back identically,
-and loads them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
+The pipeline checks the raw checksums, reads and prepares the seven M1 inputs, saves nine
+prepared tables to `data/silver/` and the two curated tables to `output/`, verifies that every
+Parquet file reads back identically, and loads all of them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
 when done; PostgreSQL and Adminer keep running. Check the exit code from another terminal:
 
 ```sh
@@ -44,7 +44,8 @@ docker compose logs pipeline
 ```
 
 In Adminer, select database `marketsim` and schema `marketsim` to see the tables.
-`bars_adjusted` (the bars after T14) holds every bar with its flags, `reject_reason` (empty means
+`canonical_bars` is the milestone's bar table: the 4,240,455 accepted bars in the §5 shape, with
+primary key `bar_id` (see the data dictionary). `bars_adjusted` (the bars after T14) holds every bar with its flags, `reject_reason` (empty means
 accepted: 4,240,455 bars) and the split-adjusted `adj_factor` and `adj_close`. `rejects` lists the
 35,723 rejected records (35,720 bars and 3 events), each with its source file and row, one reason
 and its raw payload. Tables named `bars_resolved`, `bars_session_checked` or `bars_checked`, left by
@@ -65,7 +66,8 @@ load rolls back database changes. Parquet files are replaced one at a time; if a
 fails, rerun it to finish refreshing all files. Raw data is mounted read-only.
 Do not manually edit generated tables: the next run replaces them.
 
-PostgreSQL stores timestamp instants in UTC; the Parquet files retain named time zones.
+PostgreSQL stores timestamp instants in UTC, except columns ending in `_local`, which hold
+New York wall-clock time without a zone; the Parquet files retain named time zones.
 Calendar duration columns (`session_open`, `session_close`) are integer nanoseconds
 in PostgreSQL, matching pandas' duration storage; `session_minutes` is ordinary minutes.
 
@@ -108,6 +110,12 @@ loaded `bars_adjusted` (4,276,175 bars). 71,975 JORV bars before the 1 April 202
 `adj_factor` 0.5, 4,203,383 bars have 1.0, and 817 bars with an unknown company or date (all
 rejected) have none. JORV's RUN-2025A daily log return from 31 March to 1 April is −0.698 using
 `close` and −0.0045 using `adj_close`.
+
+T15 verification: the full notebook and the 20 unit tests pass, and `docker compose up --build`
+(about 4 minutes) wrote `output/canonical_bars/` (4,240,455 rows: 1,413,522, 1,413,467 and
+1,413,466 per run, 27 to 31 MB per file) and `output/rejects.parquet` (35,723 rows), byte-identical
+to the files the notebook wrote. PostgreSQL accepted the primary keys on `canonical_bars.bar_id`
+and on `rejects` (`source_file`, `source_row`). 35,970 canonical bars carry a quality flag.
 
 ## Set up, once
 

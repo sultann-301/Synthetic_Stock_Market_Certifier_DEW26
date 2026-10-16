@@ -2,7 +2,6 @@
 import os
 from pathlib import Path
 
-import pandas as pd
 from psycopg import sql
 from sqlalchemy import create_engine, text
 
@@ -10,7 +9,7 @@ from . import cleaning as c
 
 
 def prepare(raw_dir):
-    """Yield prepared tables through T14; the canonical table and metrics come in T15–T17."""
+    """Yield prepared tables and the two curated outputs (T15); reconciliation and metrics come in T16–T17."""
     checks = c.check_raw_files(raw_dir)
     if not checks['unchanged'].all():
         raise ValueError('Raw files differ from SHA256SUMS')
@@ -40,8 +39,12 @@ def prepare(raw_dir):
     resolved = c.resolve_bars(timed, versions, runs)
     del timed
     checked = c.assign_reject_reason(c.flag_duplicates(c.flag_session(resolved, calendar)))
-    yield 'bars_adjusted', c.add_split_adjustment(checked, events_resolved)
+    del resolved
+    adjusted = c.add_split_adjustment(checked, events_resolved)
+    yield 'bars_adjusted', adjusted
     yield 'rejects', c.build_rejects(checked, events_resolved, c.event_payloads(raw_dir / 'events.json'))
+    del checked
+    yield 'canonical_bars', c.build_canonical_bars(adjusted)
 
 
 def copy_rows(table, connection, keys, rows):
@@ -55,44 +58,58 @@ def copy_rows(table, connection, keys, rows):
                 copy.write_row(row)
 
 
-def save_tables(tables, output_dir, connection=None):
-    output_dir.mkdir(parents=True, exist_ok=True)
+# The two curated milestone outputs, committed under output/; every other table goes to data/silver/.
+PRIMARY_KEYS = {'canonical_bars': ['bar_id'], 'rejects': ['source_file', 'source_row']}
+
+
+def save_tables(tables, silver_dir, curated_dir, connection=None):
     counts = {}
     for name, frame in tables:
-        path = output_dir / f'{name}.parquet'
-        temporary = path.with_suffix('.tmp.parquet')
-        frame.to_parquet(temporary, index=False)
-        pd.testing.assert_frame_equal(pd.read_parquet(temporary), frame)
-        temporary.replace(path)
+        if name == 'canonical_bars':
+            c.write_canonical_bars(frame, curated_dir / name)
+            where = f'{curated_dir.name}/{name}/, one file per run'
+        elif name in PRIMARY_KEYS:
+            c.write_verified_parquet(frame, curated_dir / f'{name}.parquet', compression='zstd')
+            where = f'{curated_dir.name}/{name}.parquet'
+        else:
+            c.write_verified_parquet(frame, silver_dir / f'{name}.parquet')
+            where = f'{silver_dir.parent.name}/{silver_dir.name}/'
         if connection is not None:
-            # Postgres stores instants in UTC; duration fields use integer nanoseconds.
+            # Postgres stores instants in UTC, so local times are stored as the exchange's wall-clock
+            # time without a zone; duration fields use integer nanoseconds.
             database_frame = frame.copy(deep=False)
+            for column in frame.select_dtypes(include=['datetimetz']).columns:
+                if str(frame[column].dt.tz) != 'UTC':
+                    database_frame[column] = frame[column].dt.tz_localize(None)
             for column in frame.select_dtypes(include=['timedelta']).columns:
                 database_frame[column] = frame[column].astype('int64').astype('Int64').mask(frame[column].isna())
             database_frame.to_sql(name, connection, schema='marketsim', if_exists='replace',
                          index=False, chunksize=50_000, method=copy_rows)
+            if name in PRIMARY_KEYS:
+                connection.execute(text(f'ALTER TABLE marketsim."{name}" ADD PRIMARY KEY ('
+                                        + ', '.join(PRIMARY_KEYS[name]) + ')'))
             actual = connection.execute(text(f'SELECT count(*) FROM marketsim."{name}"')).scalar_one()
             if actual != len(frame):
                 raise ValueError(f'{name}: database row count differs')
         counts[name] = len(frame)
-        print(f'{name}: {len(frame):,} rows; Parquet verified', flush=True)
+        print(f'{name}: {len(frame):,} rows; Parquet verified in {where}', flush=True)
     return counts
 
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    raw_dir, output_dir = root / 'data/raw', root / 'data/silver'
+    raw_dir, silver_dir, curated_dir = root / 'data/raw', root / 'data/silver', root / 'output'
     url = os.environ.get('DATABASE_URL')
     if url:
         engine = create_engine(url)
         try:
             with engine.begin() as connection:
                 connection.execute(text('CREATE SCHEMA IF NOT EXISTS marketsim'))
-                save_tables(prepare(raw_dir), output_dir, connection)
+                save_tables(prepare(raw_dir), silver_dir, curated_dir, connection)
         finally:
             engine.dispose()
     else:
-        save_tables(prepare(raw_dir), output_dir)
+        save_tables(prepare(raw_dir), silver_dir, curated_dir)
 
 
 if __name__ == '__main__':

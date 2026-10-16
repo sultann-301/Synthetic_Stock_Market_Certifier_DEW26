@@ -92,6 +92,23 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 
 ### Non-fatal quality flags (T15)
 
+Which issue ends where. A bar with any §4 problem is rejected (one reason, in the §4 order) and is not in the canonical table.
+An accepted bar keeps its remaining issues in `quality_flags`: the names below, pipe-separated in this order,
+for example `LATE|RESENT`. `''` (empty text) means no issue; the column is never null.
+
+| Issue | Where it ends | Accepted bars |
+|---|---|---|
+| Any §4 problem: duplicate, unknown symbol or run, malformed time, outside the session, invalid OHLC, out-of-range value, missing field | Rejected, rejects table | 0 |
+| Received more than 60 s after the bar ended | flag `LATE` | 21,199 |
+| The same minute arrived again later; those copies are `DUPLICATE_BAR` | flag `RESENT` | 14,840 |
+| A later copy had a different open, high, low, close or volume (the first copy's values are kept) | flag `RESENT_CHANGED` (always with `RESENT`) | 2,125 |
+| Timestamp written without a zone | Not a flag: the time-convention policy reads it as New York time | 2,826,988 |
+| Old ticker (ORBT before the rename) | Not a flag: `ticker_as_traded` keeps it; `security_id` joins the series | 58,435 |
+| Price before a split | Not a flag: `adj_factor` shows it | 71,291 |
+| Flat minute (high equals low) | Not a flag: valid OHLC | 32,105 |
+| Missing minutes; halted minutes | No row to flag: counted in bar completeness (T17) | |
+| Daily bar differs from the vendor | Daily, not per bar: reported in the reconciliation (T16) | |
+
 ## Decisions by task
 
 ### T0: repository and environment
@@ -272,22 +289,64 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 | `adj_factor` | Float | Multiply a raw price by this to put it in today's share units: 0.5 for JORV before 1 April 2025, 1.0 otherwise; empty when the bar's company or date is unknown. |
 | `adj_close` | Float | `close × adj_factor`, not rounded; empty when either is empty. |
 
+### T15: the canonical bar table
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T15-1 | The canonical table has exactly the 20 fields of §5, in §5's order, and only accepted bars. | Given (§5, M1 brief) | Every team delivers the same shape. Rejected bars are in the rejects table, so nothing is dropped. |
+| D-T15-2 | `bar_id` = `run_id\|security_id\|bar_start_utc`, with the minute in ISO 8601 UTC, for example `RUN-2025A\|SEC001\|2025-01-02T14:30:00Z`. | Given (§5: "run_id, security_id, and bar start, joined") and Ours (separator and format) | A pipe never appears inside any part. UTC makes the id independent of how the source wrote the time. `security_id`, not the ticker, so ORBT and ORBX bars form one series. |
+| D-T15-3 | `quality_flags` lists the non-fatal issues `LATE`, `RESENT` and `RESENT_CHANGED`, pipe-separated in that order; no issue is `''`, never null. | Ours | These are the only issues left on accepted bars (QF-1). Empty text means "checked, nothing found"; null means unknown in the null policy. |
+| D-T15-4 | Not flags: a timestamp without a zone, a flat minute, a ticker rename, a split. Missing minutes have no row (T17); vendor differences are daily (T16). | Ours | Each is covered by a column or policy, or is not a problem. Flagging two-thirds of the table would hide the bars that need a second look. |
+| D-T15-5 | `ticker` becomes `ticker_as_traded` and `received_at` becomes `received_at_utc`, as §5 names them; `minute_of_session` is a whole number. | Given (§5 names) and Ours (types) | Every accepted bar has a minute, so no empty value is needed. |
+| D-T15-6 | Rows sorted by run, company and minute; one zstd Parquet file per run in `output/canonical_bars/` with fixed names, and `output/rejects.parquet`. Both are committed. | Given (M1 brief: commit the curated tables) and Ours (layout) | Each file is about 30 MB, under GitHub's 100 MB limit. Sorted rows and fixed names make a rerun write byte-identical files, so git sees no change. Milestone 2 can read one run at a time. |
+| D-T15-7 | In PostgreSQL, `canonical_bars` has primary key `bar_id` and `rejects` (`source_file`, `source_row`); columns ending in `_local` are stored as New York wall-clock time. | Ours | The database enforces uniqueness itself; Adminer shows 09:30 for the open, not the UTC instant. |
+
 ## Tables
 
-The implemented T2–T14 functions live in `marketsim/cleaning.py`, imported by
+The implemented T2–T15 functions live in `marketsim/cleaning.py`, imported by
 both notebook 01 and `marketsim/pipeline.py`. No second implementation is maintained.
 The runner saves the current prepared tables and optionally loads them into the
 PostgreSQL `marketsim` schema. It replaces those generated tables in one transaction;
 it does not append to them or alter tables outside that schema.
-Database timestamps represent UTC instants. Calendar durations are stored as nullable
-integer nanoseconds in PostgreSQL; Parquet retains their duration types and named time zones.
-These are intermediate outputs; the rejects table below is final (T13), and the canonical table is T15 work.
+Database timestamps represent UTC instants, except columns ending in `_local`, which PostgreSQL
+stores as the exchange's wall-clock time without a zone (from T15). Calendar durations are stored as
+nullable integer nanoseconds in PostgreSQL; Parquet retains their duration types and named time zones.
+The prepared tables in `data/silver/` are intermediate. The two curated tables below are the milestone
+outputs: they are written to `output/` and committed, and loaded into PostgreSQL with primary keys.
 
 ### canonical_bars (T15)
+
+One row per accepted bar: 4,240,455 rows, exactly the 20 fields of §5 in §5's order, sorted by run,
+company and minute. Saved as one zstd-compressed Parquet file per run in `output/canonical_bars/`
+(`RUN-2025A.parquet`, `RUN-2025B.parquet`, `RUN-2025C.parquet`, about 30 MB each);
+`pd.read_parquet("output/canonical_bars")` reads all three. In PostgreSQL: `marketsim.canonical_bars`,
+primary key `bar_id`. No column is ever empty.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `bar_id` | String | `run_id\|security_id\|bar_start_utc`, the minute in ISO 8601 UTC, for example `RUN-2025A\|SEC001\|2025-01-02T14:30:00Z`. Unique. |
+| `source_file` | String | Always `bars_1m.parquet`. |
+| `source_row` | Integer | The bar's position in `bars_1m.parquet`, counted from 0. |
+| `run_id` | String | One of the three runs in `sim_runs.json`. |
+| `security_id` | String | The company valid for the ticker on the bar's date (T11), or `INDEX`. |
+| `ticker_as_traded` | String | The ticker exactly as the bar carried it (ORBT before 17 March 2025, ORBX after). |
+| `bar_start_local` | Zoned timestamp | Start of the bar's minute, America/New_York (wall-clock time in PostgreSQL). |
+| `bar_start_utc` | UTC timestamp | The same instant in UTC. |
+| `trading_date` | Date (midnight timestamp) | The local date of the bar. |
+| `minute_of_session` | Integer | Minutes since that day's open: 0 for 09:30, up to 389 (209 on the 17 April early close). |
+| `open`, `high`, `low`, `close` | Float | As delivered, after validation (§5); never adjusted. |
+| `volume` | Integer | As delivered, after validation. |
+| `adj_factor` | Float | 0.5 for JORV before 1 April 2025, 1.0 otherwise (T14). |
+| `adj_close` | Float | `close × adj_factor`, not rounded. Use it for returns. |
+| `received_at_utc` | UTC timestamp | When the bar arrived, as delivered. |
+| `lateness_s` | Float | Seconds from the end of the bar's minute to `received_at_utc`. |
+| `quality_flags` | String | Non-fatal issues, pipe-separated: `LATE`, `RESENT`, `RESENT_CHANGED`; `''` when none (see the policy above). |
 
 ### rejects (T13, T15)
 
 One row per rejected record; 35,723 rows (35,720 bars and 3 events). Nothing else is ever dropped.
+Saved as `output/rejects.parquet` (zstd). In PostgreSQL: `marketsim.rejects`, primary key
+(`source_file`, `source_row`). Together with `canonical_bars`, it holds every one of the 4,276,175 raw bars exactly once.
 
 | Column | Type | Meaning |
 |---|---|---|

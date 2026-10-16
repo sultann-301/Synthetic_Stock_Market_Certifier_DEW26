@@ -1,4 +1,4 @@
-"""Shared MarketSim readers and cleaning steps through T14."""
+"""Shared MarketSim readers and cleaning steps through T15."""
 import hashlib
 import json
 from pathlib import Path
@@ -663,6 +663,86 @@ def add_split_adjustment(bars: pd.DataFrame, events: pd.DataFrame) -> pd.DataFra
     out['adj_factor'] = factor.where(known)
     out['adj_close'] = out['close'] * out['adj_factor']
     return out
+
+
+CANONICAL_COLUMNS = ['bar_id', 'source_file', 'source_row', 'run_id', 'security_id', 'ticker_as_traded',
+                     'bar_start_local', 'bar_start_utc', 'trading_date', 'minute_of_session',
+                     'open', 'high', 'low', 'close', 'volume', 'adj_factor', 'adj_close',
+                     'received_at_utc', 'lateness_s', 'quality_flags']
+QUALITY_FLAGS = ['LATE', 'RESENT', 'RESENT_CHANGED']
+VALUE_COLUMNS = ['open', 'high', 'low', 'close', 'volume']
+
+
+def flag_quality(bars: pd.DataFrame) -> pd.Series:
+    """Name each bar's non-fatal issues, pipe-separated in QUALITY_FLAGS order; '' when it has none.
+
+    LATE: received more than 60 seconds after the bar ended (flag_late).
+    RESENT: the same minute arrived again later; those copies are rejected as DUPLICATE_BAR.
+    RESENT_CHANGED: at least one later copy carries a different open, high, low, close or volume.
+    """
+    copies = bars.loc[bars['flag_duplicate'].fillna(False).astype(bool), ['duplicate_of_source_row'] + VALUE_COLUMNS]
+    rows = pd.Index(bars['source_row']).get_indexer(copies['duplicate_of_source_row'])
+    assert (rows >= 0).all(), 'a duplicate points to a missing source_row'
+    kept = bars.iloc[rows][VALUE_COLUMNS].reset_index(drop=True)
+    changed = copies[VALUE_COLUMNS].reset_index(drop=True).ne(kept).any(axis=1).to_numpy()
+    masks = [bars['flag_late'].fillna(False).astype(bool),
+             bars['source_row'].isin(copies['duplicate_of_source_row']),
+             bars['source_row'].isin(copies.loc[changed, 'duplicate_of_source_row'])]
+    code = sum(mask.astype(int) * 2 ** bit for bit, mask in enumerate(masks))
+    names = {value: '|'.join(name for bit, name in enumerate(QUALITY_FLAGS) if value >> bit & 1)
+             for value in range(2 ** len(QUALITY_FLAGS))}
+    return code.map(names).astype('string')
+
+
+def build_canonical_bars(bars: pd.DataFrame) -> pd.DataFrame:
+    """The accepted bars in the §5 shape, one row per (run, company, minute), sorted in that order.
+
+    bar_id joins run_id, security_id and bar_start_utc (ISO 8601, UTC) with '|'. Rejected bars
+    are left out; they are in the rejects table.
+    """
+    accepted = bars['reject_reason'].isna()
+    kept = bars.loc[accepted]
+    canonical = pd.DataFrame({
+        'source_file': pd.Series('bars_1m.parquet', index=kept.index, dtype='string'),
+        'source_row': kept['source_row'],
+        'run_id': kept['run_id'].astype('string'),
+        'security_id': kept['security_id'].astype('string'),
+        'ticker_as_traded': kept['ticker'].astype('string'),
+        'bar_start_local': kept['bar_start_local'],
+        'bar_start_utc': kept['bar_start_utc'],
+        'trading_date': kept['trading_date'],
+        'minute_of_session': kept['minute_of_session'].astype('int64'),
+        **{column: kept[column] for column in VALUE_COLUMNS + ['adj_factor', 'adj_close']},
+        'received_at_utc': kept['received_at'],
+        'lateness_s': kept['lateness_s'],
+        'quality_flags': flag_quality(bars)[accepted],
+    }).sort_values(['run_id', 'security_id', 'bar_start_utc'], ignore_index=True)
+    canonical['bar_id'] = (canonical['run_id'] + '|' + canonical['security_id'] + '|'
+                           + canonical['bar_start_utc'].dt.strftime('%Y-%m-%dT%H:%M:%SZ').astype('string'))
+    assert canonical['bar_id'].is_unique, 'two accepted bars share a bar_id'
+    return canonical[CANONICAL_COLUMNS]
+
+
+def write_verified_parquet(frame: pd.DataFrame, path: Path, compression: str = 'snappy') -> None:
+    """Write Parquet through a temporary file, and keep it only if it reads back identical."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp.parquet')
+    frame.to_parquet(temporary, index=False, compression=compression)
+    pd.testing.assert_frame_equal(pd.read_parquet(temporary), frame)
+    temporary.replace(path)
+
+
+def write_canonical_bars(canonical: pd.DataFrame, folder: Path) -> list:
+    """Save one zstd Parquet file per run (folder/RUN-2025A.parquet, ...); return the paths.
+
+    Fixed file names and sorted rows make a rerun produce identical files.
+    """
+    paths = []
+    for run_id, part in canonical.groupby('run_id', sort=True):
+        path = folder / f'{run_id}.parquet'
+        write_verified_parquet(part.reset_index(drop=True), path, compression='zstd')
+        paths.append(path)
+    return paths
 
 
 RAW_BAR_COLUMNS = ['run_id', 'ticker', 'ts', 'open', 'high', 'low', 'close', 'volume', 'received_at']

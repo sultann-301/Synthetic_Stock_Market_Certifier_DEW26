@@ -10,7 +10,8 @@
 # Every setting has a default here, so a clean clone needs no .env file. To change one,
 # copy .env.example to .env and edit it; docker compose reads .env automatically.
 # The ports differ from the labs' (5433, 8080), so this stack and a lab stack can run at once.
-# The pipeline runs the implemented steps through T14, not the final curated output.
+# The pipeline runs the implemented steps through T15: it writes the canonical bar table and the
+# rejects table to output/; the vendor check and the metrics come in T16 and T17.
 
 name: marketsim_m1
 
@@ -27,6 +28,7 @@ services:
     volumes:
       - ./data/raw:/app/data/raw:ro
       - ./data/silver:/app/data/silver
+      - ./output:/app/output
     depends_on:
       postgres:
         condition: service_healthy
