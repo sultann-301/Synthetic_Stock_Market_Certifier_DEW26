@@ -107,7 +107,7 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 | D-T2-2 | A field is missing only when it is empty, and only in `session_open`, `session_close` and `note`. | Ours | §3.3 marks only the session times as nullable, and the note is optional text. Reading with `keep_default_na=False` stops pandas from treating texts like `NA` as missing. |
 | D-T2-3 | Session times are stored as time since midnight (a Timedelta), still in local exchange time, with `timezone` beside them. | Ours | Comparing a bar's minute with the session becomes a simple subtraction. All time-zone conversion happens once, in T10. |
 | D-T2-4 | `session_minutes` = close minus open, in minutes, and 0 on closed days. | Ours | It is the expected number of bars per security per day in metric 1; a closed day expects 0 bars, and a 0 keeps sums simple where a null would not. |
-| D-T2-5 | Each cleaned table is saved to `data/silver/` as Parquet, and git ignores that folder. | Ours | Notebook 02 reads the silver tables; they rebuild from `data/raw` by running notebook 01, so committing them would only duplicate data. |
+| D-T2-5 | Each cleaned table is saved to `data/silver/` as Parquet, and git ignores that folder. | Ours | Later sections and the pipeline read the silver tables; they rebuild from `data/raw` by running notebook 01 or `python -m marketsim.pipeline`, so committing them would only duplicate data. |
 
 ### T3: symbols.csv
 
@@ -181,6 +181,29 @@ Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook
 | D-T9-3 | The ticker stays as written, as `ticker_as_traded`; the `security_id` is attached in T11 with the dated symbol table. | Ours | The vendor names companies by the ticker it knew on that date (§3.6), like the bars and events, so all three are resolved by the same rule. |
 | D-T9-4 | The expected company-days are every trading day in each run's window, times every company listed that day (under its ticker that day), plus the index; saved as `expected_company_days`. | Ours | It is the denominator of both the vendor check (T16) and the completeness metric (T17), so it is built once from the cleaned reference tables. |
 | D-T9-5 | The vendor's conventions (FENM's volume unit, split-adjusted prices) are handled in T16, which reports the comparison both as delivered and with conventions matched. | Ours | Both results are informative, and documenting the convention keeps the reconciliation honest. |
+
+### T10: one clock for every timestamp
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T10-1 | Keep New York local time beside UTC, using the calendar's named time zone. | Given (§0, §5) | Session hours are local; the named zone handles daylight saving. |
+| D-T10-2 | A bar labels the start of its minute; its end is 60 seconds later. | Given (§0) | A 09:30 bar ends at 09:31; the last regular bar starts at 15:59. |
+| D-T10-3 | `trading_date` is the local date. Minute 0 is the calendar opening; pre-open minutes remain negative, and dates with no session have no minute number. | Ours | Keep evidence for T12 instead of making invalid rows look in-session. |
+| D-T10-4 | `lateness_s` is receipt time minus bar end. More than 60 seconds is late; exactly 60 is not. | Given (Appendix A) | All runs use the same threshold. |
+| D-T10-5 | Late batch bars get `flag_late` and stay in the table. Malformed timestamps have unknown lateness and an empty late flag. | Ours | Lateness alone does not reject a batch row. T13 still applies other rejection reasons. |
+| D-T10-6 | Reuse the UTC times already checked in T5, T6 and T8; retain all original fields and flags. | Ours | One parsing rule per source, with no silent repair or dropped rows. |
+
+### T11: which run, which company, on that date
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T11-1 | Match ticker and local date to the dated symbol version; keep the original ticker. | Given (§3.2, §5) | Old and new ticker names must reach the same stable company ID. |
+| D-T11-2 | `valid_from` and `valid_to` include their dates; an empty end is open-ended. A company stops being valid on its delisting date. | Ours / listing rule §3.1 | No gap or overlap at a change; the new value starts on its effective date. |
+| D-T11-3 | History supplies the dated ticker, sector and share count, overriding stale master values. Stop on broken history chains or overlapping ticker versions. | Ours, continuing D-T4-3 | Do not silently choose between two possible matches. |
+| D-T11-4 | INDEX gets `security_id=INDEX`, `is_index=True`, no company sector or shares, and the supplied run-window coverage. | Ours | It is a known instrument, but not a company. |
+| D-T11-5 | Flag absent runs and unmatched symbols; keep all rows for T13. | Given (§4), Ours (flags now) | Duplicate and final rejection priority are decided later. |
+| D-T11-6 | With no usable date, leave the match and unknown-symbol flag empty. Still check the run ID. | Ours | A missing date cannot prove a ticker was invalid on that date; retain the malformed-time flag. None of the 425 rows without a usable date has a ticker that matches no company on any date, so this never hides an `UNKNOWN_SYMBOL` in this pack. |
+| D-T11-7 | Apply the same symbol lookup to bars, events and vendor days. | Ours | All three sources should identify companies consistently. |
 
 ## Tables
 

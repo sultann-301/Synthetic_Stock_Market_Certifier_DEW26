@@ -5,7 +5,7 @@ Each roadmap task adds the findings it confirms in the notebooks, so this file g
 
 Starting point: the initial full-data profile in [`../data_problems.md`](../data_problems.md) and
 [`../reports/`](../reports/). A finding moves here once its task has re-checked it in
-`notebooks/01_each_table.ipynb` or `notebooks/02_connect_tables.ipynb`.
+`notebooks/01_each_table.ipynb`.
 
 Counts come from a full scan of `data/raw/`. Findings can overlap, so their counts must not be added up;
 the rejects table gives one reason per row.
