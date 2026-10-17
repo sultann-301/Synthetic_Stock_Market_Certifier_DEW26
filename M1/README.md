@@ -251,3 +251,8 @@ tables had exactly the rows of their files in `output/` (4,240,455, 35,723, 10,9
 The rerun left every committed file unchanged in git. Loading in slices of 200,000 rows and checking
 Parquet one column at a time lowered the pipeline's peak memory from 5.8 GB to 4.3 GB; after that
 change, all 14 tables had the same column types (209 columns), row counts and row checksums as before.
+
+T20 verification: a script compared the Decide tables of notebook 01 with the data dictionary: all 102
+decision IDs appear exactly once, with the same meaning, plus the 17 decisions of T0, T1, T18 and T19, which
+have no notebook section. The five required policies each state the rule, why, what it changes and the
+options not taken, with counts taken from the outputs.

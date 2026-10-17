@@ -1,57 +1,122 @@
 # Data dictionary: MarketSim Milestone 1
 
-Every decision the pipeline makes, stated and justified, and every column of the two curated tables.
-Each decision carries a tag:
+Every policy and decision the pipeline makes, stated and justified, and every column of the five curated
+tables in `output/`. Each decision carries a tag:
 
 - **Given:** written in the project brief or the Dataset Description; the section is cited.
 - **Ours:** a choice the brief leaves to us; the reason is given.
 
+Contents: [Policies](#policies) (the five the brief requires, then the others the pipeline depends on),
+[Decisions by task](#decisions-by-task) (T0 to T19, each with its reason; the same IDs as the notebook's
+Decide tables) and [Tables](#tables) (the columns of `canonical_bars`, `rejects`, `daily_derived`,
+`reconciliation` and `metrics`).
+
 ## Policies
 
-The five policies the brief asks for, plus the others the pipeline depends on. Each is filled in by the task that settles it.
+The brief requires five: null (1), time convention (2), symbol resolution (3), deduplication (4) and
+reconciliation (5). Each states the rule, why, what it changes in this pack, and the options not taken.
 
-### Null policy
+### 1. Null policy
 
-- Raw CSV files are read as text with `keep_default_na=False`, so pandas never turns a value such as `NA` or `null` into a missing value on its own. A field counts as missing only when it is empty, and only in a column the Dataset Description allows to be empty. Every other column must be filled (T2).
-- `exchange_calendar.csv`: `session_open` and `session_close` are empty exactly on closed days; `note` is optional text (T2).
-- `symbols.csv`: only `delisting_date` may be empty, and empty means the company is still listed (T3).
-- `bars_1m.parquet`: every column is required. A bar with an empty field (only `close` is ever empty) is flagged `MISSING_REQUIRED_FIELD` and is not filled in (T8).
+- **Rule, reading.** CSV files are read as text with `keep_default_na=False`, so pandas never turns a text such as
+  `NA` or `null` into a missing value; a field is missing only when it is empty. JSON keys are checked against the
+  expected set, and the Parquet schema against §3.5.
+- **Rule, where empty is allowed.** Only where the Dataset Description allows it: `session_open` and `session_close`
+  on closed days and the optional `note` (T2); `delisting_date`, where empty means still listed (T3); and each event
+  detail column, filled exactly for its own event type (T6). Anywhere else an empty field is a problem: in
+  `bars_1m.parquet` it is `MISSING_REQUIRED_FIELD` (only `close` is ever empty); in `vendor_daily.csv` any empty
+  field stops the cleaning; in the reference files every date, number, flag, sector and history value is parsed or
+  checked against its rule, so an empty one stops the cleaning. None occurs.
+- **Rule, derived values.** Empty means "unknown" or "could not be checked", never "no" or 0. A bar with no usable
+  timestamp has an empty date, minute, lateness, late flag, symbol match, session flag and `adj_factor`. When the one
+  reject reason is chosen, an empty flag counts as no problem, because every such bar is already
+  `MALFORMED_TIMESTAMP`, the reason that made the other checks impossible (D-T13-5).
+- **Rule, never filled.** No value is imputed anywhere: an empty close is not filled, a missing minute is not created,
+  and a day missing at the vendor is not filled.
+- **Rule, outputs.** `canonical_bars` and `daily_derived` have no empty values. `quality_flags` and
+  `mismatched_fields` use `''` for "checked, nothing found" and are never null. `rejects.run_id` is empty for events,
+  which have no run. In `reconciliation`, the side that is missing has empty values. In `metrics`, a value would be
+  empty only for a denominator of 0 (none occurs), and a company-day with no accepted bar counts 0 (D-T17-4).
+  Parquet and PostgreSQL store nulls as nulls; CSV writes them as an empty field, which is unambiguous because no
+  text column there is ever null.
+- **Why.** A missing value that silently becomes 0, False or a guess changes the counts and hides the problem; the
+  brief says nothing is ever silently dropped, and §5 keeps issues "retained rather than silently fixed".
+- **What it changes.** The 854 bars with an empty close are rejected, not filled (850 as `MISSING_REQUIRED_FIELD`, 4
+  under a higher reason). The 425 bars without a usable timestamp carry empty derived values and are rejected as
+  `MALFORMED_TIMESTAMP`. 817 bars have no `adj_factor` (all rejected). The 95 days missing at the vendor are reported
+  with empty vendor values.
+- **Options not taken.** Filling an empty close with the next minute's open, which it almost always equals (T13):
+  a value the source never sent. Treating an empty flag as False: it would hide that a check was impossible.
+  pandas' default reading, which turns texts like `NA` into missing values on its own.
 
-### Time-convention policy (T10)
+### 2. Time-convention policy (T8, T10)
 
-- Bars: a `ts` without a zone is New York time (the exchange's zone, from the calendar), and a `ts` ending in `Z` is UTC. Every format is parsed with its own explicit format string, and receipts before bar end are invalid. There is no upper limit on receipt delay. The documented placeholder `31/03/2025 10:15` is flagged separately; T8 stores the valid ones as `bar_start_utc` (D-T8-1 to D-T8-3).
-- A timestamp written with an explicit offset is read with that offset and stored in UTC: `sim_runs.created_at` becomes `created_at_utc` (D-T5-4), and `events.time` becomes `event_time_utc`, with the original text kept in `time_raw` and the exchange-local date in `event_date` (D-T6-1).
+- **Rule, the declared convention.** Every instant is stored in UTC (columns ending in `_utc`), with the exchange's
+  local time beside it where sessions matter (columns ending in `_local`, America/New_York, the calendar's named zone,
+  so daylight saving is applied). `trading_date` is the exchange-local date. A bar is labelled by the start of its
+  minute and covers 60 seconds; the last bar of a normal day starts at 15:59.
+- **Rule, each source's own convention.** Bars: a `ts` without a zone is New York local time and a `ts` ending in `Z`
+  is UTC (D-T8-1); each pattern is parsed with its own explicit format; an unreadable text, a local time that does
+  not exist, a stamp that is not a whole minute, the known placeholder `31/03/2025 10:15`, or a receipt before the
+  bar's end is `MALFORMED_TIMESTAMP` (D-T8-3); there is no maximum delay. `received_at` is UTC in the Parquet schema.
+  `sim_runs.created_at` and `events.time` carry an explicit offset and are converted to UTC (`created_at_utc`,
+  `event_time_utc`); an event's `event_date` is the local date written in it. The calendar's session times and the
+  vendor's `date` are local.
+- **Rule, storage.** Parquet keeps the named zones. PostgreSQL stores `_utc` columns as instants and `_local` columns
+  as New York wall-clock time without a zone.
+- **Why.** Session hours and trading dates are local, so every session check needs local time; ordering and lateness
+  need UTC, which has no gaps or repeats when the clocks change on 9 March 2025. The reading of zone-less texts comes
+  from the evidence: under it, every bar arrives 0 to about 39 minutes after its end.
+- **What it changes.** 2,851,052 bar timestamps are read as New York time and 1,424,849 as UTC. Across the clock
+  change, RUN-2025B's `2025-03-07T14:30:00Z` and `2025-03-10T13:30:00Z` both read 09:30, minute 0. 425 timestamps
+  are rejected as malformed (115 unreadable, 151 that do not exist, 159 placeholders). 34,896 bars arrived late;
+  21,199 of them are accepted and flagged `LATE`.
+- **Options not taken.** Reading zone-less texts as UTC: every such bar would arrive 4 to 5.5 hours late, and every
+  `Z` bar before its own minute. A fixed −05:00 offset: every bar after 9 March would be an hour off. Storing only
+  UTC, or only local time: the session check needs one, ordering and lateness the other.
 
-### Symbol-resolution policy (T11)
+### 3. Symbol-resolution policy (T4, T11)
 
-- When `symbols.csv` and `symbol_history.csv` disagree, the history wins, because it is the dated record of each change (D-T4-3).
-- `symbol_versions` has one row per dated company version. Both `valid_from` and `valid_to` are inclusive; an empty end means still valid. A version ends the day before the next change or delisting. History supplies the old values before its first change and the new values from each effective date.
-- Match the original ticker and exchange-local date to exactly one version. Overlapping ticker versions or a broken history chain stop processing. No source rows are dropped, reordered or multiplied.
-- `INDEX` is a separate instrument, with `security_id=INDEX`, `is_index=True`, no sector or shares, and validity over the supplied simulation window. It must be excluded from later company-only averages.
-- `flag_unknown_symbol=True` means no version matches a known date, including records outside listing dates. With no usable date, the match and this flag stay empty; the existing malformed-timestamp flag remains. `flag_unknown_run` is checked independently against the supplied run IDs, even if the date is missing.
-- The same lookup attaches `security_id`, `company_name`, `sector`, `shares_outstanding` and `is_index` to bars, events and vendor records. Original tickers and all prior flags stay unchanged. Rejection is deferred to T13.
+- **Rule.** A ticker is matched, with the record's exchange-local date, to exactly one dated company version
+  (`symbol_versions`): `valid_from` and `valid_to` are inclusive, an empty end means still valid, and a version ends
+  the day before the next change or the delisting date. `symbol_history` supplies the old values before its first
+  change and the new values from each effective date; when it disagrees with `symbols.csv`, the history wins
+  (D-T4-3). Overlapping versions or a broken history chain stop the cleaning, and no row is dropped, reordered or
+  multiplied. The original ticker is kept as `ticker_as_traded`.
+- **Rule, the index.** `INDEX` is its own instrument: `security_id` `INDEX`, `is_index` True, no sector or shares,
+  valid over the runs' window. Metrics that average over companies leave it out unless they name it (Appendix A).
+- **Rule, no match.** `flag_unknown_symbol` is True when no version matches on a known date, including dates outside
+  the listing period; with no usable date the flag stays empty (D-T11-6). `flag_unknown_run` checks the run ID
+  against `sim_runs.json` on its own. Both become reject reasons in T13, by the §4 order. The same lookup serves
+  bars, events and the vendor's rows.
+- **Why.** `security_id` is the only stable key (§3.1); a ticker can change, and a company's sector and share count
+  are only true for a period. §5 asks for "security_id via the record valid at the bar's time".
+- **What it changes.** ORBX's 58,435 accepted bars under its old ticker ORBT join SEC017's series. VALX's bars carry
+  Energy before 1 May 2025 and Technology from 1 May; JORV's share count doubles on 1 April. The 392 ZZZT bars match
+  no company (390 rejected as `UNKNOWN_SYMBOL`, 2 as `DUPLICATE_BAR`), the 260 `RUN-TEST` bars are `UNKNOWN_RUN`,
+  and 3 events for companies not listed that day are rejected. All 10,831 vendor rows resolve.
+- **Options not taken.** Matching against `symbols.csv` alone: it holds ORBX, so all 59,061 ORBT bars would become
+  `UNKNOWN_SYMBOL`. Taking VALX's sector from `symbols.csv`, which says Energy: wrong from 1 May. Resolving with the
+  record at the end of the window instead of the record valid on each date.
 
-| Added column | Type | Meaning |
-|---|---|---|
-| `security_id` | Nullable string | Stable company ID, or INDEX; empty when unresolved. |
-| `company_name` | Nullable string | Name from the matching company version. |
-| `sector` | Nullable string | Sector on that date; empty for INDEX or unresolved records. |
-| `shares_outstanding` | Nullable integer | Share count on that date; empty for INDEX or unresolved records. |
-| `is_index` | Nullable boolean | True for a matched INDEX row, false for a matched company, empty when unresolved. |
-| `flag_unknown_symbol` | Nullable boolean | No match on a known date; empty if the date cannot be checked. |
-| `flag_unknown_run` | Boolean, bars only | The run ID is absent from the cleaned run metadata. |
+### 4. Deduplication policy (T13)
 
-The eight-column `symbol_versions` table contains `security_id`, `ticker`,
-`company_name`, `sector`, `shares_outstanding`, `is_index`, `valid_from` and `valid_to`.
-The ticker is text and the validity boundaries are dates; only the end may be empty.
+- **Rule.** Duplicates are found on (`run_id`, `ticker`, minute), the minute being the validated `bar_start_utc`
+  (Appendix A). The copy with the earliest `received_at` is kept, even when it has another problem, in which case it
+  is rejected for that problem. Every later copy is `DUPLICATE_BAR`, with `duplicate_of_source_row` naming the kept
+  copy. Only bars with a valid minute take part; equal arrival times would keep the earlier `source_row` (none occur).
+- **Why.** Appendix A names the key and the copy to keep, so every team keeps the same bar. The data agrees: where
+  copies disagree on `close`, the earliest copy's close equals the next minute's open in 100% of 2,121 cases,
+  against 0.09% for the second copy.
+- **What it changes.** 14,909 minutes arrived more than once; their 14,913 later copies are rejected. The 14,840
+  first copies that were accepted carry `RESENT`, and the 2,125 whose later copy had different values also carry
+  `RESENT_CHANGED`. In 69 minutes the first copy has another problem, so no bar of that minute is accepted.
+- **Options not taken.** Keeping the latest copy, as a correction: the evidence above shows the later copies are the
+  wrong ones. Keeping the cleanest copy: choosing between values is a repair, and the rule names the earliest arrival.
+  Deduplicating on the raw `ts` text: 15,120 "repeats", because junk texts such as `not-a-time` group together.
+  Removing only exact duplicates: no two copies are identical, since `received_at` always differs.
 
-### Deduplication policy (T13)
-
-- Duplicates are found on (`run_id`, `ticker`, minute), where the minute is the validated `bar_start_utc` (Appendix A). Only bars with a valid minute take part; a malformed time cannot be anyone's copy.
-- The copy with the earliest `received_at` is kept, even when it has another problem (then it is rejected for that problem). Every other copy is `DUPLICATE_BAR`, and `duplicate_of_source_row` names the kept copy. Equal arrival times would keep the earlier `source_row`; none occur.
-- Evidence: where copies disagree on `close`, the earliest copy's close equals the next minute's open in 100% of 2,121 cases, against 0.09% for the second copy.
-
-### Reconciliation policy (T16)
+### 5. Reconciliation policy (T16)
 
 - Truth: our daily bars, derived from the accepted minute bars of the same run, company and trading day, are the source of truth; the vendor's file is a second opinion (§3.6). Nothing is changed to agree with the vendor: a mismatch is reported and explained (REC-1 to REC-5), never resolved.
 - Daily bar: per (`run_id`, `security_id`, `trading_date`), from the canonical bars only, in minute order: first open, highest high, lowest low, last close, total volume. Missing minutes are not filled; `bars` counts the minutes used. Raw prices stay as delivered, with the day's `adj_factor` and `adj_close` beside them.
@@ -65,40 +130,39 @@ The ticker is text and the validity boundaries are dates; only the end may be em
 
 ### Rejection precedence (T13)
 
-- Each rejected bar gets exactly one reason: the first that applies in the §4 order `DUPLICATE_BAR`, `UNKNOWN_SYMBOL`, `UNKNOWN_RUN`, `MALFORMED_TIMESTAMP`, `OUTSIDE_SESSION`, `INVALID_OHLC`, `INVALID_NUMERIC_RANGE`, `MISSING_REQUIRED_FIELD` (§4: "If two apply, use the first in this order").
-- An empty flag means the check was impossible and counts as no problem; every such bar is `MALFORMED_TIMESTAMP` anyway.
-- `LATE_BEYOND_WATERMARK`, `UNPARSEABLE_RECORD` and `SCHEMA_VIOLATION` are not used for the batch bars (lateness belongs to the M2 stream; every Parquet row was readable and matched the schema).
+- **Rule.** Each rejected bar gets exactly one reason: the first that applies in the §4 order `DUPLICATE_BAR`,
+  `UNKNOWN_SYMBOL`, `UNKNOWN_RUN`, `MALFORMED_TIMESTAMP`, `OUTSIDE_SESSION`, `INVALID_OHLC`,
+  `INVALID_NUMERIC_RANGE`, `MISSING_REQUIRED_FIELD` (§4: "If two apply, use the first in this order"). An empty flag
+  counts as no problem (null policy). `LATE_BEYOND_WATERMARK`, `UNPARSEABLE_RECORD` and `SCHEMA_VIOLATION` are not
+  used for the batch bars: lateness belongs to the Milestone 2 stream, and every Parquet row was readable and
+  matched the schema.
+- **What it changes.** 35,720 bars and 3 events are rejected, each once: 16,764 `OUTSIDE_SESSION`, 14,913
+  `DUPLICATE_BAR`, 1,272 `INVALID_OHLC`, 850 `MISSING_REQUIRED_FIELD`, 846 `INVALID_NUMERIC_RANGE`, 425
+  `MALFORMED_TIMESTAMP`, 390 `UNKNOWN_SYMBOL` (plus the 3 events) and 260 `UNKNOWN_RUN`. Bars with two problems take
+  the higher reason, for example 57 bars outside the session that are also later copies.
 
 ### Late bars (T10)
 
-- A bar covers the minute starting at its label. `lateness_s = received_at - (bar_start_utc + 60 seconds)`.
-- More than 60 seconds after bar end sets `flag_late=True`; exactly 60 seconds does not. Lateness alone does not reject a batch bar. Other rejection flags still apply in T13.
-- For T8's malformed timestamps, lateness and the late flag are unknown, not zero or false.
-
-### T10 time columns
-
-T10 is section 9 of `notebooks/01_each_table.ipynb`. It reuses T5/T6/T8's parsed UTC values and the calendar's `America/New_York` zone, including daylight saving.
-
-| Column | Type | Meaning | Can be empty? |
-|---|---|---|---|
-| `bar_start_local` | Zoned timestamp | Start of the bar's minute in the exchange's time zone. | Yes, if T8 found the timestamp malformed. |
-| `bar_start_utc` | UTC timestamp | The same instant, already validated in T8. | Yes, if malformed. |
-| `trading_date` | Date stored as midnight timestamp | Local calendar date, before deciding whether trading is allowed. | Yes, if malformed. |
-| `minute_of_session` | Nullable integer | Minutes since that date's calendar opening; opening is 0, pre-open values are negative. | Yes, if malformed or the date has no known trading session. |
-| `lateness_s` | Float | Seconds from bar end to receipt. | Yes, if malformed or receipt missing. |
-| `flag_late` | Nullable boolean | True when lateness exceeds 60 seconds. | Yes, when lateness is unknown. |
-| `event_time_local` | Zoned timestamp | Local copy of `event_time_utc`. | No for the validated events. |
-| `created_at_local` | Zoned timestamp | Local copy of the run export's `created_at_utc`. | No for the validated run records. |
-
-Decisions D-T10-1 through D-T10-6 and their reasons are recorded in the notebook's Decide table. New derived tables are saved as `bars_timed`, `events_timed` and `sim_runs_timed` in `data/silver/`. The earlier tables and all raw fields remain unchanged.
+- **Rule.** A bar covers the minute starting at its label: `lateness_s = received_at - (bar_start_utc + 60 seconds)`.
+  More than 60 seconds is late; exactly 60 is not. A late batch bar is kept, flagged `flag_late`, and becomes `LATE`
+  in `quality_flags` if accepted; other reasons still apply. For a malformed timestamp, lateness is unknown, not 0.
+- **What it changes.** 34,896 received bars are late; 21,199 are accepted (late rate 0.50%, metric 4).
+- **Option not taken.** Rejecting late bars: a batch file has no watermark, so `LATE_BEYOND_WATERMARK` is a
+  Milestone 2 reason.
 
 ### Price adjustment (T14)
 
-- Rule: backward split adjustment. `adj_factor` is the product of 1 / `split_ratio` over every split of the bar's company dated after the bar's `trading_date`; `adj_close = close × adj_factor`, not rounded. The latest prices stay as traded; older prices are written in today's share units.
-- A split counts from its own trading date: JORV's split is at the 1 April 2025 open, so its bars before 1 April get 0.5 and every other bar gets 1.0. The same factor applies in every run (§3.7).
-- The factor comes from the split events that matched a listed company, not from a hand-typed list. The INDEX keeps 1.0: a market-value index does not jump on a split.
-- Raw `open`, `high`, `low`, `close` and `volume` are never changed (§5). Where another adjusted field is needed (T16), prices are multiplied by `adj_factor` and volume is divided by it.
-- Daily returns are log returns of `adj_close`, last accepted bar to last accepted bar (Appendix A). A bar whose company or date is unknown has an empty factor; all such bars are rejected.
+- **Rule.** Backward split adjustment. `adj_factor` is the product of 1 / `split_ratio` over every split of the bar's
+  company dated after the bar's `trading_date`; `adj_close = close × adj_factor`, not rounded. A split counts from
+  its own trading date: JORV's is at the 1 April 2025 open, so its bars before 1 April get 0.5 and every other bar
+  1.0, in every run (§3.7). The factor comes from the split events that matched a listed company; the INDEX keeps 1.0.
+  Raw `open`, `high`, `low`, `close` and `volume` never change (§5); where another adjusted field is needed (T16),
+  prices are multiplied by `adj_factor` and volume is divided by it. Daily returns are log returns of `adj_close`,
+  close to close (Appendix A). A bar whose company or date is unknown has an empty factor; all such bars are rejected.
+- **What it changes.** 71,975 JORV bars get 0.5. JORV's RUN-2025A daily log return from 31 March to 1 April is
+  −0.698 using `close` and −0.0045 using `adj_close`; no other company-day return changes.
+- **Options not taken.** Forward adjustment: today's prices would no longer be the traded ones. Adjusting the raw
+  price columns in place: against §5. No adjustment: a fake 50% crash in every return across the split.
 
 ### Non-fatal quality flags (T15)
 
@@ -121,8 +185,8 @@ for example `LATE|RESENT`. `''` (empty text) means no issue; the column is never
 
 ### Metric policies (T17)
 
-- The population, time window and null policy of each of the four Milestone 1 metrics, with its value and the options not
-  taken, are in [`metrics.md`](metrics.md); the decisions are D-T17-1 to D-T17-9 below.
+- The population, time window and null policy of each of the four Milestone 1 metrics, with its value and the
+  options not taken, are in [`metrics.md`](metrics.md); the decisions are D-T17-1 to D-T17-9 below.
 
 ## Decisions by task
 
@@ -239,6 +303,19 @@ for example `LATE|RESENT`. `''` (empty text) means no issue; the column is never
 | D-T10-5 | Late batch bars get `flag_late` and stay in the table. Malformed timestamps have unknown lateness and an empty late flag. | Ours | Lateness alone does not reject a batch row. T13 still applies other rejection reasons. |
 | D-T10-6 | Reuse the UTC times already checked in T5, T6 and T8; retain all original fields and flags. | Ours | One parsing rule per source, with no silent repair or dropped rows. |
 
+T10 is section 9 of `notebooks/01_each_table.ipynb`. Its columns:
+
+| Column | Type | Meaning | Can be empty? |
+|---|---|---|---|
+| `bar_start_local` | Zoned timestamp | Start of the bar's minute in the exchange's time zone. | Yes, if T8 found the timestamp malformed. |
+| `bar_start_utc` | UTC timestamp | The same instant, already validated in T8. | Yes, if malformed. |
+| `trading_date` | Date stored as midnight timestamp | Local calendar date, before deciding whether trading is allowed. | Yes, if malformed. |
+| `minute_of_session` | Nullable integer | Minutes since that date's calendar opening; opening is 0, pre-open values are negative. | Yes, if malformed or the date has no known trading session. |
+| `lateness_s` | Float | Seconds from bar end to receipt. | Yes, if malformed or receipt missing. |
+| `flag_late` | Nullable boolean | True when lateness exceeds 60 seconds. | Yes, when lateness is unknown. |
+| `event_time_local` | Zoned timestamp | Local copy of `event_time_utc`. | No for the validated events. |
+| `created_at_local` | Zoned timestamp | Local copy of the run export's `created_at_utc`. | No for the validated run records. |
+
 ### T11: which run, which company, on that date
 
 | ID | Decision | Tag | Why |
@@ -250,6 +327,20 @@ for example `LATE|RESENT`. `''` (empty text) means no issue; the column is never
 | D-T11-5 | Flag absent runs and unmatched symbols; keep all rows for T13. | Given (§4), Ours (flags now) | Duplicate and final rejection priority are decided later. |
 | D-T11-6 | With no usable date, leave the match and unknown-symbol flag empty. Still check the run ID. | Ours | A missing date cannot prove a ticker was invalid on that date; retain the malformed-time flag. None of the 425 rows without a usable date has a ticker that matches no company on any date, so this never hides an `UNKNOWN_SYMBOL` in this pack. |
 | D-T11-7 | Apply the same symbol lookup to bars, events and vendor days. | Ours | All three sources should identify companies consistently. |
+
+| Added column (T11) | Type | Meaning |
+|---|---|---|
+| `security_id` | Nullable string | Stable company ID, or INDEX; empty when unresolved. |
+| `company_name` | Nullable string | Name from the matching company version. |
+| `sector` | Nullable string | Sector on that date; empty for INDEX or unresolved records. |
+| `shares_outstanding` | Nullable integer | Share count on that date; empty for INDEX or unresolved records. |
+| `is_index` | Nullable boolean | True for a matched INDEX row, false for a matched company, empty when unresolved. |
+| `flag_unknown_symbol` | Nullable boolean | No match on a known date; empty if the date cannot be checked. |
+| `flag_unknown_run` | Boolean, bars only | The run ID is absent from the cleaned run metadata. |
+
+The eight-column `symbol_versions` table contains `security_id`, `ticker`,
+`company_name`, `sector`, `shares_outstanding`, `is_index`, `valid_from` and `valid_to`.
+The ticker is text and the validity boundaries are dates; only the end may be empty.
 
 ### T12: inside the session
 
@@ -385,25 +476,25 @@ company and minute. Saved as one zstd-compressed Parquet file per run in `output
 `pd.read_parquet("output/canonical_bars")` reads all three. In PostgreSQL: `marketsim.canonical_bars`,
 primary key `bar_id`. No column is ever empty.
 
-| Column | Type | Meaning |
-|---|---|---|
-| `bar_id` | String | `run_id\|security_id\|bar_start_utc`, the minute in ISO 8601 UTC, for example `RUN-2025A\|SEC001\|2025-01-02T14:30:00Z`. Unique. |
-| `source_file` | String | Always `bars_1m.parquet`. |
-| `source_row` | Integer | The bar's position in `bars_1m.parquet`, counted from 0. |
-| `run_id` | String | One of the three runs in `sim_runs.json`. |
-| `security_id` | String | The company valid for the ticker on the bar's date (T11), or `INDEX`. |
-| `ticker_as_traded` | String | The ticker exactly as the bar carried it (ORBT before 17 March 2025, ORBX after). |
-| `bar_start_local` | Zoned timestamp | Start of the bar's minute, America/New_York (wall-clock time in PostgreSQL). |
-| `bar_start_utc` | UTC timestamp | The same instant in UTC. |
-| `trading_date` | Date (midnight timestamp) | The local date of the bar. |
-| `minute_of_session` | Integer | Minutes since that day's open: 0 for 09:30, up to 389 (209 on the 17 April early close). |
-| `open`, `high`, `low`, `close` | Float | As delivered, after validation (§5); never adjusted. |
-| `volume` | Integer | As delivered, after validation. |
-| `adj_factor` | Float | 0.5 for JORV before 1 April 2025, 1.0 otherwise (T14). |
-| `adj_close` | Float | `close × adj_factor`, not rounded. Use it for returns. |
-| `received_at_utc` | UTC timestamp | When the bar arrived, as delivered. |
-| `lateness_s` | Float | Seconds from the end of the bar's minute to `received_at_utc`. |
-| `quality_flags` | String | Non-fatal issues, pipe-separated: `LATE`, `RESENT`, `RESENT_CHANGED`; `''` when none (see the policy above). |
+| Column | Type | Meaning | From |
+|---|---|---|---|
+| `bar_id` | String | `run_id\|security_id\|bar_start_utc`, the minute in ISO 8601 UTC, for example `RUN-2025A\|SEC001\|2025-01-02T14:30:00Z`. Unique. | Built in T15 from `run_id`, `security_id` and `bar_start_utc` |
+| `source_file` | String | Always `bars_1m.parquet`. | The file read in T7 |
+| `source_row` | Integer | The bar's position in `bars_1m.parquet`, counted from 0. | Set by the reader before any sort or filter (T7) |
+| `run_id` | String | One of the three runs in `sim_runs.json`. | Raw `run_id`, checked against `sim_runs.json` (T11) |
+| `security_id` | String | The company valid for the ticker on the bar's date (T11), or `INDEX`. | Dated symbol lookup (T11) |
+| `ticker_as_traded` | String | The ticker exactly as the bar carried it (ORBT before 17 March 2025, ORBX after). | Raw `ticker`, as delivered |
+| `bar_start_local` | Zoned timestamp | Start of the bar's minute, America/New_York (wall-clock time in PostgreSQL). | Raw `ts`, parsed in T8, local time added in T10 |
+| `bar_start_utc` | UTC timestamp | The same instant in UTC. | Raw `ts`, parsed and validated in T8 |
+| `trading_date` | Date (midnight timestamp) | The local date of the bar. | Local date of `bar_start_local` (T10) |
+| `minute_of_session` | Integer | Minutes since that day's open: 0 for 09:30, up to 389 (209 on the 17 April early close). | T10, against that day's calendar opening |
+| `open`, `high`, `low`, `close` | Float | As delivered, after validation (§5); never adjusted. | Raw, validated in T8 |
+| `volume` | Integer | As delivered, after validation. | Raw, validated in T8 |
+| `adj_factor` | Float | 0.5 for JORV before 1 April 2025, 1.0 otherwise (T14). | Split events (T6, T14) |
+| `adj_close` | Float | `close × adj_factor`, not rounded. Use it for returns. | T14 |
+| `received_at_utc` | UTC timestamp | When the bar arrived, as delivered. | Raw `received_at` (already UTC) |
+| `lateness_s` | Float | Seconds from the end of the bar's minute to `received_at_utc`. | T10 |
+| `quality_flags` | String | Non-fatal issues, pipe-separated: `LATE`, `RESENT`, `RESENT_CHANGED`; `''` when none (see the policy above). | T15, from `flag_late` (T10) and the duplicate copies (T13) |
 
 ### rejects (T13, T15)
 
