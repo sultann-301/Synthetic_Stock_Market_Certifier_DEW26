@@ -256,3 +256,8 @@ T20 verification: a script compared the Decide tables of notebook 01 with the da
 decision IDs appear exactly once, with the same meaning, plus the 17 decisions of T0, T1, T18 and T19, which
 have no notebook section. The five required policies each state the rule, why, what it changes and the
 options not taken, with counts taken from the outputs.
+
+T21 verification: every count in the findings was recomputed from the outputs. All 40 findings have the four
+parts (evidence, how detected, decision, rows affected), each with its final count after deduplication and the
+§4 order, and the index at the top lists the same 40 in the same order; a script checks both. Every one of the
+22 problems of the initial profile maps to a finding.
