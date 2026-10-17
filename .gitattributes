@@ -5,3 +5,7 @@
 # so the files always match the checksums in M1/data/raw/SHA256SUMS
 M1/data/raw/** -text
 *.parquet binary
+
+# The pipeline writes the curated CSV outputs with LF line endings on every OS; check them
+# out the same way, so a rerun leaves them unchanged in git.
+M1/output/*.csv text eol=lf

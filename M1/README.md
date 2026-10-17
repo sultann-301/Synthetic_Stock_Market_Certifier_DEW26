@@ -121,6 +121,13 @@ T15 verification: the full notebook and the 20 unit tests pass, and `docker comp
 to the files the notebook wrote. PostgreSQL accepted the primary keys on `canonical_bars.bar_id`
 and on `rejects` (`source_file`, `source_row`). 35,970 canonical bars carry a quality flag.
 
+T16 and T17 verification on 17 October 2026: the full notebook (120 code cells, about 10 minutes)
+and the 38 unit tests pass, and `docker compose up --build` loaded `daily_derived` (10,926 days),
+`reconciliation` (7,276 matched, 3,555 mismatched, 95 missing at the vendor) and `metrics`. A
+separate script that rebuilt the daily bars, the vendor comparison and all four metrics from the
+raw files, without the `marketsim` module, agreed on every day and every count. The notebook and
+the pipeline both rewrite all seven files in `output/` unchanged.
+
 ## Set up, once
 
 Python 3.11 or 3.12. Run these from this `M1` folder.
