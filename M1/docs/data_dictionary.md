@@ -355,6 +355,15 @@ Each value with its population, window and null policy: [`metrics.md`](metrics.m
 | D-T18-3 | One module file, opened by a map of which functions do which task, rather than one file per task. | Ours | Every step shares the same constants (`PRICE_COLUMNS`, `REJECT_REASONS`, `DAILY_KEY`) and one import path serves the notebook, the pipeline and the tests; the map makes the file easy to navigate. |
 | D-T18-4 | Every rule has a small unit test on hand-made rows, boundaries included: 48 tests in 9 files, about one second, no database needed. | Ours | A test names the rule it protects, and a change that breaks one fails before any data is processed. |
 
+### T19: one command from a clean clone
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T19-1 | `docker compose up --build` does everything: PostgreSQL starts, the pipeline waits until its healthcheck passes, runs once and stops with exit code 0; PostgreSQL and Adminer keep running. | Given (M1 brief: "make the milestone reproducible from a clean clone") and Ours (run once, then stop) | One documented command, no `.env`, no Python on the host. A lab-style tools profile would need an extra command. |
+| D-T19-2 | Each run replaces the generated tables inside one transaction (PostgreSQL `COPY`, primary keys added after the load). | Ours | Running twice gives the same database, never doubled rows, and a failed run leaves the database as it was. |
+| D-T19-3 | The raw files are mounted read-only and checked against `SHA256SUMS` before anything runs; the image holds only `requirements.txt` and `marketsim/` (`.dockerignore`). | Ours | The pack cannot be changed by a run, and the data is never baked into the image, so a build stays small and quick. |
+| D-T19-4 | Tables are loaded in slices of 200,000 rows, all in the same transaction, and every Parquet file is checked one column at a time. | Ours | pandas turns every value it loads into a Python object; loading the 37-column bar table at once made the pipeline peak at 5.8 GB. Slicing brings the peak to 4.3 GB with identical tables, so Docker with 6 GB of memory is enough. |
+
 ## Tables
 
 The implemented T2–T17 functions live in `marketsim/cleaning.py`, imported by

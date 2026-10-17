@@ -1,11 +1,15 @@
 # MarketSim Milestone 1 stack, built from the Lab 3 compose file without the course API.
 #
-#   docker compose up -d       start Postgres and Adminer
-#   docker compose ps          postgres should say "healthy"
-#   http://localhost:8081      Adminer: system PostgreSQL, server postgres,
-#                              user, password and database from .env.example
-#   docker compose down        stop; the data stays in the pgdata volume
-#   docker compose down -v     stop and delete the data
+#   docker compose up --build              start Postgres and Adminer, then run the pipeline once
+#   docker compose ps -a                   pipeline should say "Exited (0)", postgres "healthy"
+#   docker compose run --rm pipeline       run the pipeline again
+#   docker compose up -d postgres adminer  start only the database tools
+#   http://localhost:8081                  Adminer: system PostgreSQL, server postgres,
+#                                          user, password and database from .env.example
+#   docker compose down                    stop; the data stays in the pgdata volume
+#   docker compose down -v                 stop and delete the data
+#
+# The pipeline needs about 4.3 GB of memory at its peak; give Docker at least 6 GB.
 #
 # Every setting has a default here, so a clean clone needs no .env file. To change one,
 # copy .env.example to .env and edit it; docker compose reads .env automatically.

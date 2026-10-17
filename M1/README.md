@@ -27,56 +27,96 @@ functions that Docker runs.
 The runner writes every curated output of Milestone 1: the bar and rejects tables (T15), the daily
 bars and the vendor reconciliation (T16), and the four metrics (T17).
 
-## Reproduce the current processing
+## Run it from a clean clone
 
-From a fresh clone, start Docker Desktop, then run from `M1`:
+You need Git and Docker Desktop, running, with at least 6 GB of memory for Docker (the pipeline
+peaks at about 4.3 GB; check with `docker info --format "{{.MemTotal}}"`, in bytes). Nothing else is needed:
+no Python, no prepared data. Docker Desktop gives Docker half of the computer's memory by default; to
+raise it, use Settings → Resources, or on Windows with WSL 2 set `memory=8GB` under `[wsl2]` in
+`%UserProfile%\.wslconfig` and run `wsl --shutdown`.
 
-```sh
-docker compose up --build
-```
+1. Clone the repository and go into `M1`:
 
-The pipeline checks the raw checksums, reads and prepares the seven M1 inputs, saves nine
-prepared tables to `data/silver/` and the five curated outputs to `output/`, verifies that every
-file reads back identically, and loads all of them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
-when done; PostgreSQL and Adminer keep running. Check the exit code from another terminal:
+   ```sh
+   git clone https://github.com/sultann-301/ya_hanana_ya_sa3dena_m3lomtak_di_3ndena_fintech.git
+   cd ya_hanana_ya_sa3dena_m3lomtak_di_3ndena_fintech/M1
+   ```
 
-```sh
-docker compose ps -a
-docker compose logs pipeline
-```
+2. Build and run everything:
 
-In Adminer, select database `marketsim` and schema `marketsim` to see the tables.
-`canonical_bars` is the milestone's bar table: the 4,240,455 accepted bars in the §5 shape, with
-primary key `bar_id` (see the data dictionary). `bars_adjusted` (the bars after T14) holds every bar with its flags, `reject_reason` (empty means
-accepted: 4,240,455 bars) and the split-adjusted `adj_factor` and `adj_close`. `rejects` lists the
-35,723 rejected records (35,720 bars and 3 events), each with its source file and row, one reason
-and its raw payload. `daily_derived` holds one daily bar per run, company and day (10,926), and
-`reconciliation` compares each of those days with the vendor's (`matched`, `mismatched`,
-`missing_at_vendor`, `missing_in_ours`). `metrics` holds the four Milestone 1 metrics per run and for all runs, and
-completeness per run, company and day; [docs/metrics.md](docs/metrics.md) gives the policy behind each value. Tables named `bars_resolved`, `bars_session_checked` or
-`bars_checked`, left by earlier runs, can be ignored.
-The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `symbol_versions`,
-`sim_runs_timed`, `events_resolved`, `vendor_resolved` and `expected_company_days`.
-The notebook also saves intermediate tables such as `bars_timed`; older intermediate
-tables may remain from earlier runs. Use the resolved tables for subsequent steps.
+   ```sh
+   docker compose up --build
+   ```
 
-To rerun after a successful run:
+   This starts PostgreSQL, waits until it is healthy, then runs the pipeline once (about
+   10 minutes on the first run, image build included). The pipeline checks every raw file against
+   `SHA256SUMS`, prepares the seven inputs, writes the curated outputs to `output/`, reads every file
+   back to verify it, and loads all tables into PostgreSQL's `marketsim` schema in one transaction.
+   It ends with the line `Done: 14 tables written and loaded into PostgreSQL (schema marketsim) in … s.`,
+   then `pipeline-1 exited with code 0`. PostgreSQL and Adminer keep running; `Ctrl+C` stops them.
+
+3. From a second terminal in `M1`, confirm the pipeline finished cleanly:
+
+   ```sh
+   docker compose ps -a
+   ```
+
+   The `pipeline` row should say `Exited (0)`. `docker compose logs pipeline` shows its output again.
+
+4. Open Adminer at <http://localhost:8081> and log in with system **PostgreSQL**, server **postgres**,
+   username **marketsim**, password **marketsim**, database **marketsim**. Choose schema **marketsim**.
+   The five curated tables hold the same rows as the files in `output/`:
+
+   | Table | Rows | File in `output/` |
+   |---|---|---|
+   | `canonical_bars` | 4,240,455 | `canonical_bars/RUN-2025A.parquet`, `RUN-2025B.parquet`, `RUN-2025C.parquet` |
+   | `rejects` | 35,723 | `rejects.parquet` |
+   | `daily_derived` | 10,926 | `daily_derived.parquet` |
+   | `reconciliation` | 10,926 | `reconciliation.csv` |
+   | `metrics` | 10,952 | `metrics.csv` |
+
+   Adminer's table list shows estimated row counts; for the exact count, open **SQL command** and run
+   `SELECT count(*) FROM marketsim.canonical_bars;`. The nine prepared tables (`exchange_calendar`,
+   `symbols`, `symbol_history`, `symbol_versions`, `sim_runs_timed`, `events_resolved`, `vendor_resolved`,
+   `expected_company_days` and `bars_adjusted`) are loaded too; their Parquet copies go to `data/silver/`,
+   which is not committed.
+
+5. Stop the stack with `docker compose down`, which keeps the database, or `docker compose down -v`,
+   which deletes it.
+
+To run the pipeline again while PostgreSQL is up:
 
 ```sh
 docker compose run --rm pipeline
 ```
 
-Each run replaces only these generated database tables in one transaction. A failed
-load rolls back database changes. Parquet files are replaced one at a time; if a run
-fails, rerun it to finish refreshing all files. Raw data is mounted read-only.
-Do not manually edit generated tables: the next run replaces them.
+Each run replaces the generated tables in one transaction, so running twice gives the same database,
+never doubled rows, and a failed run leaves the database as it was. Files are replaced one at a time,
+each only after it reads back identical; a rerun writes byte-identical files, so git shows no change.
+Raw data is mounted read-only. Do not edit the generated tables by hand: the next run replaces them.
+Tables named `bars_resolved`, `bars_session_checked` or `bars_checked` exist only in databases left by
+runs before T14; they can be ignored, or removed with `docker compose down -v`.
+
+### What the tables hold
+
+`canonical_bars` is the milestone's bar table: the accepted bars in the §5 shape, with primary key
+`bar_id`. `rejects` lists every rejected record (35,720 bars and 3 events), each with its source file
+and row, one reason from §4 and its raw payload. `daily_derived` holds one daily bar per run, company
+and day, and `reconciliation` compares each of those days with the vendor's (`matched`, `mismatched`,
+`missing_at_vendor`, `missing_in_ours`). `metrics` holds the four Milestone 1 metrics per run and for
+all runs, and completeness per run, company and day; [docs/metrics.md](docs/metrics.md) gives the
+policy behind each value. `bars_adjusted` holds every received bar with all its flags, its
+`reject_reason` (empty means accepted) and the split adjustment. The columns of every curated table
+are in the [data dictionary](docs/data_dictionary.md).
 
 PostgreSQL stores timestamp instants in UTC, except columns ending in `_local`, which hold
-New York wall-clock time without a zone; the Parquet files retain named time zones.
+New York wall-clock time without a zone; the Parquet files keep named time zones.
 Calendar duration columns (`session_open`, `session_close`) are integer nanoseconds
 in PostgreSQL, matching pandas' duration storage; `session_minutes` is ordinary minutes.
 
-To run without Docker after installing the Python requirements:
+### Without Docker
+
+After the set-up below, from `M1`:
 
 ```sh
 python -m marketsim.pipeline
@@ -86,53 +126,6 @@ python -m unittest discover -s tests
 Without `DATABASE_URL`, the command writes and verifies the files only. Compose supplies
 the database connection through `DATABASE_URL` and the standard `PG*` environment variables.
 Use the `.venv` Python executable or activate that environment first.
-
-T10 verification on 16 October 2026: the full notebook ran using the shared module; timestamp
-regression tests passed; a fresh local checkout plus the proposed changes built and
-ran in Docker without a local environment or prepared data. Two runs produced identical
-Parquet files and database row/null counts across all eight tables. The bar table stayed
-at 4,276,175 rows, with 34,896 late flags and 425 malformed timestamps.
-
-T11 verification: the full notebook and standalone runner pass. The dated symbol table
-has 34 versions; resolved bars preserve all 4,276,175 source rows and prior flags.
-There are 260 unknown-run bars, 392 unknown-symbol bars, and 425 with unassessable dates.
-All vendor rows resolve; three events remain flagged. T11-specific tests cover date
-boundaries, history consistency and ambiguous matches. Docker was rerun during the T11 review:
-the pipeline loaded all nine tables with matching row counts.
-
-T12 verification: the full notebook and the 11 unit tests pass, and `docker compose up --build`
-loaded `bars_session_checked` with all 4,276,175 rows. 16,821 bars are flagged outside the
-session (11,346 on the 20 January holiday, 5,415 after the 17 April early close, 60 before the open).
-
-T13 verification: the full notebook and the 15 unit tests pass, and `docker compose up --build`
-loaded `bars_checked` (4,276,175 bars, 4,240,455 accepted) and `rejects` (35,723 rows). The
-database counts per reason match the notebook: 16,764 outside the session, 14,913 duplicates,
-1,272 invalid OHLC, 850 missing fields, 846 out of range, 425 malformed times, 390 unknown
-symbols (plus 3 events) and 260 unknown runs.
-
-T14 verification: the full notebook and the 18 unit tests pass, and `docker compose up --build`
-loaded `bars_adjusted` (4,276,175 bars). 71,975 JORV bars before the 1 April 2025 split have
-`adj_factor` 0.5, 4,203,383 bars have 1.0, and 817 bars with an unknown company or date (all
-rejected) have none. JORV's RUN-2025A daily log return from 31 March to 1 April is −0.698 using
-`close` and −0.0045 using `adj_close`.
-
-T15 verification: the full notebook and the 20 unit tests pass, and `docker compose up --build`
-(about 4 minutes) wrote `output/canonical_bars/` (4,240,455 rows: 1,413,522, 1,413,467 and
-1,413,466 per run, 27 to 31 MB per file) and `output/rejects.parquet` (35,723 rows), byte-identical
-to the files the notebook wrote. PostgreSQL accepted the primary keys on `canonical_bars.bar_id`
-and on `rejects` (`source_file`, `source_row`). 35,970 canonical bars carry a quality flag.
-
-T16 and T17 verification on 17 October 2026: the full notebook (120 code cells, about 10 minutes)
-and the 38 unit tests pass, and `docker compose up --build` loaded `daily_derived` (10,926 days),
-`reconciliation` (7,276 matched, 3,555 mismatched, 95 missing at the vendor) and `metrics`. A
-separate script that rebuilt the daily bars, the vendor comparison and all four metrics from the
-raw files, without the `marketsim` module, agreed on every day and every count. The notebook and
-the pipeline both rewrite all seven files in `output/` unchanged.
-
-T18 verification: every table the notebook saves is built by a function from `marketsim/cleaning.py`
-(the notebook's own helpers only profile and check). The 48 unit tests pass, including 10 new ones for
-the calendar, event, bar-value, vendor and expected-day rules. `python -m marketsim.pipeline`, run
-without Docker, rebuilt all seven files in `output/` byte-identical in about 2.5 minutes.
 
 ## Set up, once
 
@@ -199,3 +192,62 @@ Reports contain examples of flagged records; they do not remove or repair anythi
 - [Column profiles](reports/column_profiles.csv): one row per column for the six files.
 - [Quality checks](reports/quality_checks.csv): counts and assumptions for every check, including checks with no findings.
 - [Minute coverage](reports/bars_daily_coverage.csv): OHLCV aggregates and expected versus observed minute counts per run, day and ticker.
+
+## Verification log
+
+What was run to check each task, and what it showed.
+
+T10 verification on 16 October 2026: the full notebook ran using the shared module; timestamp
+regression tests passed; a fresh local checkout plus the proposed changes built and
+ran in Docker without a local environment or prepared data. Two runs produced identical
+Parquet files and database row/null counts across all eight tables. The bar table stayed
+at 4,276,175 rows, with 34,896 late flags and 425 malformed timestamps.
+
+T11 verification: the full notebook and standalone runner pass. The dated symbol table
+has 34 versions; resolved bars preserve all 4,276,175 source rows and prior flags.
+There are 260 unknown-run bars, 392 unknown-symbol bars, and 425 with unassessable dates.
+All vendor rows resolve; three events remain flagged. T11-specific tests cover date
+boundaries, history consistency and ambiguous matches. Docker was rerun during the T11 review:
+the pipeline loaded all nine tables with matching row counts.
+
+T12 verification: the full notebook and the 11 unit tests pass, and `docker compose up --build`
+loaded `bars_session_checked` with all 4,276,175 rows. 16,821 bars are flagged outside the
+session (11,346 on the 20 January holiday, 5,415 after the 17 April early close, 60 before the open).
+
+T13 verification: the full notebook and the 15 unit tests pass, and `docker compose up --build`
+loaded `bars_checked` (4,276,175 bars, 4,240,455 accepted) and `rejects` (35,723 rows). The
+database counts per reason match the notebook: 16,764 outside the session, 14,913 duplicates,
+1,272 invalid OHLC, 850 missing fields, 846 out of range, 425 malformed times, 390 unknown
+symbols (plus 3 events) and 260 unknown runs.
+
+T14 verification: the full notebook and the 18 unit tests pass, and `docker compose up --build`
+loaded `bars_adjusted` (4,276,175 bars). 71,975 JORV bars before the 1 April 2025 split have
+`adj_factor` 0.5, 4,203,383 bars have 1.0, and 817 bars with an unknown company or date (all
+rejected) have none. JORV's RUN-2025A daily log return from 31 March to 1 April is −0.698 using
+`close` and −0.0045 using `adj_close`.
+
+T15 verification: the full notebook and the 20 unit tests pass, and `docker compose up --build`
+(about 4 minutes) wrote `output/canonical_bars/` (4,240,455 rows: 1,413,522, 1,413,467 and
+1,413,466 per run, 27 to 31 MB per file) and `output/rejects.parquet` (35,723 rows), byte-identical
+to the files the notebook wrote. PostgreSQL accepted the primary keys on `canonical_bars.bar_id`
+and on `rejects` (`source_file`, `source_row`). 35,970 canonical bars carry a quality flag.
+
+T16 and T17 verification on 17 October 2026: the full notebook (120 code cells, about 10 minutes)
+and the 38 unit tests pass, and `docker compose up --build` loaded `daily_derived` (10,926 days),
+`reconciliation` (7,276 matched, 3,555 mismatched, 95 missing at the vendor) and `metrics`. A
+separate script that rebuilt the daily bars, the vendor comparison and all four metrics from the
+raw files, without the `marketsim` module, agreed on every day and every count. The notebook and
+the pipeline both rewrite all seven files in `output/` unchanged.
+
+T18 verification: every table the notebook saves is built by a function from `marketsim/cleaning.py`
+(the notebook's own helpers only profile and check). The 48 unit tests pass, including 10 new ones for
+the calendar, event, bar-value, vendor and expected-day rules. `python -m marketsim.pipeline`, run
+without Docker, rebuilt all seven files in `output/` byte-identical in about 2.5 minutes.
+
+T19 verification on 18 October 2026: a fresh clone from GitHub (no `.venv`, no `data/silver/`), run
+as a separate Compose project on spare ports, completed `docker compose up --build` with exit code 0
+in about 9.5 minutes including the image build. PostgreSQL held all 14 tables, and the five curated
+tables had exactly the rows of their files in `output/` (4,240,455, 35,723, 10,926, 10,926 and 10,952).
+The rerun left every committed file unchanged in git. Loading in slices of 200,000 rows and checking
+Parquet one column at a time lowered the pipeline's peak memory from 5.8 GB to 4.3 GB; after that
+change, all 14 tables had the same column types (209 columns), row counts and row checksums as before.

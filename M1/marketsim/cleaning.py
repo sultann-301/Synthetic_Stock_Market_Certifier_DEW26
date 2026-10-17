@@ -748,11 +748,16 @@ def build_canonical_bars(bars: pd.DataFrame) -> pd.DataFrame:
 
 
 def write_verified_parquet(frame: pd.DataFrame, path: Path, compression: str = 'snappy') -> None:
-    """Write Parquet through a temporary file, and keep it only if it reads back identical."""
+    """Write Parquet through a temporary file, and keep it only if it reads back identical.
+
+    Every value is compared, one column at a time, so the check needs little memory beyond the frame.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix('.tmp.parquet')
     frame.to_parquet(temporary, index=False, compression=compression)
-    pd.testing.assert_frame_equal(pd.read_parquet(temporary), frame)
+    assert pq.read_schema(temporary).names == list(frame.columns), f'{path.name}: columns differ on read-back'
+    for column in frame.columns:
+        pd.testing.assert_frame_equal(pd.read_parquet(temporary, columns=[column]), frame[[column]])
     temporary.replace(path)
 
 

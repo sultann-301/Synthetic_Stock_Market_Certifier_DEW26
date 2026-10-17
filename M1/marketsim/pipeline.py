@@ -1,5 +1,6 @@
 """Run the implemented preparation steps, optionally loading Postgres."""
 import os
+import time
 from pathlib import Path
 
 from psycopg import sql
@@ -69,6 +70,10 @@ def copy_rows(table, connection, keys, rows):
                 copy.write_row(row)
 
 
+# pandas turns every value it loads into a Python object first, so tables are loaded in slices of this
+# many rows: all in the same transaction, but without holding the whole table as objects at once.
+ROWS_PER_LOAD = 200_000
+
 # The curated milestone outputs, committed under output/; every other table goes to data/silver/.
 PRIMARY_KEYS = {'canonical_bars': ['bar_id'], 'rejects': ['source_file', 'source_row'],
                 'daily_derived': c.DAILY_KEY, 'reconciliation': c.DAILY_KEY}
@@ -100,8 +105,10 @@ def save_tables(tables, silver_dir, curated_dir, connection=None):
                     database_frame[column] = frame[column].dt.tz_localize(None)
             for column in frame.select_dtypes(include=['timedelta']).columns:
                 database_frame[column] = frame[column].astype('int64').astype('Int64').mask(frame[column].isna())
-            database_frame.to_sql(name, connection, schema='marketsim', if_exists='replace',
-                         index=False, chunksize=50_000, method=copy_rows)
+            for first_row in range(0, max(len(database_frame), 1), ROWS_PER_LOAD):
+                database_frame.iloc[first_row:first_row + ROWS_PER_LOAD].to_sql(
+                    name, connection, schema='marketsim', if_exists='replace' if first_row == 0 else 'append',
+                    index=False, method=copy_rows)
             if name in PRIMARY_KEYS:
                 connection.execute(text(f'ALTER TABLE marketsim."{name}" ADD PRIMARY KEY ('
                                         + ', '.join(PRIMARY_KEYS[name]) + ')'))
@@ -114,6 +121,7 @@ def save_tables(tables, silver_dir, curated_dir, connection=None):
 
 
 def main():
+    start = time.monotonic()
     root = Path(__file__).resolve().parents[1]
     raw_dir, silver_dir, curated_dir = root / 'data/raw', root / 'data/silver', root / 'output'
     url = os.environ.get('DATABASE_URL')
@@ -122,11 +130,14 @@ def main():
         try:
             with engine.begin() as connection:
                 connection.execute(text('CREATE SCHEMA IF NOT EXISTS marketsim'))
-                save_tables(prepare(raw_dir), silver_dir, curated_dir, connection)
+                counts = save_tables(prepare(raw_dir), silver_dir, curated_dir, connection)
         finally:
             engine.dispose()
+        where = 'written and loaded into PostgreSQL (schema marketsim)'
     else:
-        save_tables(prepare(raw_dir), silver_dir, curated_dir)
+        counts = save_tables(prepare(raw_dir), silver_dir, curated_dir)
+        where = 'written (no DATABASE_URL, so PostgreSQL was not loaded)'
+    print(f'Done: {len(counts)} tables {where} in {time.monotonic() - start:.0f} s.', flush=True)
 
 
 if __name__ == '__main__':
