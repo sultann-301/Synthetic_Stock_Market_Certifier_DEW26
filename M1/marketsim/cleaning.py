@@ -1,4 +1,28 @@
-"""Shared MarketSim readers and cleaning steps through T17."""
+"""MarketSim Milestone 1: the readers, cleaning steps, curated outputs and metrics.
+
+The single implementation: notebook 01 imports these functions to inspect each step, and
+marketsim.pipeline runs them in order. Each takes and returns DataFrames, never changes its
+input, and stops with an AssertionError when the data breaks a rule it relies on. The tests in
+tests/ cover each rule on small cases.
+
+Task  Step                                   Functions
+T0    raw files unchanged                    check_raw_files
+T2    exchange_calendar.csv                  read_calendar, clean_calendar
+T3    symbols.csv                            read_symbols, clean_symbols
+T4    symbol_history.csv                     read_symbol_history, clean_symbol_history
+T5    sim_runs.json                          read_sim_runs, clean_sim_runs
+T6    events.json                            read_events, clean_events, flag_unlisted_events
+T7-8  bars_1m.parquet: schema, times, values read_bars, flag_bars (classify_ts, parse_bar_times, value_flags)
+T9    vendor_daily.csv, expected days        read_vendor, clean_vendor, expected_company_days
+T10   one clock                              add_bar_clock
+T11   run and company as of the bar's date   build_symbol_versions, resolve_symbols, resolve_bars
+T12   inside the session                     flag_session
+T13   duplicates, one reason, rejects        flag_duplicates, assign_reject_reason, build_rejects
+T14   split adjustment                       add_split_adjustment
+T15   canonical bar table                    build_canonical_bars, write_canonical_bars
+T16   daily bars, vendor reconciliation      build_daily_bars, reconcile_daily
+T17   the four metrics                       build_metrics
+"""
 import hashlib
 import json
 from pathlib import Path

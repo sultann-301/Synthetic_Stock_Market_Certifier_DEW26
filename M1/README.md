@@ -11,7 +11,8 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `notebooks/01_each_table.ipynb` | Each raw file on its own: read, profile, problems, decisions, per-file cleaning. The profiling deliverable. |
 | `data/silver/` | Prepared tables, rebuilt by the notebook or standalone runner. Not committed. |
 | `output/` | The curated tables: `canonical_bars/` (one Parquet file per run) and `rejects.parquet` (T15), `daily_derived.parquet` and `reconciliation.csv` (T16), `metrics.csv` (T17). Committed; a rerun writes identical files. |
-| `marketsim/` | Shared readers and cleaning functions, plus the processing command. |
+| `marketsim/` | The reusable module: `cleaning.py` holds every step as a function (a map at the top lists which function does which task), and `pipeline.py` runs them in order. |
+| `tests/` | 48 unit tests on small hand-made cases, one file per area: `python -m unittest discover -s tests`. |
 | `profile_data.py`, `reports/`, `data_problems.md` | The initial full-data profile: the starting point for the findings. |
 | `docs/data_quality_findings.md` | Each problem found, how it was detected, and the decision. Filled in task by task. |
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
@@ -127,6 +128,11 @@ and the 38 unit tests pass, and `docker compose up --build` loaded `daily_derive
 separate script that rebuilt the daily bars, the vendor comparison and all four metrics from the
 raw files, without the `marketsim` module, agreed on every day and every count. The notebook and
 the pipeline both rewrite all seven files in `output/` unchanged.
+
+T18 verification: every table the notebook saves is built by a function from `marketsim/cleaning.py`
+(the notebook's own helpers only profile and check). The 48 unit tests pass, including 10 new ones for
+the calendar, event, bar-value, vendor and expected-day rules. `python -m marketsim.pipeline`, run
+without Docker, rebuilt all seven files in `output/` byte-identical in about 2.5 minutes.
 
 ## Set up, once
 

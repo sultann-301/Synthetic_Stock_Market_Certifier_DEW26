@@ -346,6 +346,15 @@ Each value with its population, window and null policy: [`metrics.md`](metrics.m
 | D-T17-8 | Every rate is a pooled ratio: the summed numerator over the summed denominator. A rate with nothing to divide by is empty, never 0 or 1. The run rows cover the runs found in each metric's population; the "all" row covers all of it. | Ours | Every bar, or every day, weighs the same. An empty value says "nothing to measure"; 0 or 1 would be a claim. |
 | D-T17-9 | `output/metrics.csv` is one tidy table: metric, scope (`run`, `all`, or `run, symbol, day`), run, company, day, numerator, denominator, value. The run and all rows come first; completeness per company-day follows. `docs/metrics.md` states each value with its population, window and null policy, and the options it did not take. | Ours | The numerator and denominator make each value checkable by hand; the per-day rows are the grain Appendix A defines for completeness. |
 
+### T18: one reusable module
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T18-1 | Every reading, cleaning, output and metric step is a function in `marketsim/cleaning.py`. Notebook 01 imports them and keeps only the profiling, explanations and checks; `marketsim/pipeline.py` runs them in order. | Given (M1 brief: "as reusable functions rather than notebook cells") and Ours (one implementation) | The notebook and the pipeline cannot drift apart: both write byte-identical files to `output/`. |
+| D-T18-2 | Each function takes and returns DataFrames and never changes its input. When the data breaks a rule a step relies on (an unknown event type, a repeated key, an ambiguous match), it stops with an `AssertionError` instead of guessing. | Ours | Steps can be rerun and tested in any order, and a new pack with a new problem fails loudly instead of producing wrong numbers. |
+| D-T18-3 | One module file, opened by a map of which functions do which task, rather than one file per task. | Ours | Every step shares the same constants (`PRICE_COLUMNS`, `REJECT_REASONS`, `DAILY_KEY`) and one import path serves the notebook, the pipeline and the tests; the map makes the file easy to navigate. |
+| D-T18-4 | Every rule has a small unit test on hand-made rows, boundaries included: 48 tests in 9 files, about one second, no database needed. | Ours | A test names the rule it protects, and a change that breaks one fails before any data is processed. |
+
 ## Tables
 
 The implemented T2–T17 functions live in `marketsim/cleaning.py`, imported by
