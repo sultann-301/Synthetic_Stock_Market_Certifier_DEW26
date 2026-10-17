@@ -1,4 +1,4 @@
-"""Shared MarketSim readers and cleaning steps through T16."""
+"""Shared MarketSim readers and cleaning steps through T17."""
 import hashlib
 import json
 from pathlib import Path
@@ -899,3 +899,121 @@ def write_verified_csv(frame: pd.DataFrame, path: Path) -> None:
                        parse_dates=dates)
     pd.testing.assert_frame_equal(back, frame)
     temporary.replace(path)
+
+
+METRIC_COLUMNS = ['metric', 'scope', 'run_id', 'security_id', 'trading_date', 'numerator', 'denominator', 'value']
+DAY_SCOPE = 'run, symbol, day'
+
+
+def rate_rows(metric: str, run_id: pd.Series, numerator: pd.Series, denominator: pd.Series) -> pd.DataFrame:
+    """One row per run and one for all of them: the summed numerator over the summed denominator.
+
+    Pooled, so every bar or day weighs the same. The value is empty when nothing counts (a denominator of 0).
+    """
+    counts = pd.DataFrame({'run_id': run_id.astype('string').to_numpy(),
+                           'numerator': numerator.astype('int64').to_numpy(),
+                           'denominator': denominator.astype('int64').to_numpy()})
+    per_run = counts.groupby('run_id', sort=True)[['numerator', 'denominator']].sum().reset_index().assign(scope='run')
+    total = pd.DataFrame({'run_id': [''], 'numerator': [counts['numerator'].sum()],
+                          'denominator': [counts['denominator'].sum()], 'scope': ['all']})
+    rows = pd.concat([per_run, total], ignore_index=True)
+    rows['value'] = rows['numerator'] / rows['denominator'].where(rows['denominator'].gt(0))
+    return rows.assign(metric=metric, security_id='', trading_date=pd.NaT)
+
+
+def expected_bars(expected_days: pd.DataFrame, calendar: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
+    """Bars expected per run, company and trading day (Appendix A, metric 1).
+
+    The days are T9's expected company-days (every listed company and the index). Each expects its day's
+    session minutes on the calendar, minus the minutes of any halt announced for that company that day.
+    """
+    out = expected_days.rename(columns={'date': 'trading_date'})[DAILY_KEY].copy()
+    out['expected_bars'] = out['trading_date'].map(calendar.set_index('date')['session_minutes']).astype('int64')
+    for halt in events[events['type'].eq('halt') & events['security_id'].notna()].itertuples():
+        halted = out['security_id'].eq(halt.security_id) & out['trading_date'].eq(halt.event_date)
+        out.loc[halted, 'expected_bars'] -= int(halt.halt_minutes)
+    assert out['expected_bars'].gt(0).all(), 'a company-day expects no bar'
+    return out.reset_index(drop=True)
+
+
+def bar_completeness(daily: pd.DataFrame, expected: pd.DataFrame) -> pd.DataFrame:
+    """Metric 1: accepted bars / expected bars, per run, company and day, then pooled per run and for all runs.
+
+    A day with no accepted bar counts 0. Accepted bars on a day nobody expected stop the computation.
+    """
+    days = expected.merge(daily[DAILY_KEY + ['bars']], on=DAILY_KEY, how='outer', indicator=True)
+    assert days['_merge'].ne('right_only').all(), 'accepted bars on a day that expects none'
+    days = days.sort_values(DAILY_KEY, ignore_index=True)
+    detail = pd.DataFrame({'metric': 'bar_completeness', 'scope': DAY_SCOPE, 'run_id': days['run_id'],
+                           'security_id': days['security_id'], 'trading_date': days['trading_date'],
+                           'numerator': days['bars'].fillna(0).astype('int64'),
+                           'denominator': days['expected_bars'].astype('int64')})
+    detail['value'] = detail['numerator'] / detail['denominator']
+    summary = rate_rows('bar_completeness', detail['run_id'], detail['numerator'], detail['denominator'])
+    return pd.concat([summary, detail], ignore_index=True)
+
+
+def received_bars(canonical: pd.DataFrame, rejects: pd.DataFrame) -> pd.DataFrame:
+    """Every row of bars_1m.parquet, rebuilt from the two curated tables, in source_row order.
+
+    Accepted bars come from canonical_bars, rejected ones from their raw payload in the rejects table.
+    rejected says which. Stops unless every source_row appears exactly once.
+    """
+    bad = rejects[rejects['source_file'].eq('bars_1m.parquet')]
+    raw = pd.DataFrame.from_records([json.loads(text) for text in bad['raw_payload']], columns=RAW_BAR_COLUMNS)
+    out = pd.concat([
+        canonical[['source_row', 'run_id'] + PRICE_COLUMNS].assign(rejected=False),
+        raw[['run_id'] + PRICE_COLUMNS].assign(source_row=bad['source_row'].to_numpy(), rejected=True),
+    ], ignore_index=True)
+    out = out.astype({'source_row': 'int64', 'run_id': 'string', **{column: 'float64' for column in PRICE_COLUMNS}})
+    out = out.sort_values('source_row', ignore_index=True)
+    assert out['source_row'].eq(np.arange(len(out))).all(), 'a row of bars_1m.parquet is missing or appears twice'
+    return out
+
+
+def ohlc_validity(bars: pd.DataFrame) -> pd.DataFrame:
+    """Metric 2: bars with low ≤ open, close ≤ high and positive prices / bars checked.
+
+    A bar is checked when its four prices are present; a missing price leaves it out of both counts.
+    """
+    prices = bars[PRICE_COLUMNS]
+    body = prices[['open', 'close']]
+    checked = prices.notna().all(axis=1)
+    valid = checked & prices['low'].le(body.min(axis=1)) & body.max(axis=1).le(prices['high']) & prices.gt(0).all(axis=1)
+    return rate_rows('ohlc_validity_rate', bars['run_id'], valid, checked)
+
+
+def reconciliation_rates(reconciliation: pd.DataFrame) -> pd.DataFrame:
+    """Metric 3: matched days / days compared (matched or mismatched), on the vendor's conventions and as delivered."""
+    rows = []
+    for metric, column in [('reconciliation_rate', 'status'), ('reconciliation_rate_as_delivered', 'status_as_delivered')]:
+        status = reconciliation[column]
+        rows.append(rate_rows(metric, reconciliation['run_id'], status.eq('matched'), status.isin(['matched', 'mismatched'])))
+    return pd.concat(rows, ignore_index=True)
+
+
+def rejected_rate(bars: pd.DataFrame) -> pd.DataFrame:
+    """Metric 4: rejected bars / received bars, each row of bars_1m.parquet counted once."""
+    return rate_rows('rejected_rate', bars['run_id'], bars['rejected'], pd.Series(1, index=bars.index))
+
+
+def late_rate(canonical: pd.DataFrame) -> pd.DataFrame:
+    """Metric 4: accepted bars received more than 60 s after the bar ended / accepted bars (Appendix A)."""
+    return rate_rows('late_rate', canonical['run_id'], canonical['lateness_s'].gt(60), pd.Series(1, index=canonical.index))
+
+
+def build_metrics(canonical: pd.DataFrame, rejects: pd.DataFrame, daily: pd.DataFrame, reconciliation: pd.DataFrame,
+                  expected_days: pd.DataFrame, calendar: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
+    """The four Milestone 1 metrics in one tidy table, computed over the curated outputs.
+
+    For each metric, one row per run and one for all of them; then completeness per run, company and day.
+    value = numerator / denominator. The policies behind each number are in docs/metrics.md.
+    """
+    bars = received_bars(canonical, rejects)
+    completeness = bar_completeness(daily, expected_bars(expected_days, calendar, events))
+    per_day = completeness['scope'].eq(DAY_SCOPE)
+    out = pd.concat([completeness[~per_day], ohlc_validity(bars), reconciliation_rates(reconciliation),
+                     rejected_rate(bars), late_rate(canonical), completeness[per_day]], ignore_index=True)
+    out = out.astype({'metric': 'string', 'scope': 'string', 'run_id': 'string', 'security_id': 'string',
+                      'trading_date': 'datetime64[ns]', 'numerator': 'int64', 'denominator': 'int64', 'value': 'float64'})
+    return out[METRIC_COLUMNS]

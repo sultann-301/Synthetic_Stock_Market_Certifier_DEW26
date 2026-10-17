@@ -119,6 +119,11 @@ for example `LATE|RESENT`. `''` (empty text) means no issue; the column is never
 | Missing minutes; halted minutes | No row to flag: counted in bar completeness (T17) | |
 | Daily bar differs from the vendor | Daily, not per bar: reported in the reconciliation (T16) | |
 
+### Metric policies (T17)
+
+- The population, time window and null policy of each of the four Milestone 1 metrics, with its value and the options not
+  taken, are in [`metrics.md`](metrics.md); the decisions are D-T17-1 to D-T17-9 below.
+
 ## Decisions by task
 
 ### T0: repository and environment
@@ -325,9 +330,25 @@ for example `LATE|RESENT`. `''` (empty text) means no issue; the column is never
 | D-T16-8 | Each day gets one status: `matched`, `mismatched` (with `mismatched_fields`, pipe-separated in the order open, high, low, close, volume), `missing_at_vendor` or `missing_in_ours`. Days compared = matched + mismatched; missing days are counted apart. The same comparison on raw values is kept as `status_as_delivered`. | Given (Appendix A: "report matched, mismatched, and missing on either side") and Ours (the columns; reporting both, D-T9-5) | The rate divides by the days compared, as Appendix A defines it. The as-delivered result shows what the two conventions change. |
 | D-T16-9 | Two curated outputs, committed: `output/daily_derived.parquet` (zstd) and `output/reconciliation.csv`, one row per company-day found on either side, sorted by run, company and date. Both are loaded into PostgreSQL with primary key (`run_id`, `security_id`, `trading_date`). | Ours | The CSV opens anywhere for checking a mismatch by hand; a rerun writes identical files. |
 
+### T17: the four metrics
+
+Each value with its population, window and null policy: [`metrics.md`](metrics.md).
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T17-1 | The four metrics follow Appendix A's formulas exactly, computed in pandas over the curated outputs (`canonical_bars`, `rejects`, `daily_derived`, `reconciliation`). | Given (Appendix A; M1 brief, task 4) | Marking compares the values with the staff's reference values. |
+| D-T17-2 | Window: 2 January to 30 June 2025, the runs' batch window, for all four. Record-level metrics (2, 4) count every row of `bars_1m.parquet`, including the 425 whose timestamp is broken, because the file is the batch; 1 July (the stream day) is not part of Milestone 1. | Given (§1: batch data covers 2 January to 30 June) and Ours (malformed rows) | Every bar with a date lies inside the window (T12); a broken timestamp does not take a row out of the batch it was received in. |
+| D-T17-3 | Completeness population: the 10,926 expected company-days of T9 (each run's trading days, every company listed that day, and the index). Expected bars = the day's session minutes (390; 210 on 17 April) minus announced halt minutes (GALR, 12 February: 345). Accepted bars = canonical bars of that run, company and day. Reported per run, company and day, and pooled per run and for all runs. | Given (Appendix A) and Ours (pooled totals) | Pooling makes every minute weigh the same, so a run's number is its share of expected bars that arrived and passed; the mean of the daily ratios differs only at the seventh decimal. |
+| D-T17-4 | Completeness null policy: a company-day with no accepted bar counts 0, never empty; no day expects 0 bars. Closed days, minutes after the close and days a company is not listed expect nothing, so their bars (all rejected) are outside the population. | Ours, continuing the null policy | Missing bars are exactly what completeness measures, so they must count as 0, not drop out. |
+| D-T17-5 | OHLC validity population: every received bar, accepted or rejected, duplicates included, rebuilt from the curated tables. Valid: low ≤ min(open, close), max(open, close) ≤ high, and all four prices above 0. A bar with a missing price is not checked and is left out of both counts (854). | Ours (Appendix A says "bars checked") | Over accepted bars the rate would be 1 by construction. A missing close is `MISSING_REQUIRED_FIELD`, a different problem, and cannot be checked; counting it as invalid would give 0.999500 instead of 0.999700. |
+| D-T17-6 | Reconciliation: matched / days compared, on the vendor's conventions (T16). Days missing on either side are not compared, and are reported as counts; the as-delivered rate is reported beside it. | Given (Appendix A) and Ours, continuing D-T16-8 | "Days compared" can only be days on both sides. |
+| D-T17-7 | Rejected rate: rejected bars / every received row of `bars_1m.parquet` (4,276,175), per run as delivered, so `RUN-TEST` gets its own row. The 3 rejected events are reported apart, not mixed into the bar rate. Late rate: accepted bars with `lateness_s` above 60 / accepted bars; exactly 60 s is not late. | Given (Appendix A: rejected / received, late-accepted / accepted; "more than 60 seconds") and Ours (RUN-TEST, events) | Every received row counts once. Events have no run and a different grain from bars. |
+| D-T17-8 | Every rate is a pooled ratio: the summed numerator over the summed denominator. A rate with nothing to divide by is empty, never 0 or 1. The run rows cover the runs found in each metric's population; the "all" row covers all of it. | Ours | Every bar, or every day, weighs the same. An empty value says "nothing to measure"; 0 or 1 would be a claim. |
+| D-T17-9 | `output/metrics.csv` is one tidy table: metric, scope (`run`, `all`, or `run, symbol, day`), run, company, day, numerator, denominator, value. The run and all rows come first; completeness per company-day follows. `docs/metrics.md` states each value with its population, window and null policy, and the options it did not take. | Ours | The numerator and denominator make each value checkable by hand; the per-day rows are the grain Appendix A defines for completeness. |
+
 ## Tables
 
-The implemented T2–T16 functions live in `marketsim/cleaning.py`, imported by
+The implemented T2–T17 functions live in `marketsim/cleaning.py`, imported by
 both notebook 01 and `marketsim/pipeline.py`. No second implementation is maintained.
 The runner saves the current prepared tables and optionally loads them into the
 PostgreSQL `marketsim` schema. It replaces those generated tables in one transaction;
@@ -420,3 +441,10 @@ One row per run, company and trading day found in `daily_derived` or the vendor'
 | `volume_unit` | Integer | The vendor's volume unit for the company: 100 for FENM (SEC006), 1 otherwise. |
 | `derived_open`, `derived_high`, `derived_low`, `derived_close`, `derived_volume` | Nullable float, nullable integer | Our daily bar as delivered (the `daily_derived` values); empty for `missing_in_ours`. |
 | `vendor_open`, `vendor_high`, `vendor_low`, `vendor_close`, `vendor_volume` | Nullable float, nullable integer | The vendor's row as delivered; empty for `missing_at_vendor`. |
+
+### metrics (T17)
+
+The four Milestone 1 metrics, one tidy table of 10,952 rows: for each metric one row per run and one for all of them, then
+bar completeness per run, company and day. Saved as `output/metrics.csv`; in PostgreSQL, `marketsim.metrics`, with no
+primary key, because its summary rows have no date. Its columns, and the policy behind every value, are in
+[`metrics.md`](metrics.md).

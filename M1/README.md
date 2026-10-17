@@ -10,20 +10,21 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `data/raw/` | The course pack (`marketsim-pack-v1`, 9 files) exactly as delivered, plus `SHA256SUMS`. Never edited. |
 | `notebooks/01_each_table.ipynb` | Each raw file on its own: read, profile, problems, decisions, per-file cleaning. The profiling deliverable. |
 | `data/silver/` | Prepared tables, rebuilt by the notebook or standalone runner. Not committed. |
-| `output/` | The curated tables: `canonical_bars/` (one Parquet file per run) and `rejects.parquet` (T15), `daily_derived.parquet` and `reconciliation.csv` (T16). Committed; a rerun writes identical files. |
+| `output/` | The curated tables: `canonical_bars/` (one Parquet file per run) and `rejects.parquet` (T15), `daily_derived.parquet` and `reconciliation.csv` (T16), `metrics.csv` (T17). Committed; a rerun writes identical files. |
 | `marketsim/` | Shared readers and cleaning functions, plus the processing command. |
 | `profile_data.py`, `reports/`, `data_problems.md` | The initial full-data profile: the starting point for the findings. |
 | `docs/data_quality_findings.md` | Each problem found, how it was detected, and the decision. Filled in task by task. |
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
+| `docs/metrics.md` | The four Milestone 1 metrics, each with its population, window and null policy. |
 | `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-T10 to T16 continue in notebook 01. Its readers and cleaning functions are shared with
+T10 to T17 continue in notebook 01. Its readers and cleaning functions are shared with
 the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
 The notebook keeps the inspection, explanations and checks; it imports the same
 functions that Docker runs.
 
-Still to come: T17, the four metrics. The runner already writes the curated tables of T15
-and T16.
+The runner writes every curated output of Milestone 1: the bar and rejects tables (T15), the daily
+bars and the vendor reconciliation (T16), and the four metrics (T17).
 
 ## Reproduce the current processing
 
@@ -34,7 +35,7 @@ docker compose up --build
 ```
 
 The pipeline checks the raw checksums, reads and prepares the seven M1 inputs, saves nine
-prepared tables to `data/silver/` and the four curated outputs to `output/`, verifies that every
+prepared tables to `data/silver/` and the five curated outputs to `output/`, verifies that every
 file reads back identically, and loads all of them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
 when done; PostgreSQL and Adminer keep running. Check the exit code from another terminal:
 
@@ -50,7 +51,8 @@ accepted: 4,240,455 bars) and the split-adjusted `adj_factor` and `adj_close`. `
 35,723 rejected records (35,720 bars and 3 events), each with its source file and row, one reason
 and its raw payload. `daily_derived` holds one daily bar per run, company and day (10,926), and
 `reconciliation` compares each of those days with the vendor's (`matched`, `mismatched`,
-`missing_at_vendor`, `missing_in_ours`). Tables named `bars_resolved`, `bars_session_checked` or
+`missing_at_vendor`, `missing_in_ours`). `metrics` holds the four Milestone 1 metrics per run and for all runs, and
+completeness per run, company and day; [docs/metrics.md](docs/metrics.md) gives the policy behind each value. Tables named `bars_resolved`, `bars_session_checked` or
 `bars_checked`, left by earlier runs, can be ignored.
 The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `symbol_versions`,
 `sim_runs_timed`, `events_resolved`, `vendor_resolved` and `expected_company_days`.

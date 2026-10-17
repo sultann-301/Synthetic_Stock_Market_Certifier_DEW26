@@ -10,8 +10,8 @@
 # Every setting has a default here, so a clean clone needs no .env file. To change one,
 # copy .env.example to .env and edit it; docker compose reads .env automatically.
 # The ports differ from the labs' (5433, 8080), so this stack and a lab stack can run at once.
-# The pipeline runs the implemented steps through T16: it writes the canonical bar table, the
-# rejects table, the daily bars and the vendor reconciliation to output/; the metrics come in T17.
+# The pipeline runs every Milestone 1 step: it writes the canonical bar table, the rejects table,
+# the daily bars, the vendor reconciliation and the four metrics to output/.
 
 name: marketsim_m1
 
