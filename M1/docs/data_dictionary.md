@@ -53,6 +53,16 @@ The ticker is text and the validity boundaries are dates; only the end may be em
 
 ### Reconciliation policy (T16)
 
+- Truth: our daily bars, derived from the accepted minute bars of the same run, company and trading day, are the source of truth; the vendor's file is a second opinion (§3.6). Nothing is changed to agree with the vendor: a mismatch is reported and explained (REC-1 to REC-5), never resolved.
+- Daily bar: per (`run_id`, `security_id`, `trading_date`), from the canonical bars only, in minute order: first open, highest high, lowest low, last close, total volume. Missing minutes are not filled; `bars` counts the minutes used. Raw prices stay as delivered, with the day's `adj_factor` and `adj_close` beside them.
+- Population: one row per (`run_id`, `security_id`, `trading_date`) found in our daily bars or the vendor's file, over the runs' window, 2 January to 30 June 2025. The vendor's ticker is resolved to `security_id` as of the vendor's own date (T11), so a renamed ticker (ORBT, ORBX) lines up with our bars.
+- Rule (Appendix A): a day on both sides matches when every price is within half a cent and the volume is exactly equal. The half cent is inclusive, with a float margin: `abs(ours - vendor) <= 0.005 + 1e-9`.
+- Vendor conventions, matched before comparing: prices × `adj_factor` and volume ÷ `adj_factor` (the vendor adjusts for splits, REC-4); volume ÷ the vendor's unit for the company, rounded half to even (FENM is in hundreds, REC-5). The unit is the power of ten, at least 1, nearest the median ratio of our volume to the vendor's, when within 1% of it; otherwise 1.
+- Statuses: `matched`, `mismatched` (with `mismatched_fields`, pipe-separated in the order open, high, low, close, volume), `missing_at_vendor`, `missing_in_ours`. The reconciliation rate is matched / compared, where compared = matched + mismatched; missing days are counted apart, per run. The same comparison on raw values is kept beside it as `status_as_delivered` (D-T9-5).
+- Nulls: a day missing on one side has empty values for that side. `mismatched_fields` is never null: `''` means no field disagrees, or, for a missing day, that nothing could be compared; `status` says which.
+- What it changes: 3,555 of the 10,831 days compared mismatch (rate 0.6718); as delivered, 3,911 (0.6389). Every mismatch is explained: minutes we rejected or never received (3,493 days), the vendor ignoring run B's 17 April early close (30), and vendor closes 1 to 5 cents off (32).
+- Options not taken: building daily bars from every delivered minute, rejected ones included, would agree with the vendor's volume more often (REC-1), but would put invalid values and out-of-session minutes into the truth. Comparing raw values only would report 181 JORV days and FENM's volume as mismatches that are only conventions. Replacing our bars with the vendor's would make the vendor the truth, against §3.6.
+
 ### Rejection precedence (T13)
 
 - Each rejected bar gets exactly one reason: the first that applies in the §4 order `DUPLICATE_BAR`, `UNKNOWN_SYMBOL`, `UNKNOWN_RUN`, `MALFORMED_TIMESTAMP`, `OUTSIDE_SESSION`, `INVALID_OHLC`, `INVALID_NUMERIC_RANGE`, `MISSING_REQUIRED_FIELD` (§4: "If two apply, use the first in this order").
@@ -301,9 +311,23 @@ for example `LATE|RESENT`. `''` (empty text) means no issue; the column is never
 | D-T15-6 | Rows sorted by run, company and minute; one zstd Parquet file per run in `output/canonical_bars/` with fixed names, and `output/rejects.parquet`. Both are committed. | Given (M1 brief: commit the curated tables) and Ours (layout) | Each file is about 30 MB, under GitHub's 100 MB limit. Sorted rows and fixed names make a rerun write byte-identical files, so git sees no change. Milestone 2 can read one run at a time. |
 | D-T15-7 | In PostgreSQL, `canonical_bars` has primary key `bar_id` and `rejects` (`source_file`, `source_row`); columns ending in `_local` are stored as New York wall-clock time. | Ours | The database enforces uniqueness itself; Adminer shows 09:30 for the open, not the UTC instant. |
 
+### T16: daily bars and the vendor check
+
+| ID | Decision | Tag | Why |
+|---|---|---|---|
+| D-T16-1 | Our daily bars, derived from the accepted minute bars, are the truth. The vendor's file is reconciled against them and never changes them; a mismatch is reported, not resolved. | Given (§3.6; overview, "Semantics you must not guess") | "The vendor's daily file is a second opinion, not the source of truth." |
+| D-T16-2 | A daily bar is built per run, `security_id` and `trading_date` from the canonical bars only: in minute order, the first open, the highest high, the lowest low, the last close, the total volume. Missing minutes are not filled; `bars` counts the minutes used. Prices stay as delivered, with the day's `adj_factor` and `adj_close` beside them. | Given (overview: "derived from the minute bars of the same run, symbol, and trading day") and Ours (accepted bars only, the columns) | A rejected minute has an invalid value or time, so it cannot feed a trusted daily bar. Keeping raw prices and the factor is the canonical table's rule (§5). |
+| D-T16-3 | Days are matched on (`run_id`, `security_id`, `trading_date`), with the vendor's ticker resolved as of its own date (T11). | Given (§3.6: "ticker as the vendor knew it on that date") and Ours, continuing D-T11-7 | ORBT and ORBX are one company; matching on the ticker would split SEC017's days in two. |
+| D-T16-4 | A day on both sides matches when every price is within half a cent and the volume is exactly equal. | Given (Appendix A, metric 3) | Every team compares on the same rule. |
+| D-T16-5 | The half cent is inclusive, with a tiny float margin: `abs(ours - vendor) <= 0.005 + 1e-9`. | Ours | A split-adjusted price can sit exactly half a cent from the vendor's (84 opens), and in floating point some of those gaps come out just above 0.005; a strict or float-naive test would call them mismatches. |
+| D-T16-6 | Compare on the vendor's split convention: our prices × `adj_factor`, our volume ÷ `adj_factor`. | Ours, from the evidence (REC-4) and D-T14-9 | On all 181 pre-split days the vendor's JORV prices are half ours and its volume double. Comparing raw values would turn the convention into 181 false mismatches. |
+| D-T16-7 | Compare volume in the unit the vendor uses for each company: our volume ÷ the unit, rounded half to even. The unit is the power of ten, at least 1, nearest the median ratio of our volume to the vendor's, when within 1% of it; only FENM's is not 1 (100). | Ours, from the evidence (REC-5) | The vendor writes FENM's volume in hundreds; rounding half to even reproduces all 240 complete FENM days, half up misses 3. Taken from the data rather than typed in, so another company in another unit would be found the same way. |
+| D-T16-8 | Each day gets one status: `matched`, `mismatched` (with `mismatched_fields`, pipe-separated in the order open, high, low, close, volume), `missing_at_vendor` or `missing_in_ours`. Days compared = matched + mismatched; missing days are counted apart. The same comparison on raw values is kept as `status_as_delivered`. | Given (Appendix A: "report matched, mismatched, and missing on either side") and Ours (the columns; reporting both, D-T9-5) | The rate divides by the days compared, as Appendix A defines it. The as-delivered result shows what the two conventions change. |
+| D-T16-9 | Two curated outputs, committed: `output/daily_derived.parquet` (zstd) and `output/reconciliation.csv`, one row per company-day found on either side, sorted by run, company and date. Both are loaded into PostgreSQL with primary key (`run_id`, `security_id`, `trading_date`). | Ours | The CSV opens anywhere for checking a mismatch by hand; a rerun writes identical files. |
+
 ## Tables
 
-The implemented T2–T15 functions live in `marketsim/cleaning.py`, imported by
+The implemented T2–T16 functions live in `marketsim/cleaning.py`, imported by
 both notebook 01 and `marketsim/pipeline.py`. No second implementation is maintained.
 The runner saves the current prepared tables and optionally loads them into the
 PostgreSQL `marketsim` schema. It replaces those generated tables in one transaction;
@@ -311,7 +335,7 @@ it does not append to them or alter tables outside that schema.
 Database timestamps represent UTC instants, except columns ending in `_local`, which PostgreSQL
 stores as the exchange's wall-clock time without a zone (from T15). Calendar durations are stored as
 nullable integer nanoseconds in PostgreSQL; Parquet retains their duration types and named time zones.
-The prepared tables in `data/silver/` are intermediate. The two curated tables below are the milestone
+The prepared tables in `data/silver/` are intermediate. The curated tables below are the milestone
 outputs: they are written to `output/` and committed, and loaded into PostgreSQL with primary keys.
 
 ### canonical_bars (T15)
@@ -357,3 +381,42 @@ Saved as `output/rejects.parquet` (zstd). In PostgreSQL: `marketsim.rejects`, pr
 | `run_id` | Nullable string | The run as delivered; empty for events, which apply to every run. |
 | `ticker` | String | The ticker as delivered. |
 | `raw_payload` | String (JSON) | The original record: the 9 raw bar fields, or the event object exactly as in `events.json`. |
+
+### daily_derived (T16)
+
+One daily bar per run, company and trading day, built from the accepted bars of `canonical_bars`: 10,926 rows,
+exactly the expected company-days (3,642 per run). Saved as `output/daily_derived.parquet` (zstd). In PostgreSQL:
+`marketsim.daily_derived`, primary key (`run_id`, `security_id`, `trading_date`). No column is ever empty.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `run_id` | String | One of the three runs. |
+| `security_id` | String | The company, or `INDEX`. |
+| `ticker_as_traded` | String | The ticker the day's bars carried (one per day). |
+| `trading_date` | Date (midnight timestamp) | The local trading day. |
+| `open` | Float | The open of the day's first accepted minute, as delivered. |
+| `high`, `low` | Float | The highest high and lowest low of the day's accepted minutes, as delivered. |
+| `close` | Float | The close of the day's last accepted minute, as delivered. |
+| `volume` | Integer | The total volume of the day's accepted minutes, as delivered. |
+| `adj_factor` | Float | The day's split factor (T14): 0.5 for JORV before 1 April 2025, 1.0 otherwise. |
+| `adj_close` | Float | `close × adj_factor`, not rounded. Daily returns use it (Appendix A). |
+| `bars` | Integer | Accepted minutes the bar is built from: 390 on a full day, 210 on the 17 April early close, 345 on GALR's halt day; fewer when minutes were rejected or never arrived. |
+
+### reconciliation (T16)
+
+One row per run, company and trading day found in `daily_derived` or the vendor's file: 10,926 rows. Saved as
+`output/reconciliation.csv` (dates as YYYY-MM-DD, `\n` line endings, an empty field for a missing value). In PostgreSQL:
+`marketsim.reconciliation`, primary key (`run_id`, `security_id`, `trading_date`). See the reconciliation policy above for the rule.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `run_id`, `security_id`, `trading_date` | String, string, date | The day; the vendor's ticker resolved as of its date (T11). |
+| `ticker_as_traded` | String | Our ticker for the day, or the vendor's when we have no bar. |
+| `status` | String | `matched`, `mismatched`, `missing_at_vendor` or `missing_in_ours`, on the vendor's conventions. |
+| `mismatched_fields` | String | The fields outside tolerance, pipe-separated in the order open, high, low, close, volume, for example `high\|volume`; `''` when none or when nothing was compared. Never null. |
+| `status_as_delivered`, `mismatched_fields_as_delivered` | String | The same comparison on the raw values, without matching the vendor's conventions. |
+| `bars` | Nullable integer | Accepted minutes in our daily bar; empty when we have no bar. |
+| `adj_factor` | Nullable float | Our day's split factor; prices are compared × it and volume ÷ it. Empty when we have no bar. |
+| `volume_unit` | Integer | The vendor's volume unit for the company: 100 for FENM (SEC006), 1 otherwise. |
+| `derived_open`, `derived_high`, `derived_low`, `derived_close`, `derived_volume` | Nullable float, nullable integer | Our daily bar as delivered (the `daily_derived` values); empty for `missing_in_ours`. |
+| `vendor_open`, `vendor_high`, `vendor_low`, `vendor_close`, `vendor_volume` | Nullable float, nullable integer | The vendor's row as delivered; empty for `missing_at_vendor`. |

@@ -10,20 +10,20 @@ rejects table, and document every decision on the way. Due Monday 19 October 202
 | `data/raw/` | The course pack (`marketsim-pack-v1`, 9 files) exactly as delivered, plus `SHA256SUMS`. Never edited. |
 | `notebooks/01_each_table.ipynb` | Each raw file on its own: read, profile, problems, decisions, per-file cleaning. The profiling deliverable. |
 | `data/silver/` | Prepared tables, rebuilt by the notebook or standalone runner. Not committed. |
-| `output/` | The two curated tables: `canonical_bars/` (one Parquet file per run) and `rejects.parquet`. Committed; a rerun writes identical files. |
+| `output/` | The curated tables: `canonical_bars/` (one Parquet file per run) and `rejects.parquet` (T15), `daily_derived.parquet` and `reconciliation.csv` (T16). Committed; a rerun writes identical files. |
 | `marketsim/` | Shared readers and cleaning functions, plus the processing command. |
 | `profile_data.py`, `reports/`, `data_problems.md` | The initial full-data profile: the starting point for the findings. |
 | `docs/data_quality_findings.md` | Each problem found, how it was detected, and the decision. Filled in task by task. |
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
 | `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
 
-T10 to T15 continue in notebook 01. Its readers and cleaning functions are shared with
+T10 to T16 continue in notebook 01. Its readers and cleaning functions are shared with
 the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
 The notebook keeps the inspection, explanations and checks; it imports the same
 functions that Docker runs.
 
-Still to come: T16–T17: the vendor reconciliation and the four metrics. The runner already
-writes the two curated tables (T15).
+Still to come: T17, the four metrics. The runner already writes the curated tables of T15
+and T16.
 
 ## Reproduce the current processing
 
@@ -34,8 +34,8 @@ docker compose up --build
 ```
 
 The pipeline checks the raw checksums, reads and prepares the seven M1 inputs, saves nine
-prepared tables to `data/silver/` and the two curated tables to `output/`, verifies that every
-Parquet file reads back identically, and loads all of them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
+prepared tables to `data/silver/` and the four curated outputs to `output/`, verifies that every
+file reads back identically, and loads all of them into PostgreSQL's `marketsim` schema. The pipeline exits with code 0
 when done; PostgreSQL and Adminer keep running. Check the exit code from another terminal:
 
 ```sh
@@ -48,8 +48,10 @@ In Adminer, select database `marketsim` and schema `marketsim` to see the tables
 primary key `bar_id` (see the data dictionary). `bars_adjusted` (the bars after T14) holds every bar with its flags, `reject_reason` (empty means
 accepted: 4,240,455 bars) and the split-adjusted `adj_factor` and `adj_close`. `rejects` lists the
 35,723 rejected records (35,720 bars and 3 events), each with its source file and row, one reason
-and its raw payload. Tables named `bars_resolved`, `bars_session_checked` or `bars_checked`, left by
-earlier runs, can be ignored.
+and its raw payload. `daily_derived` holds one daily bar per run, company and day (10,926), and
+`reconciliation` compares each of those days with the vendor's (`matched`, `mismatched`,
+`missing_at_vendor`, `missing_in_ours`). Tables named `bars_resolved`, `bars_session_checked` or
+`bars_checked`, left by earlier runs, can be ignored.
 The other outputs are `exchange_calendar`, `symbols`, `symbol_history`, `symbol_versions`,
 `sim_runs_timed`, `events_resolved`, `vendor_resolved` and `expected_company_days`.
 The notebook also saves intermediate tables such as `bars_timed`; older intermediate
@@ -78,7 +80,7 @@ python -m marketsim.pipeline
 python -m unittest discover -s tests
 ```
 
-Without `DATABASE_URL`, the command writes and verifies Parquet only. Compose supplies
+Without `DATABASE_URL`, the command writes and verifies the files only. Compose supplies
 the database connection through `DATABASE_URL` and the standard `PG*` environment variables.
 Use the `.venv` Python executable or activate that environment first.
 

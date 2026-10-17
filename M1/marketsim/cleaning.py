@@ -1,4 +1,4 @@
-"""Shared MarketSim readers and cleaning steps through T15."""
+"""Shared MarketSim readers and cleaning steps through T16."""
 import hashlib
 import json
 from pathlib import Path
@@ -783,3 +783,119 @@ def build_rejects(bars: pd.DataFrame, events: pd.DataFrame, raw_events: list) ->
                       'run_id': 'string', 'ticker': 'string', 'raw_payload': 'string'})
     assert out['reject_reason'].isin(REJECT_REASONS).all() and out['reject_detail'].notna().all()
     return out
+
+
+DAILY_KEY = ['run_id', 'security_id', 'trading_date']
+DAILY_COLUMNS = ['run_id', 'security_id', 'ticker_as_traded', 'trading_date', 'open', 'high', 'low', 'close', 'volume',
+                 'adj_factor', 'adj_close', 'bars']
+RECONCILIATION_COLUMNS = ['run_id', 'security_id', 'ticker_as_traded', 'trading_date', 'status', 'mismatched_fields',
+                          'status_as_delivered', 'mismatched_fields_as_delivered', 'bars', 'adj_factor', 'volume_unit',
+                          'derived_open', 'derived_high', 'derived_low', 'derived_close', 'derived_volume',
+                          'vendor_open', 'vendor_high', 'vendor_low', 'vendor_close', 'vendor_volume']
+
+
+DAILY_FIELDS = PRICE_COLUMNS + ['volume']
+PRICE_TOLERANCE = 0.005  # Appendix A: prices within half a cent
+
+
+def build_daily_bars(canonical: pd.DataFrame) -> pd.DataFrame:
+    """One daily bar per run, company and trading day, from the accepted minute bars (T15).
+
+    In minute order: open is the first minute's open, high the highest high, low the lowest low, close the
+    last minute's close and volume the total; bars counts the minutes used. Prices stay as delivered;
+    adj_factor is the day's split factor (T14) and adj_close = close × adj_factor.
+    """
+    ordered = canonical.sort_values(DAILY_KEY + ['bar_start_utc'])
+    days = ordered.groupby(DAILY_KEY, observed=True, sort=True)
+    assert (days[['ticker_as_traded', 'adj_factor']].nunique() <= 1).all().all(), 'a company-day has two tickers or factors'
+    daily = days.agg(ticker_as_traded=('ticker_as_traded', 'first'), open=('open', 'first'), high=('high', 'max'),
+                     low=('low', 'min'), close=('close', 'last'), volume=('volume', 'sum'),
+                     adj_factor=('adj_factor', 'first'), bars=('open', 'size')).reset_index()
+    daily['adj_close'] = daily['close'] * daily['adj_factor']
+    return daily[DAILY_COLUMNS]
+
+
+def vendor_volume_units(daily: pd.DataFrame, vendor: pd.DataFrame) -> pd.Series:
+    """Per security_id, the unit the vendor writes volume in: 1 share, or a power of ten such as 100.
+
+    The power of ten, at least 1, nearest the median ratio of our split-adjusted daily volume to the vendor's,
+    over the days both have, if the median is within 1% of it; otherwise 1.
+    """
+    both = daily.merge(vendor, on=DAILY_KEY, suffixes=('', '_vendor'))
+    ratio = (both['volume'] / both['adj_factor'] / both['volume_vendor']).groupby(both['security_id']).median()
+    unit = 10.0 ** np.round(np.log10(ratio))
+    return unit.where(unit.ge(1) & (ratio / unit - 1).abs().lt(0.01), 1.0).astype('int64')
+
+
+def compare_daily(ours: pd.DataFrame, theirs: pd.DataFrame) -> pd.Series:
+    """Pipe-separated DAILY_FIELDS that disagree: a price more than half a cent apart, or a different volume."""
+    # 1e-9: a difference of exactly half a cent, such as 228.145 against 228.14, can land just above 0.005 in floats
+    outside = pd.DataFrame({field: (ours[field] - theirs[field]).abs() > PRICE_TOLERANCE + 1e-9 for field in PRICE_COLUMNS})
+    outside['volume'] = ours['volume'] != theirs['volume']
+    names = np.array(DAILY_FIELDS)
+    return pd.Series(['|'.join(names[row]) for row in outside.to_numpy()], index=ours.index, dtype='string')
+
+
+def reconcile_daily(daily: pd.DataFrame, vendor: pd.DataFrame) -> pd.DataFrame:
+    """One row per run, company and trading day found in our daily bars or the vendor's (T11-resolved) file.
+
+    status: matched, mismatched, missing_at_vendor or missing_in_ours. A day on both sides is compared on
+    the vendor's conventions: our prices × adj_factor and volume ÷ adj_factor (the vendor adjusts for
+    splits), with volume divided by the company's volume_unit and rounded half to even. Prices match within
+    half a cent, inclusive; volume must be equal. mismatched_fields names the fields that do not ('' when
+    none). The *_as_delivered columns compare the raw values instead. derived_* are our daily values and
+    vendor_* the vendor's, both as delivered.
+    """
+    theirs = vendor.rename(columns={'date': 'trading_date'})[DAILY_KEY + ['ticker_as_traded'] + DAILY_FIELDS]
+    assert theirs['security_id'].notna().all(), 'a vendor ticker is not resolved to a company (T11)'
+    assert not daily.duplicated(DAILY_KEY).any() and not theirs.duplicated(DAILY_KEY).any(), 'a company-day repeats'
+    units = vendor_volume_units(daily, theirs)
+    out = daily.merge(theirs, on=DAILY_KEY, how='outer', suffixes=('', '_vendor'), indicator=True)
+    out = out.sort_values(DAILY_KEY, ignore_index=True)
+    both = out['_merge'].eq('both')
+    side = out['_merge'].astype(str).map({'left_only': 'missing_at_vendor', 'right_only': 'missing_in_ours'})
+    volume_unit = out['security_id'].map(units).fillna(1).astype('int64')
+    vendor_values = out[[f'{field}_vendor' for field in DAILY_FIELDS]].set_axis(DAILY_FIELDS, axis=1)
+    adjusted = pd.DataFrame({field: out[field] * out['adj_factor'] for field in PRICE_COLUMNS})
+    adjusted['volume'] = np.round(out['volume'] / out['adj_factor'] / volume_unit)
+
+    result = pd.DataFrame({
+        'run_id': out['run_id'].astype('string'),
+        'security_id': out['security_id'].astype('string'),
+        'ticker_as_traded': out['ticker_as_traded'].fillna(out['ticker_as_traded_vendor']).astype('string'),
+        'trading_date': out['trading_date'],
+    })
+    for suffix, ours in [('', adjusted), ('_as_delivered', out[DAILY_FIELDS])]:
+        fields = pd.Series('', index=out.index, dtype='string')
+        fields[both] = compare_daily(ours[both], vendor_values[both])
+        status = side.mask(both, fields.eq('').map({True: 'matched', False: 'mismatched'}))
+        result['status' + suffix] = status.astype('string')
+        result['mismatched_fields' + suffix] = fields
+    result['bars'] = out['bars'].astype('Int64')
+    result['adj_factor'] = out['adj_factor']
+    result['volume_unit'] = volume_unit
+    for field in DAILY_FIELDS:
+        result['derived_' + field] = out[field]
+        result['vendor_' + field] = vendor_values[field]
+    result[['derived_volume', 'vendor_volume']] = result[['derived_volume', 'vendor_volume']].astype('Int64')
+    return result[RECONCILIATION_COLUMNS]
+
+
+def write_verified_csv(frame: pd.DataFrame, path: Path) -> None:
+    """Write CSV through a temporary file, and keep it only if it reads back identical.
+
+    Dates are written as YYYY-MM-DD and lines end in '\\n', so a rerun on any OS writes the same bytes.
+    A text column may hold '' but never null: CSV writes both as an empty field.
+    """
+    text = [column for column in frame.columns if pd.api.types.is_string_dtype(frame[column])]
+    assert not frame[text].isna().any().any(), 'a text column has a null, which CSV cannot tell from ""'
+    dates = [column for column in frame.columns if pd.api.types.is_datetime64_dtype(frame[column])]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix('.tmp.csv')
+    frame.to_csv(temporary, index=False, date_format='%Y-%m-%d', lineterminator='\n')
+    back = pd.read_csv(temporary, keep_default_na=False,
+                       na_values={column: [''] for column in frame.columns if column not in text},
+                       dtype={column: frame[column].dtype for column in frame.columns if column not in dates},
+                       parse_dates=dates)
+    pd.testing.assert_frame_equal(back, frame)
+    temporary.replace(path)

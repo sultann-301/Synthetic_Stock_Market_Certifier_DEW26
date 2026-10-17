@@ -9,7 +9,10 @@ from . import cleaning as c
 
 
 def prepare(raw_dir):
-    """Yield prepared tables and the two curated outputs (T15); reconciliation and metrics come in T16–T17."""
+    """Yield prepared tables and the curated outputs: bars and rejects (T15), daily bars and the vendor check (T16).
+
+    The metrics come in T17.
+    """
     checks = c.check_raw_files(raw_dir)
     if not checks['unchanged'].all():
         raise ValueError('Raw files differ from SHA256SUMS')
@@ -29,7 +32,8 @@ def prepare(raw_dir):
     events_resolved = c.resolve_symbols(events_timed, versions, 'ticker_as_traded', 'event_date')
     yield 'events_resolved', events_resolved
     vendor = c.clean_vendor(c.read_vendor(raw_dir / 'vendor_daily.csv'))
-    yield 'vendor_resolved', c.resolve_symbols(vendor, versions, 'ticker_as_traded', 'date')
+    vendor_resolved = c.resolve_symbols(vendor, versions, 'ticker_as_traded', 'date')
+    yield 'vendor_resolved', vendor_resolved
     yield 'expected_company_days', c.expected_company_days(calendar, symbols, history, runs)
     bars = c.read_bars(raw_dir / 'bars_1m.parquet')
     flagged = c.flag_bars(bars, zone)
@@ -44,7 +48,13 @@ def prepare(raw_dir):
     yield 'bars_adjusted', adjusted
     yield 'rejects', c.build_rejects(checked, events_resolved, c.event_payloads(raw_dir / 'events.json'))
     del checked
-    yield 'canonical_bars', c.build_canonical_bars(adjusted)
+    canonical = c.build_canonical_bars(adjusted)
+    del adjusted
+    yield 'canonical_bars', canonical
+    daily = c.build_daily_bars(canonical)
+    del canonical
+    yield 'daily_derived', daily
+    yield 'reconciliation', c.reconcile_daily(daily, vendor_resolved)
 
 
 def copy_rows(table, connection, keys, rows):
@@ -58,8 +68,9 @@ def copy_rows(table, connection, keys, rows):
                 copy.write_row(row)
 
 
-# The two curated milestone outputs, committed under output/; every other table goes to data/silver/.
-PRIMARY_KEYS = {'canonical_bars': ['bar_id'], 'rejects': ['source_file', 'source_row']}
+# The curated milestone outputs, committed under output/; every other table goes to data/silver/.
+PRIMARY_KEYS = {'canonical_bars': ['bar_id'], 'rejects': ['source_file', 'source_row'],
+                'daily_derived': c.DAILY_KEY, 'reconciliation': c.DAILY_KEY}
 
 
 def save_tables(tables, silver_dir, curated_dir, connection=None):
@@ -68,6 +79,9 @@ def save_tables(tables, silver_dir, curated_dir, connection=None):
         if name == 'canonical_bars':
             c.write_canonical_bars(frame, curated_dir / name)
             where = f'{curated_dir.name}/{name}/, one file per run'
+        elif name == 'reconciliation':
+            c.write_verified_csv(frame, curated_dir / f'{name}.csv')
+            where = f'{curated_dir.name}/{name}.csv'
         elif name in PRIMARY_KEYS:
             c.write_verified_parquet(frame, curated_dir / f'{name}.parquet', compression='zstd')
             where = f'{curated_dir.name}/{name}.parquet'
@@ -92,7 +106,7 @@ def save_tables(tables, silver_dir, curated_dir, connection=None):
             if actual != len(frame):
                 raise ValueError(f'{name}: database row count differs')
         counts[name] = len(frame)
-        print(f'{name}: {len(frame):,} rows; Parquet verified in {where}', flush=True)
+        print(f'{name}: {len(frame):,} rows; read back and verified in {where}', flush=True)
     return counts
 
 

@@ -325,3 +325,53 @@ and belongs to a company listed that day. Detected by: `notebooks/01_each_table.
 - **Detected by:** counting each remaining flag on the accepted bars, and pairing every rejected copy with the accepted first copy it repeats (notebook 01, section 14).
 - **Decision:** kept, and named in `quality_flags` (`flag:LATE`, `flag:RESENT`, `flag:RESENT_CHANGED`), pipe-separated, so a user can see them without searching the rejects table. Not flagged, because a column or policy already covers them or they are not problems: 2,826,988 timestamps written without a zone (read as New York time), 32,105 flat minutes (high equals low), ORBX's bars under its old ticker ORBT, and JORV's bars before its split.
 - **Rows affected:** 21,199 `LATE`, 14,840 `RESENT`, 2,125 `RESENT_CHANGED` (a bar can have several); 4,204,485 bars have no flag.
+
+### Reconciliation with the vendor: counts per run (T16)
+- **Evidence:** our 10,926 daily bars (one per run, company and trading day, built from the accepted minutes) are exactly the expected company-days. The vendor has 10,831 of them: 95 are missing at the vendor (VEN-1) and none is missing in ours. Compared on the vendor's two conventions (REC-4, REC-5), 7,276 days match and 3,555 do not; as delivered, 6,920 match and 3,911 do not.
+
+| Run | Matched | Mismatched | Missing at the vendor | Missing in ours | Matched / compared | As delivered: matched / compared |
+|---|---|---|---|---|---|---|
+| RUN-2025A | 2,448 | 1,164 | 30 | 0 | 0.6777 | 0.6442 |
+| RUN-2025B | 2,415 | 1,190 | 37 | 0 | 0.6699 | 0.6369 |
+| RUN-2025C | 2,413 | 1,201 | 28 | 0 | 0.6677 | 0.6356 |
+| All runs | 7,276 | 3,555 | 95 | 0 | 0.6718 | 0.6389 |
+
+- **Detected by:** an outer join of our daily bars with the T11-resolved vendor rows on (`run_id`, `security_id`, `trading_date`), with prices compared within half a cent and volume exactly (Appendix A); notebook 01, section 15.
+- **Decision:** our daily bars are the truth (§3.6); nothing is changed to agree with the vendor. Each mismatched day has exactly one of the explanations REC-1 to REC-3 (3,493 + 30 + 32 = 3,555), and the two conventions REC-4 and REC-5 are matched before comparing.
+- **Rows affected:** 10,926 rows in `output/reconciliation.csv`.
+- **Proof:** the module's status and fields equal an independent comparison in the notebook, day by day; the daily bars equal a recomputation from `bars_adjusted`; a field-by-field check finds no mismatch without its explanation; `tests/test_reconcile.py` covers minute order, the half-cent boundary, the split convention, the volume unit and its rounding, missing days on each side and the CSV file. The pipeline and the notebook write byte-identical files.
+
+### REC-1. The vendor's day includes minutes we rejected or never received (T16)
+- **Evidence:** every one of the 3,506 compared days on which our daily bar is short of a minute differs from the vendor, and on each the vendor's volume is higher. Outside REC-2's day, on 2,286 of them every missing minute was delivered and rejected (an invalid value or a malformed time), and adding those minutes back (a negative volume as a positive number) gives exactly the vendor's volume, on all 2,286. On the other 1,214, at least one minute never arrived: 1,132 days miss 1 minute, 78 miss 2, 1 misses 3, and 3 miss a block of 25 or 26 (BAR-8). Prices follow the missing minute: the open differs on 10 days, all missing our first minute; the vendor's high is above ours on all 38 days where the high differs, and its low below ours on all 14 where the low differs.
+- **Detected by:** comparing each day's accepted minutes with its expected minutes (session minutes, minus GALR's 45 halted minutes on 12 February), then adding back the same day's rejected minutes from `bars_adjusted`.
+- **Decision:** kept as mismatches. A rejected minute has an invalid value or time, so it stays out of our daily bar (D-T16-2), and a minute that never arrived is not invented. Both count against bar completeness (T17).
+- **Rows affected:** 3,493 mismatched days. 13 more days are short of a minute but are counted under REC-2 (6) and REC-3 (7).
+
+### REC-2. RUN-2025B's vendor bars run past the 17 April early close (T16)
+- **Evidence:** all 30 RUN-2025B days of 17 April (the 29 companies listed that day and the index) differ in high, close and volume. The vendor's bars are full days to 16:00, built with the afternoon we rejected as `OUTSIDE_SESSION` (SES-2). ARVT: our day (09:30 to 12:59, 210 minutes) closes at 102.97 with volume 1,307,188; adding the rejected afternoon gives close 105.03, high 105.29 and volume 2,467,863, exactly the vendor's bar.
+- **Detected by:** grouping the complete days that differ by run and date, then rebuilding one day with its `OUTSIDE_SESSION` bars.
+- **Decision:** kept as mismatches. The calendar is the authority on the session (§3.3, D-T12-1), so the vendor's afternoon does not enter our daily bar.
+- **Rows affected:** 30 days.
+
+### REC-3. The vendor's close is 1 to 5 cents off on 32 days (T16)
+- **Evidence:** on 32 days the vendor's close differs from ours by −5 (8 days), −1 (10), +1 (5) or +5 cents (8), and once by +4.5 cents (JORV before its split, where the vendor rounds its own adjusted close). They are spread over the runs (10, 11 and 11) and 22 companies. Our last minute is present and accepted on all of them, and none of the 33 copies of those minutes (one minute was re-sent) has the vendor's close. 7 of the days are also short of a minute, which explains their volume (REC-1).
+- **Detected by:** listing the closes that differ although the day's last minute is accepted, then comparing the vendor's close with every copy of that minute in `bars_adjusted`.
+- **Decision:** vendor errors; kept as mismatches. Nothing in our data supports the vendor's value.
+- **Rows affected:** 32 days.
+
+### REC-4. The vendor adjusts JORV's prices and volume for its split (T16)
+- **Evidence:** on all 181 compared JORV days before 1 April 2025, our close ÷ the vendor's is 2.0000 (median; 1.9996 to 2.0001) and our volume ÷ the vendor's is 0.5000 (0.4937 to 0.5000); from 1 April both ratios are 1. Split-adjusted, 84 opens, 98 highs, 94 lows and 99 closes sit exactly half a cent from the vendor's, and in floating point some of those gaps exceed 0.005: 456.29 × 0.5 − 228.14 = 0.005000000000023874.
+- **Detected by:** ratios of our daily values to the vendor's for JORV before and after the split, then the gaps of the split-adjusted prices.
+- **Decision:** compare the vendor with split-adjusted daily bars, prices × `adj_factor` and volume ÷ `adj_factor` (D-T16-6), and test the half cent inclusively with a 1e-9 margin (D-T16-5). Confirms VEN-3.
+- **Rows affected:** 181 days; as delivered, all of them mismatch.
+
+### REC-5. The vendor reports FENM's volume in hundreds of shares (T16)
+- **Evidence:** the median of our FENM volume ÷ the vendor's is 99.997; for every other company and the index it is exactly 1. On all 240 FENM days where every minute was accepted, the vendor's volume equals ours ÷ 100 rounded half to even; rounding half up would match only 237.
+- **Detected by:** the median volume ratio per company, then each rounding rule on FENM's complete days.
+- **Decision:** compare FENM's volume in the vendor's unit, rounded half to even (D-T16-7). The unit comes from the data: the power of ten nearest each company's median ratio. Confirms VEN-2.
+- **Rows affected:** 364 FENM days (A 121, B 122, C 121); as delivered, all of them mismatch on volume.
+
+### Reconciliation: checked and fine (T16)
+- No differing vendor day matches our bar of the trading day before or after it, so no date is shifted.
+- GALR's halt day reconciles in all three runs once its 45 halted minutes are not expected. JORV's split day reconciles in runs A and B; in run C our day is one minute short (REC-1).
+- Days with an earnings event differ as often as other days (32.4% against 32.8%).
