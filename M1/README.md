@@ -3,21 +3,45 @@
 MarketSim Milestone 1: turn seven raw files in three formats into one canonical bar table plus a
 rejects table, and document every decision on the way. Due Monday 19 October 2026, 23:59.
 
+## Milestone 1 deliverables
+
+The seven deliverables of the M1 brief, and where each one is:
+
+| Deliverable | Where |
+|---|---|
+| Profiling notebook | [`notebooks/01_each_table.ipynb`](notebooks/01_each_table.ipynb): sections 1 to 8 read each raw file in its own format, profile it and say what is wrong before anything is cleaned; sections 9 to 16 join the tables and build the outputs. |
+| Reusable cleaning module | [`marketsim/cleaning.py`](marketsim/cleaning.py) (every step as a function, with a map of tasks to functions at the top) and [`marketsim/pipeline.py`](marketsim/pipeline.py); 48 unit tests in [`tests/`](tests/). |
+| `docker-compose.yml` and run instructions that work from a clean clone | [`docker-compose.yml`](docker-compose.yml), [`Dockerfile`](Dockerfile) and [Run it from a clean clone](#run-it-from-a-clean-clone) below. |
+| Curated canonical bar table and rejects table | [`output/canonical_bars/`](output/canonical_bars/) (4,240,455 accepted bars, one Parquet file per run) and [`output/rejects.parquet`](output/rejects.parquet) (35,723 records, one §4 reason each, with source file and row). The daily bars and the vendor reconciliation are in `output/` too. |
+| Data dictionary with the null, time-convention, symbol-resolution, dedup and reconciliation policies | [`docs/data_dictionary.md`](docs/data_dictionary.md): the five policies are numbered 1 to 5 at the top, then every decision and every curated column. |
+| Data-quality findings | [`docs/data_quality_findings.md`](docs/data_quality_findings.md): 40 findings, each with evidence, how it was detected, the decision and the rows affected, with an index at the top. |
+| The four Milestone 1 metrics, each with its policy | [`docs/metrics.md`](docs/metrics.md) and [`output/metrics.csv`](output/metrics.csv): bar completeness 0.998975, OHLC validity 0.999700, reconciliation 0.671775, rejected 0.008353 and late 0.004999, each with its population, window and null policy. |
+
+Against the grading scheme:
+
+| Component | Where it is shown |
+|---|---|
+| Reading and profiling (5) | Notebook sections 1 to 8: CSV read as text with explicit types, JSON flattened, the Parquet schema checked against §3.5; each section has *Profile* and *What is wrong* before *Clean*. |
+| Data dictionary and findings (5) | The two documents above; each policy states its rule, why, what it changes and the options not taken. |
+| Cleaning and integration (10) | One time convention (policy 2); dedup on (`run_id`, `ticker`, minute) keeping the earliest arrival (policy 4); symbols resolved as of each bar's date (policy 3); calendar and session check (SES-1 to SES-3); one canonical table; every reject has one §4 reason and its source file and row; reconciliation with matched, mismatched and missing counts (policy 5, `output/reconciliation.csv`). |
+| First metrics (8) | `docs/metrics.md`, with the options not taken for each, so any difference from the reference values is explained. |
+| Engineering and reproducibility (2) | The `marketsim` module and its tests; `docker compose up --build` from a fresh clone, checked in T19 and T22 (verification log). |
+
 ## Layout
 
 | Path | What it holds |
 |---|---|
 | `data/raw/` | The course pack (`marketsim-pack-v1`, 9 files) exactly as delivered, plus `SHA256SUMS`. Never edited. |
-| `notebooks/01_each_table.ipynb` | Each raw file on its own: read, profile, problems, decisions, per-file cleaning. The profiling deliverable. |
+| `notebooks/01_each_table.ipynb` | Each raw file on its own (sections 1 to 8), then the joined steps (9 to 16): read, profile, problems, decisions, cleaning, checks. The profiling deliverable. |
 | `data/silver/` | Prepared tables, rebuilt by the notebook or standalone runner. Not committed. |
 | `output/` | The curated tables: `canonical_bars/` (one Parquet file per run) and `rejects.parquet` (T15), `daily_derived.parquet` and `reconciliation.csv` (T16), `metrics.csv` (T17). Committed; a rerun writes identical files. |
 | `marketsim/` | The reusable module: `cleaning.py` holds every step as a function (a map at the top lists which function does which task), and `pipeline.py` runs them in order. |
 | `tests/` | 48 unit tests on small hand-made cases, one file per area: `python -m unittest discover -s tests`. |
 | `profile_data.py`, `reports/`, `data_problems.md` | The initial full-data profile: the starting point for the findings. |
-| `docs/data_quality_findings.md` | Each problem found, how it was detected, and the decision. Filled in task by task. |
+| `docs/data_quality_findings.md` | Each problem found, how it was detected, the decision and the rows affected. |
 | `docs/data_dictionary.md` | Every policy and decision with its reason, and the columns of the curated tables. |
 | `docs/metrics.md` | The four Milestone 1 metrics, each with its population, window and null policy. |
-| `docker-compose.yml`, `.env.example` | PostgreSQL and Adminer for the curated tables. |
+| `Dockerfile`, `docker-compose.yml`, `.env.example` | The pipeline image, and the Compose stack: PostgreSQL, Adminer and the pipeline. |
 
 T10 to T17 continue in notebook 01. Its readers and cleaning functions are shared with
 the command-line runner in [marketsim/cleaning.py](marketsim/cleaning.py).
@@ -261,3 +285,11 @@ T21 verification: every count in the findings was recomputed from the outputs. A
 parts (evidence, how detected, decision, rows affected), each with its final count after deduplication and the
 §4 order, and the index at the top lists the same 40 in the same order; a script checks both. Every one of the
 22 problems of the initial profile maps to a finding.
+
+T22 verification on 18 October 2026, the final check: a fresh clone of the final GitHub state, with nothing
+copied in, completed `docker compose up --build` with exit code 0 (peak memory 4.4 GB). PostgreSQL held all
+14 tables, the five curated tables matched their files in `output/` row for row, and git showed no change at
+all, so every committed output was reproduced byte for byte. The metrics were the committed ones: bar
+completeness 0.998975, OHLC validity 0.999700, reconciliation 0.671775 (0.638907 as delivered), rejected
+0.008353 and late 0.004999. The full notebook, run once more with the final code, executed all 120 code cells
+in order without an error or a warning, and printed the same results as the committed notebook.
