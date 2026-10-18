@@ -34,7 +34,7 @@ added up; the rejects table gives each row one reason, totalled under "Final rej
 | HIS-2 | `symbols.csv` and the history disagree on VALX's sector | The history wins | 1 company |
 | HIS-3 | JORV's share count doubles on 1 April | The split's footprint, used in T14 | 1 company |
 | RUN-1 | RUN-2025B exported twice | Keep the latest export | 1 object dropped |
-| RUN-2 | RUN-2025C's `sigma_annual` is 18 | Read as a percent (0.18); raw kept; `flag:SIGMA_PERCENT_UNITS` | 1 run |
+| RUN-2 | RUN-2025C's `sigma_annual` is 18 | Assumed percentage units (0.18); raw kept; `flag:SIGMA_PERCENT_UNITS` | 1 run |
 | RUN-3 | `created_at` written in +02:00 | Read with its offset, stored in UTC | 4 objects |
 | EVT-1 | JORV splits 2-for-1 on 1 April | `split_ratio` 2.0, which drives the price adjustment | 1 event; 71,975 bars adjusted (ADJ-1) |
 | EVT-2 | GALR halted 45 minutes on 12 February | The halted minutes are not expected | 1 event; 3 company-days expect 345 bars |
@@ -154,9 +154,9 @@ to 1. Detected by: `notebooks/01_each_table.ipynb`, section 4, "Profile".
 - **Rows affected:** 1 object dropped.
 
 ### RUN-2. RUN-2025C's sigma_annual is 18
-- **Evidence:** `parameters.volatility.sigma_annual` is 0.18 in RUN-2025A and RUN-2025B and 18 in RUN-2025C. As a fraction, 18 would mean a yearly volatility of 1,800%, about $113 a day on a $100 stock.
-- **Detected by:** comparing each parameter across runs, and a range check (a yearly volatility above 1 is not plausible).
-- **Decision:** read values above 1 as percents: `sigma_annual` = 0.18, with the delivered 18 kept in `sigma_annual_raw` and the flag `SIGMA_PERCENT_UNITS`. Milestone 2 can confirm it against RUN-2025C's measured volatility.
+- **Evidence:** `parameters.volatility.sigma_annual` is 0.18 in RUN-2025A and RUN-2025B and 18 in RUN-2025C. As a fraction, 18 would mean a yearly volatility of 1,800%; this is extreme but not mathematically impossible.
+- **Detected by:** comparing each parameter across runs; the difference suggests a possible unit inconsistency, but does not prove one.
+- **Decision:** assume RUN-2025C's 18 is expressed in percentage units and normalize it to `sigma_annual` = 0.18. The delivered 18 stays in `sigma_annual_raw`, with the flag `SIGMA_PERCENT_UNITS`. This interpretation remains unconfirmed; measured volatility in Milestone 2 can provide further evidence.
 - **Rows affected:** 1 run.
 
 ### RUN-3. created_at uses a +02:00 clock
