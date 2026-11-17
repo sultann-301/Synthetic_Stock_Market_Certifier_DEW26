@@ -10,6 +10,8 @@ Task  Step                                        Files
 T0    folder layout, environment, setup checks    config.py, setup_checks.py, notebooks/00_setup.ipynb
 T1    the Docker stack and its checks             ../docker-compose.yml, ../Dockerfile, ../spark/Dockerfile,
                                                   config.py (addresses), setup_checks.py (service checks)
+T2    record models and rejection vocabulary     contracts/records.py, contracts/reasons.py,
+                                                  ../tests/test_contracts.py
 """
 from marketsim_m2 import config
 

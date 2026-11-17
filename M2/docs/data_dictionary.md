@@ -21,6 +21,34 @@ the addition is recorded below under its task.
 
 ## Decisions by task
 
+### T2: record contracts and rejection reasons
+
+The supplied roadmap copy lists T2's record models, rejection enum and tests, but omits the
+detailed phase/task sections. This implements that stated scope. Reader integration is T3;
+whole-table checks and comparison of rebuilt outputs with M1 are T4.
+
+| ID | Decision | Tag | Why | Option not taken |
+|---|---|---|---|---|
+| M2-T2-1 | `RejectReason` uses exactly M1's eleven names in the same order; `REJECT_PRIORITY` exposes that order. A test compares it directly with M1's source constant. | Ours (vocabulary inherited from M1, citing DD §4) | Rejection reports must retain the same meaning across milestones. | Renaming reasons or inventing another catch-all. |
+| M2-T2-2 | Raw Pydantic models check fields, types and nested structure; extra and omitted keys fail. CSV numeric text is explicitly parsed, without accepting booleans or fractional volumes as integers. | Ours | CSV delivers text; JSON and Parquet already carry numeric types. Automatic broad conversion could hide bad values. | Applying the same permissive conversions to every source. |
+| M2-T2-3 | All bar fields are required but may contain null. Bar timestamps stay as delivered, and price/range, duplicate, symbol, run and session decisions remain with M1's cleaning. Passing a raw contract does not mean a bar is accepted. | Ours | A duplicate with a missing close must still be `DUPLICATE_BAR`. Present-but-null and omitted keys are distinct structural cases. | Rejecting every bad price or timestamp immediately as `SCHEMA_VIOLATION`. |
+| M2-T2-4 | Keep original records for cleaning and quarantine; do not replace them with `model_dump()`. Models do not uppercase tickers, replace sector aliases, fix prices or convert sigma units. | Ours | M1 already owns those policies; type checking must not erase source evidence or change its inputs. | A second cleaning implementation inside the models. |
+| M2-T2-5 | Run models check all nested objects and three-state array dimensions. Earnings, split and halt models each require their own details. Stream bars and the `EOS` control marker have separate models. | Ours | An arbitrary dictionary would leave nested fields unchecked; the end marker is not a bar. | Treating any JSON object as valid, or rejecting the end marker as a malformed bar. |
+| M2-T2-6 | Define the regime-label model, but test it only with invented records; the real label file remains reserved for T22. | Ours | Completes record coverage without using the answers during preparation or analysis. | Reading real labels in T2's tests. |
+
+#### Boundary for T3 and T13
+
+The enum does not assign reasons. A reader must distinguish unreadable input from a readable
+record with structural errors, retain the original payload and source position, and choose only
+one reason under the documented priority and available checks. It must not blindly turn all
+Pydantic failures into `SCHEMA_VIOLATION` or discard failed records. The existing M1 reason
+selection remains responsible for readable batch-bar business rules. Cross-record checks
+(duplicates, reference matches and history consistency) cannot be decided by one record model.
+
+Empty CSV delisting dates and closed-day session times remain allowed, as do lowercase tickers,
+the `Information Technology` sector alias and percentage-unit sigma values. Reference-file
+business checks remain in M1; T4 adds table-level contracts.
+
 ### T0: folder layout, environment and setup checks
 
 | ID | Decision | Tag | Why | Option not taken |

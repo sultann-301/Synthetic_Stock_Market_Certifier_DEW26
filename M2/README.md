@@ -27,7 +27,8 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `requirements.txt` | The pinned Python packages (Python 3.11). |
 | `marketsim_m2/` | The M2 package. `config.py` holds every path and service address in one place; `setup_checks.py` checks the environment, the raw zone and the services. A map at the top of `__init__.py` lists which task wrote which file. |
 | `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
-| `tests/` | Unit tests: `test_setup.py` (T0) and `test_services.py` (T1). |
+| `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1. |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), and `test_contracts.py` (T2). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -97,6 +98,23 @@ is skipped, with its reason, when its service is not running or its library cann
 ## Verification log
 
 What was run to check each task, and what it showed.
+
+T2 verification on 17 November 2026: all 12 contract tests pass using local Python 3.11,
+Pydantic 2.12.5, pandas 2.3.1 and pyarrow 19.0.1. Docker was stopped and the local packages
+differ from the project pins, so verification in the pinned workbench is still pending.
+No dependency pins were changed. The tests cover every row of the four reference/vendor CSVs,
+all runs and events, all 1,814 stream entries, and a 2,048-row sample of batch Parquet.
+The stream contains 1,787 structurally valid bars, 13 broken JSON strings, 13 bars whose close
+is `"N/A"`, and one valid end marker. Structural validity does not imply acceptance by cleaning.
+The tests also prove the eleven reasons match M1, reject deliberately wrong structures, and
+confirm a duplicate with a missing close still gets M1's `DUPLICATE_BAR` reason. Real regime
+labels were not read. M1 was not edited; no readers or pipeline integration were added (T3).
+
+To repeat T2's checks in the workbench:
+
+```sh
+docker compose exec workbench python -m unittest discover -s tests -p test_contracts.py -v
+```
 
 T0 verification on 17 November 2026: `git pull` fast-forwarded to `bbd6cf1` (M1 wording only).
 A fresh `M2/.venv` on Python 3.11.9 installed all eleven pinned packages, and `pip check` found no

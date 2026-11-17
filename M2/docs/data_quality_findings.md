@@ -21,4 +21,14 @@ file or step, then a number) and:
 | ID | Problem | Decision | Rows affected (final) |
 |---|---|---|---|
 
-No findings yet: the first come from the door checks in T3.
+No final rejection counts yet: reader routing starts in T3.
+
+## T2 preliminary stream inspection
+
+The contract test inspected all 1,814 entries without changing them: 1,787 bar objects pass
+the raw shape check, 13 strings contain truncated JSON, 13 bar objects have `close: "N/A"`
+instead of a number, and one object is the `EOS` end marker. The marker has its own contract.
+These are structural counts, not final accept/reject totals: duplicates, symbol/run checks,
+sessions and lateness still need the later pipeline stages. Reason assignment is deliberately
+not implemented by T2. Evidence: `RecordTests.test_stream_shapes_and_known_broken_inputs` in
+[test_contracts.py](../tests/test_contracts.py).
