@@ -1,0 +1,5 @@
+# The workbench image needs only the two requirements files; the code is mounted, not copied.
+# Everything else (above all .venv and data/) stays out of the build context.
+*
+!requirements.txt
+!requirements-workbench.txt

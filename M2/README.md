@@ -20,46 +20,79 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 
 | Path | What it holds |
 |---|---|
+| `docker-compose.yml` | The stack: PostgreSQL, Adminer, Kafka, Spark, and the workbench where M2's Python runs. |
+| `Dockerfile`, `requirements-workbench.txt`, `.dockerignore` | The workbench image: Python 3.11, the pinned packages and JupyterLab. |
+| `spark/Dockerfile` | Spark 4.2.1 with the Kafka connector and the PostgreSQL JDBC driver built in. |
+| `.env.example` | Every port and login, with their defaults; copy to `.env` only to change one. |
 | `requirements.txt` | The pinned Python packages (Python 3.11). |
-| `marketsim_m2/` | The M2 package. `config.py` holds every path in one place; `setup_checks.py` checks the environment and the raw zone. A map at the top of `__init__.py` lists which task wrote which file. |
-| `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums. |
-| `tests/` | Unit tests: `python -m unittest discover -s tests`. |
+| `marketsim_m2/` | The M2 package. `config.py` holds every path and service address in one place; `setup_checks.py` checks the environment, the raw zone and the services. A map at the top of `__init__.py` lists which task wrote which file. |
+| `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
+| `tests/` | Unit tests: `test_setup.py` (T0) and `test_services.py` (T1). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
-| `data/` | Large tables the pipeline rebuilds. Not committed (`.gitignore`). |
+| `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
 
-## Set up, once
+## Start the stack
 
-Python 3.11. Run these from this `M2` folder.
+You need Docker Desktop, running, with about 8 GB of memory for Docker. From this `M2` folder:
 
-Windows (PowerShell):
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+The first start downloads and builds about 5 GB of images (Spark is the largest) and takes a few
+minutes; later starts take seconds. `postgres`, `kafka` and `spark` should say `healthy`, and
+`adminer` and `workbench` `Up`. `docker compose down` stops everything and keeps the database;
+`docker compose down -v` deletes the database too.
+
+| What | From the laptop | Login |
+|---|---|---|
+| JupyterLab (the workbench) | <http://localhost:8888/lab?token=marketsim> | token `marketsim` |
+| Adminer | <http://localhost:8082> | System **PostgreSQL**, server **postgres**, username, password and database **marketsim** |
+| Spark UI | <http://localhost:4041> | none |
+| PostgreSQL from Python | `127.0.0.1:5435` | `marketsim` / `marketsim` |
+| Kafka from Python | `127.0.0.1:9094` | none |
+| Spark Connect from Python | `sc://127.0.0.1:15003` | none |
+
+Inside the stack, the services reach each other by name: `postgres:5432`, `kafka:19092`,
+`spark:15002`. From Python on the laptop, use `127.0.0.1`, not `localhost`: on Windows,
+`localhost` tries IPv6 first and can stall for a minute. Every port differs from M1's and the
+labs', so any of those stacks can run beside this one. All ports listen on `127.0.0.1` only.
+
+## Where M2's Python runs
+
+**In the workbench** (decision M2-T1-8). It is a container with Python 3.11, exactly the packages
+of `requirements.txt` and JupyterLab, with the whole repository connected live at `/work`, so an
+edit on the laptop is seen at once. It already knows the service addresses inside the stack.
+
+- Notebooks: open <http://localhost:8888/lab?token=marketsim> and go to `M2/notebooks/`. To use
+  Antigravity or VS Code instead, pick **Select Kernel → Existing Jupyter Server** and paste the
+  same address.
+- Scripts and tests:
+
+  ```sh
+  docker compose exec workbench python -m unittest discover -s tests
+  ```
+
+A laptop environment works too, wherever Windows' Smart App Control lets `psycopg` and
+`confluent-kafka` load (see the decision for why that is not guaranteed). From this `M2` folder:
 
 ```powershell
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m unittest discover -s tests
 ```
 
-macOS or Linux:
-
-```sh
-python3.11 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-```
-
-In Antigravity (or VS Code), open `M2/notebooks/00_setup.ipynb` and choose the `M2/.venv`
-interpreter as the kernel. If PowerShell refuses to run `Activate.ps1`, skip it and call
-`.\.venv\Scripts\python` directly; the kernel picker uses `.venv` without activating it.
+On macOS or Linux: `python3.11 -m venv .venv`, then `.venv/bin/python -m pip install -r requirements.txt`.
 M1 keeps its own `M1/.venv`: the two environments pin different pyarrow versions.
 
 ## Check the setup
 
-```powershell
-.\.venv\Scripts\python -m unittest discover -s tests
-```
-
-Or run notebook 00 top to bottom. Both check that Python is 3.11, that every package is exactly as
-pinned, that `marketsim` imports from `M1/`, and that the nine raw files match `M1/data/raw/SHA256SUMS`.
+Run notebook 00 top to bottom, or the tests above. Both check that Python is 3.11, that every
+package is exactly as pinned, that `marketsim` imports from `M1/`, that the nine raw files match
+`M1/data/raw/SHA256SUMS`, and that PostgreSQL, Kafka and Spark each do one real job. A service test
+is skipped, with its reason, when its service is not running or its library cannot load.
 
 ## Verification log
 
@@ -70,3 +103,18 @@ A fresh `M2/.venv` on Python 3.11.9 installed all eleven pinned packages, and `p
 conflict. Notebook 00 ran top to bottom on that kernel with no error: eleven of eleven packages as
 pinned, `marketsim` imported from `M1/marketsim` (55 functions in its cleaning module), and nine of
 nine raw files unchanged. The six tests in `tests/test_setup.py` pass.
+
+T1 verification on 17 November 2026: `docker compose up -d --build` built the Spark image (all five
+extra jars present in `/opt/spark/jars`) and the workbench image; postgres, kafka and spark were
+healthy about 10 seconds after starting. Kafka runs with `-Xmx512m` and
+`auto.create.topics.enable=false`, and advertises `kafka:19092` and `127.0.0.1:9094`. From the
+workbench: PostgreSQL 17.11 answered; a 3-partition test topic carried one message out and back and
+was deleted; producing to an unknown topic failed (`_MSG_TIMED_OUT`) and created nothing; Spark 4.2.1
+counted `range(10)` to 10, wrote a 3-row table into PostgreSQL over JDBC that was read back and
+dropped, and read a 5-row file through the `/opt/m2/data` mount. The same checks were first proven
+with the tools inside the containers (`psql`, `kafka-topics.sh`, the console producer and consumer).
+Notebook 00 ran top to bottom in the workbench with no error, and all nine tests pass, both in the
+workbench and on the laptop. Memory at rest: Spark 767 MiB, Kafka 521 MiB, workbench 84 MiB,
+PostgreSQL 73 MiB, Adminer 13 MiB, about 1.5 GB of Docker's 7.6 GB. During this task, Windows' Smart
+App Control blocked the compiled parts of `psycopg` and `confluent-kafka` on the laptop (in `M1/.venv`
+too) for a while; that led to decision M2-T1-8.

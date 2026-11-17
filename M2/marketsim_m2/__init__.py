@@ -8,6 +8,8 @@ Each task adds its row to this map when it is built; the full plan is the M2 roa
 
 Task  Step                                        Files
 T0    folder layout, environment, setup checks    config.py, setup_checks.py, notebooks/00_setup.ipynb
+T1    the Docker stack and its checks             ../docker-compose.yml, ../Dockerfile, ../spark/Dockerfile,
+                                                  config.py (addresses), setup_checks.py (service checks)
 """
 from marketsim_m2 import config
 

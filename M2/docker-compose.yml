@@ -1,0 +1,135 @@
+# MarketSim Milestone 2 stack: PostgreSQL and Adminer as in M1, plus Kafka and Spark as in Lab 7.
+#
+#   docker compose up -d --build              build the Spark image (first time only) and start all four
+#   docker compose ps                         postgres, kafka and spark should say "healthy"
+#   http://localhost:8082                     Adminer: system PostgreSQL, server postgres,
+#                                             user, password and database from .env.example
+#   http://localhost:4041                     Spark UI (jobs, stages, SQL plans)
+#   docker compose down                       stop; the database stays in the pgdata volume
+#   docker compose down -v                    stop and delete the database too
+#
+# From the laptop, use 127.0.0.1 (never localhost: on Windows it tries IPv6 first and can stall):
+#   PostgreSQL 127.0.0.1:5435 · Kafka 127.0.0.1:9094 · Spark Connect sc://127.0.0.1:15003
+# Inside this stack, services reach each other by name: postgres:5432, kafka:19092, spark:15002.
+#
+# Every setting has a default here, so a clean clone needs no .env file. To change one, copy
+# .env.example to .env and edit it; docker compose and marketsim_m2/config.py both read it.
+# The project name and ports differ from M1's (marketsim_m1, 5434, 8081) and the labs'
+# (5433, 8080, 9092, 15002, 4040), so any of those stacks can run beside this one.
+# Give Docker at least 8 GB of memory: Kafka is capped at 512 MB and Spark at 2 GB.
+
+name: marketsim_m2
+
+services:
+  postgres:
+    image: postgres:17.11
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-marketsim}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-marketsim}
+      POSTGRES_DB: ${POSTGRES_DB:-marketsim}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5435}:5432' # 127.0.0.1: reachable from this laptop only
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-marketsim} -d ${POSTGRES_DB:-marketsim}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  adminer:
+    image: adminer:5.5.1
+    ports:
+      - '127.0.0.1:${ADMINER_PORT:-8082}:8080'
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres # inside the stack, services are reached by name
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  kafka:
+    image: apache/kafka:4.4.0
+    ports:
+      - '127.0.0.1:${KAFKA_PORT:-9094}:9094'
+    environment:
+      # One container is both broker and controller (KRaft mode, no ZooKeeper), as in Lab 7.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Two doors: kafka:19092 for the other containers, 127.0.0.1:9094 for the laptop.
+      # A client is told to come back through the door it is given here, so each world gets its own.
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://127.0.0.1:${KAFKA_PORT:-9094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # One broker, so Kafka's own bookkeeping topics keep one copy instead of three.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0 # a new consumer starts reading at once
+      # Ours: topics exist only when created on purpose (T12 creates the three, raw with 3 partitions).
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      # Ours: 512 MB is plenty for a 1,814-message session (the default is 1 GB).
+      KAFKA_HEAP_OPTS: '-Xmx512m -Xms512m'
+    healthcheck:
+      test: ['CMD-SHELL', '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:19092 > /dev/null 2>&1']
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  spark:
+    # A Spark Connect server: Spark and Java run here; Python on the laptop only needs pyspark-client.
+    build: ./spark # apache/spark:4.2.1-python3 + the Kafka connector + the PostgreSQL JDBC driver
+    image: marketsim_m2-spark:4.2.1
+    command: >
+      /opt/spark/sbin/start-connect-server.sh
+      --driver-memory 2g
+      --conf spark.log.level=WARN
+      --conf spark.sql.shuffle.partitions=4
+      --conf spark.sql.session.timeZone=UTC
+    environment:
+      SPARK_NO_DAEMONIZE: 'true' # keep the server in the foreground, so the container stays up
+    ports:
+      - '127.0.0.1:${SPARK_CONNECT_PORT:-15003}:15002' # Spark Connect
+      - '127.0.0.1:${SPARK_UI_PORT:-4041}:4040' # Spark UI
+    volumes:
+      # Spark reads files from its own disk: M2/data appears inside the container as /opt/m2/data.
+      - ./data:/opt/m2/data:ro
+    healthcheck:
+      test: ['CMD-SHELL', "bash -c '</dev/tcp/localhost/15002'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  workbench:
+    # Where all of M2's Python runs: Python 3.11, the pinned packages and JupyterLab (Dockerfile).
+    # Notebooks: http://localhost:8888/lab?token=marketsim · scripts and tests:
+    #   docker compose exec workbench python -m unittest discover -s tests
+    build: .
+    image: marketsim_m2-workbench:py3.11
+    working_dir: /work/M2
+    command: jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --ServerApp.root_dir=/work
+    environment:
+      # Inside the stack, every service is reached by its name (marketsim_m2/config.py reads these).
+      MARKETSIM_POSTGRES_URL: postgresql+psycopg://${POSTGRES_USER:-marketsim}:${POSTGRES_PASSWORD:-marketsim}@postgres:5432/${POSTGRES_DB:-marketsim}
+      MARKETSIM_KAFKA_BOOTSTRAP: kafka:19092
+      MARKETSIM_SPARK_REMOTE: sc://spark:15002
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:-marketsim} # a local development default, like the database password
+      PYTHONDONTWRITEBYTECODE: '1'
+    ports:
+      - '127.0.0.1:${JUPYTER_PORT:-8888}:8888'
+    volumes:
+      # The whole repository, live: M2's code, and M1's raw data and module where M2 expects them.
+      - ..:/work
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      spark:
+        condition: service_healthy
+
+volumes:
+  pgdata:

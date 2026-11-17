@@ -2,8 +2,11 @@
 
 Every path is built from this file's own location, so the code finds its files from any current
 folder: a notebook in M2/notebooks, a terminal in M2, and later a Docker container. Change a
-location here once instead of in every module. T1 adds the addresses of PostgreSQL, Kafka and
-Spark.
+location here once instead of in every module.
+
+The service addresses (T1) are the laptop's view of the stack in docker-compose.yml. A setting is
+taken from, in order: a real environment variable, M2/.env (the same file docker compose reads),
+then the default below, which matches .env.example.
 """
 import os
 import sys
@@ -46,3 +49,46 @@ def add_m1_to_path() -> None:
     m1 = str(M1_DIR)
     if m1 not in sys.path:
         sys.path.append(m1)
+
+
+def _read_env_file(path: Path) -> dict:
+    """KEY=VALUE lines of M2/.env, if the file exists (comments and blank lines skipped)."""
+    if not path.is_file():
+        return {}
+    settings = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            settings[key.strip()] = value.strip()
+    return settings
+
+
+_ENV_FILE = _read_env_file(M2_DIR / ".env")
+
+
+def setting(name: str, default: str) -> str:
+    """A setting from the environment, else from M2/.env, else the default (as in .env.example)."""
+    return os.environ.get(name, _ENV_FILE.get(name, default))
+
+
+# --- T1: the services of docker-compose.yml -------------------------------------------------
+# Each address depends on who connects. From the laptop: 127.0.0.1 and the published ports
+# (never localhost, which tries IPv6 first on Windows and can stall). From a container inside the
+# stack (the Docker image of T24): the service names, set through the MARKETSIM_* variables.
+POSTGRES_USER = setting("POSTGRES_USER", "marketsim")
+POSTGRES_PASSWORD = setting("POSTGRES_PASSWORD", "marketsim")  # a local development default
+POSTGRES_DB = setting("POSTGRES_DB", "marketsim")
+POSTGRES_URL = setting(
+    "MARKETSIM_POSTGRES_URL",
+    f"postgresql+psycopg://{POSTGRES_USER}:{POSTGRES_PASSWORD}"
+    f"@127.0.0.1:{setting('POSTGRES_PORT', '5435')}/{POSTGRES_DB}",
+)
+KAFKA_BOOTSTRAP = setting("MARKETSIM_KAFKA_BOOTSTRAP", f"127.0.0.1:{setting('KAFKA_PORT', '9094')}")
+SPARK_REMOTE = setting("MARKETSIM_SPARK_REMOTE", f"sc://127.0.0.1:{setting('SPARK_CONNECT_PORT', '15003')}")
+
+# Spark runs inside its container, so whatever starts a Spark job, Spark itself reaches PostgreSQL
+# and the data folder by their names inside the stack, never through the laptop's ports.
+SPARK_JDBC_URL = f"jdbc:postgresql://postgres:5432/{POSTGRES_DB}"
+SPARK_JDBC_PROPERTIES = {"user": POSTGRES_USER, "password": POSTGRES_PASSWORD, "driver": "org.postgresql.Driver"}
+SPARK_DATA_DIR = "/opt/m2/data"  # M2/data, mounted read-only into the Spark container
