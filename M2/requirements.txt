@@ -1,0 +1,26 @@
+# Milestone 2 environment (Python 3.11, the same as M1 and its Docker image).
+# Versions come from the labs that teach each tool, and from M1 for the libraries both share.
+# Install once, from this M2 folder:
+#     py -3.11 -m venv .venv
+#     .\.venv\Scripts\python -m pip install -r requirements.txt
+
+# Shared with M1 (M1/requirements.txt)
+pandas==2.3.3
+numpy==2.2.6
+SQLAlchemy==2.0.54
+psycopg[binary]==3.3.5
+ipykernel==7.3.0
+
+# Parquet: Labs 5 and 7 (M1 used 19.0.1; T4 checks M1's code gives the same tables under 26)
+pyarrow==26.0.0
+
+# Contracts: Lab 4 (Lab 7 pins pydantic 2.12.5; we take Lab 4's newer 2.13.5)
+pydantic==2.13.5
+pandera==0.33.1
+
+# SQL on files: Lab 5
+duckdb==1.5.6
+
+# Kafka and Spark clients: Lab 7 (Spark itself runs in Docker, so no Java on the laptop)
+confluent-kafka==2.16.1
+pyspark-client==4.2.1

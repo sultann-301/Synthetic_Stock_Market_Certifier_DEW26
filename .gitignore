@@ -186,3 +186,7 @@ cython_debug/
 
 # Cleaned tables written by notebook 01; rebuilt from M1/data/raw, so not committed
 M1/data/silver/
+
+# Milestone 2's large tables (curated Parquet, the CSV benchmark copy); the pipeline rebuilds
+# them from M1/data/raw, so they are not committed. Small results go to M2/output/ instead.
+M2/data/

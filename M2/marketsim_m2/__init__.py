@@ -1,0 +1,14 @@
+"""MarketSim Milestone 2: contracts, warehouse, storage, Kafka and Spark.
+
+M2 builds on Milestone 1 without changing it. It reads the course pack from M1/data/raw,
+read-only, and imports M1's cleaning module, `marketsim`, so the batch pipeline and the stream
+follow exactly the same rules. Importing this package makes `import marketsim` work.
+
+Each task adds its row to this map when it is built; the full plan is the M2 roadmap.
+
+Task  Step                                        Files
+T0    folder layout, environment, setup checks    config.py, setup_checks.py, notebooks/00_setup.ipynb
+"""
+from marketsim_m2 import config
+
+config.add_m1_to_path()
