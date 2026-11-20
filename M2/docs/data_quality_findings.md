@@ -20,15 +20,55 @@ file or step, then a number) and:
 
 | ID | Problem | Decision | Rows affected (final) |
 |---|---|---|---|
+| DOOR-1 | None: the seven batch files have exactly the structure their contracts describe | Nothing quarantined at the door; M1's rules decide every reject | 0 of 4,287,235 records |
+| STR-1 | 13 stream elements are cut-off JSON text | `UNPARSEABLE_RECORD` at the door | 13 at the door; final count in T13 |
+| STR-2 | 13 stream bars have the text `"N/A"` as their close | `SCHEMA_VIOLATION` at the door | 13 at the door; final count in T13 |
 
-No final rejection counts yet: reader routing starts in T3.
+The stream findings are counted by the door's rule on the file itself. Their final counts come in T13,
+when the consumer applies the same rule to each Kafka message, before deduplication, runs, symbols,
+sessions and lateness are checked.
 
-## T2 preliminary stream inspection
+## The door (T3)
 
-The contract test inspected all 1,814 entries without changing them: 1,787 bar objects pass
-the raw shape check, 13 strings contain truncated JSON, 13 bar objects have `close: "N/A"`
-instead of a number, and one object is the `EOS` end marker. The marker has its own contract.
-These are structural counts, not final accept/reject totals: duplicates, symbol/run checks,
-sessions and lateness still need the later pipeline stages. Reason assignment is deliberately
-not implemented by T2. Evidence: `RecordTests.test_stream_shapes_and_known_broken_inputs` in
-[test_contracts.py](../tests/test_contracts.py).
+### DOOR-1. The batch files have the promised structure
+
+- **Evidence:** all 4,287,235 records pass their models: 129 calendar days, 31 symbol rows, 3 history
+  changes, 4 run objects, 62 events, 10,831 vendor rows and 4,276,175 bars. No key is missing or
+  unknown, every CSV row has as many fields as its header, every number and date is written in its
+  format, and every nested run object has the complete tree.
+- **Detected by:** `readers.run_door` (notebook 01, section 2; `tests/test_readers.py`,
+  `TestRealPack`). The report is in [`output/door_report.csv`](../output/door_report.csv).
+- **Decision:** nothing to quarantine. The problems M1 found in these files (high below low, negative
+  volumes, empty closes, broken timestamps, duplicates, unknown tickers and runs, bars outside the
+  session) are business problems in records of the right shape; T2's models let them through on
+  purpose (M2-T2-3), and M1's cleaning gives each its one reason.
+- **Rows affected:** 0.
+
+## The stream (first seen in T2, reasons from T3)
+
+`stream_bars.json` has 1,814 elements: 1,800 bar objects, 13 strings and the `EOS` control record,
+last. T2's test (`RecordTests.test_stream_shapes_and_known_broken_inputs` in
+[test_contracts.py](../tests/test_contracts.py)) first counted the shapes below; T3's rule gives each
+its reason.
+
+### STR-1. Cut-off JSON text
+
+- **Evidence:** 13 elements are strings holding JSON cut off in the middle, for example
+  `{"run_id":"RUN-2025A","ticker":"JORV","ts":"2025-07-01 09:34:00","open":177.02,"high":1`
+  (position 149).
+- **Detected by:** `readers.check_json_text` fails to parse them (notebook 01, section 4;
+  `TestJsonText.test_the_streams_broken_records_through_the_same_rule`).
+- **Decision:** `UNPARSEABLE_RECORD`, with the text kept as the raw payload. Nothing in them can be
+  trusted, not even the ticker that seems readable, so no other check runs.
+- **Rows affected:** 13 at the door; final count in T13.
+
+### STR-2. A close written as the text "N/A"
+
+- **Evidence:** 13 bar objects have `"close": "N/A"` where a number belongs (the first at position 21,
+  WESB at 09:30). Separately, 13 other bars have an empty (`null`) close: those have the right shape,
+  pass the door, and reach M1's rule for an empty close, `MISSING_REQUIRED_FIELD`.
+- **Detected by:** the stream bar model refuses `"N/A"` as a number (`close: Input should be a valid
+  number`).
+- **Decision:** `SCHEMA_VIOLATION`, not `MISSING_REQUIRED_FIELD`: under M1's null policy a value is
+  missing only when it is empty, and `"N/A"` is text of the wrong type (decision M2-T3-3).
+- **Rows affected:** 13 at the door; final count in T13.

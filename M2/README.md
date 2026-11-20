@@ -27,8 +27,12 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `requirements.txt` | The pinned Python packages (Python 3.11). |
 | `marketsim_m2/` | The M2 package. `config.py` holds every path and service address in one place; `setup_checks.py` checks the environment, the raw zone and the services. A map at the top of `__init__.py` lists which task wrote which file. |
 | `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
-| `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), and `test_contracts.py` (T2). |
+| `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1; T3 adds the one-reason rule for refused records. |
+| `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
+| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `door`). |
+| `notebooks/01_contracts.ipynb` | The door, shown: the reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1. |
+| `output/door_report.csv` | Per batch file: records read, passed and quarantined. |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2) and `test_readers.py` (T3). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -88,6 +92,16 @@ py -3.11 -m venv .venv
 On macOS or Linux: `python3.11 -m venv .venv`, then `.venv/bin/python -m pip install -r requirements.txt`.
 M1 keeps its own `M1/.venv`: the two environments pin different pyarrow versions.
 
+## Run the pipeline
+
+```sh
+docker compose exec workbench python -m marketsim_m2.pipeline
+```
+
+It runs every stage built so far (now the door, T3) and ends with exit code 0, or 1 with the reason
+when a contract stops it. `--stage door` runs one stage; `--raw-dir <folder>` reads another raw
+zone without touching the committed outputs.
+
 ## Check the setup
 
 Run notebook 00 top to bottom, or the tests above. Both check that Python is 3.11, that every
@@ -98,23 +112,6 @@ is skipped, with its reason, when its service is not running or its library cann
 ## Verification log
 
 What was run to check each task, and what it showed.
-
-T2 verification on 17 November 2026: all 12 contract tests pass using local Python 3.11,
-Pydantic 2.12.5, pandas 2.3.1 and pyarrow 19.0.1. Docker was stopped and the local packages
-differ from the project pins, so verification in the pinned workbench is still pending.
-No dependency pins were changed. The tests cover every row of the four reference/vendor CSVs,
-all runs and events, all 1,814 stream entries, and a 2,048-row sample of batch Parquet.
-The stream contains 1,787 structurally valid bars, 13 broken JSON strings, 13 bars whose close
-is `"N/A"`, and one valid end marker. Structural validity does not imply acceptance by cleaning.
-The tests also prove the eleven reasons match M1, reject deliberately wrong structures, and
-confirm a duplicate with a missing close still gets M1's `DUPLICATE_BAR` reason. Real regime
-labels were not read. M1 was not edited; no readers or pipeline integration were added (T3).
-
-To repeat T2's checks in the workbench:
-
-```sh
-docker compose exec workbench python -m unittest discover -s tests -p test_contracts.py -v
-```
 
 T0 verification on 17 November 2026: `git pull` fast-forwarded to `bbd6cf1` (M1 wording only).
 A fresh `M2/.venv` on Python 3.11.9 installed all eleven pinned packages, and `pip check` found no
@@ -136,3 +133,36 @@ workbench and on the laptop. Memory at rest: Spark 767 MiB, Kafka 521 MiB, workb
 PostgreSQL 73 MiB, Adminer 13 MiB, about 1.5 GB of Docker's 7.6 GB. During this task, Windows' Smart
 App Control blocked the compiled parts of `psycopg` and `confluent-kafka` on the laptop (in `M1/.venv`
 too) for a while; that led to decision M2-T1-8.
+
+T2 verification on 17 November 2026: all 12 contract tests pass using local Python 3.11,
+Pydantic 2.12.5, pandas 2.3.1 and pyarrow 19.0.1. Docker was stopped and the local packages
+differ from the project pins, so verification in the pinned workbench is still pending.
+No dependency pins were changed. The tests cover every row of the four reference/vendor CSVs,
+all runs and events, all 1,814 stream entries, and a 2,048-row sample of batch Parquet.
+The stream contains 1,787 structurally valid bars, 13 broken JSON strings, 13 bars whose close
+is `"N/A"`, and one valid end marker. Structural validity does not imply acceptance by cleaning.
+The tests also prove the eleven reasons match M1, reject deliberately wrong structures, and
+confirm a duplicate with a missing close still gets M1's `DUPLICATE_BAR` reason. Real regime
+labels were not read. M1 was not edited; no readers or pipeline integration were added (T3).
+Rechecked on 20 November 2026 in the pinned workbench (Python 3.11.18, Pydantic 2.13.5, pandas
+2.3.3, pyarrow 26.0.0): all 12 pass. The T2 bar model also passes every one of the 4,276,175 rows
+of `bars_1m.parquet`, not only the sample (about 30 s).
+
+To repeat T2's checks in the workbench:
+
+```sh
+docker compose exec workbench python -m unittest discover -s tests -p test_contracts.py -v
+```
+
+T3 verification on 20 November 2026: `python -m marketsim_m2.pipeline --stage door` in the
+workbench checked all 4,287,235 records of the seven batch files in about 28 s (the bars take
+27 s), quarantined none, wrote `output/door_report.csv` and exited with 0. The same rule run over
+`stream_bars.json` gives 1,787 bars and the `EOS` record passing, 13 `UNPARSEABLE_RECORD` and 13
+`SCHEMA_VIOLATION`. Small broken files show both outcomes: a vendor file's bad rows are quarantined
+with one reason each (a row with an extra field and one with `"N/A"` as `SCHEMA_VIOLATION`, an empty
+volume as `MISSING_REQUIRED_FIELD`), and a calendar with 30 February stops the run with exit code 1,
+naming the row. A first version gave a CSV row with an extra field `MISSING_REQUIRED_FIELD`, because
+Python's `csv` module stores extra values under an empty key; rows with the wrong number of fields
+are now caught first, as `SCHEMA_VIOLATION`. M1's readers receive every row (10,831 vendor rows and
+62 events checked in notebook 01). Notebook 01 runs top to bottom in the workbench with no error,
+its kernel peaking near 0.56 GB, and all 41 tests pass (18 of them new, in `tests/test_readers.py`).

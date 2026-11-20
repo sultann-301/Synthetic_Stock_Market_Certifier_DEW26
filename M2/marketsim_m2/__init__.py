@@ -12,6 +12,8 @@ T1    the Docker stack and its checks             ../docker-compose.yml, ../Dock
                                                   config.py (addresses), setup_checks.py (service checks)
 T2    record models and rejection vocabulary     contracts/records.py, contracts/reasons.py,
                                                   ../tests/test_contracts.py
+T3    the door: every record checked as read      readers.py, pipeline.py (stage door), contracts/reasons.py
+                                                  (door_reason), ../notebooks/01_contracts.ipynb
 """
 from marketsim_m2 import config
 
