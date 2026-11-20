@@ -21,6 +21,7 @@ file or step, then a number) and:
 | ID | Problem | Decision | Rows affected (final) |
 |---|---|---|---|
 | DOOR-1 | None: the seven batch files have exactly the structure their contracts describe | Nothing quarantined at the door; M1's rules decide every reject | 0 of 4,287,235 records |
+| ZONE-1 | None: every curated table keeps every guarantee of its zone contract, and equals M1's output | Nothing quarantined between zones | 0 of 4,240,455 curated bars |
 | STR-1 | 13 stream elements are cut-off JSON text | `UNPARSEABLE_RECORD` at the door | 13 at the door; final count in T13 |
 | STR-2 | 13 stream bars have the text `"N/A"` as their close | `SCHEMA_VIOLATION` at the door | 13 at the door; final count in T13 |
 
@@ -42,6 +43,27 @@ sessions and lateness are checked.
   volumes, empty closes, broken timestamps, duplicates, unknown tickers and runs, bars outside the
   session) are business problems in records of the right shape; T2's models let them through on
   purpose (M2-T2-3), and M1's cleaning gives each its one reason.
+- **Rows affected:** 0.
+
+## Between zones (T4)
+
+### ZONE-1. The curated tables keep every guarantee
+
+- **Evidence:** the raw bars as M1's reader returns them have §3.5's columns and types and all 4,276,175
+  rows once. After M1's cleaning, the 4,240,455 canonical bars pass every rule of the curated contract:
+  types, positive and finite prices and adjusted prices, non-negative volume and lateness, valid OHLC,
+  unique keys, known runs, a company version valid on each bar's date, every minute inside its day's
+  session, M1's quality flags only, freshness (all three runs end on 30 June 2025, their window's last
+  day, and the last bar arrived on 30 June at 20:28 UTC, before the earliest export on 2 July at
+  06:00 UTC) and the accounting (4,276,175 received = 4,240,455 accepted + 35,720 rejected). The
+  35,723 rejects, 10,926 daily bars, 10,926 reconciliation rows and the four reference tables pass
+  theirs. Every curated table equals M1's committed output, value for value.
+- **Detected by:** `python -m marketsim_m2.pipeline` (stage `curate`), reported in
+  [`output/zone_checks.csv`](../output/zone_checks.csv) and [`output/curated_vs_m1.csv`](../output/curated_vs_m1.csv);
+  notebook 01, section 6.
+- **Decision:** nothing to quarantine. The contracts stay in the pipeline as the safety net that proves
+  M1's cleaning still holds on every run; on deliberately broken input they catch what they should
+  (`docs/evidence/failing_run.txt`).
 - **Rows affected:** 0.
 
 ## The stream (first seen in T2, reasons from T3)

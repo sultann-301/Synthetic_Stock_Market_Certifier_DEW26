@@ -31,6 +31,7 @@ import pyarrow.parquet as pq
 from pydantic import TypeAdapter, ValidationError
 
 from marketsim_m2 import config
+from marketsim_m2.contracts import ContractHalt
 from marketsim_m2.contracts.reasons import REJECT_PRIORITY, RejectReason, door_reason
 from marketsim_m2.contracts.records import (
     EVENT_ADAPTER, BarRecord, CalendarRecord, SimRunRecord, SymbolHistoryRecord, SymbolRecord, VendorDailyRecord,
@@ -42,8 +43,8 @@ DETAIL_CHARS = 500
 HALT, QUARANTINE = "halt", "quarantine"
 
 
-class DoorHalt(Exception):
-    """A file broke its contract in a way that makes every later step wrong: the pipeline stops."""
+class DoorHalt(ContractHalt):
+    """A file broke its contract at the door in a way that makes every later step wrong: the pipeline stops."""
 
 
 @dataclass
@@ -217,12 +218,25 @@ def door_events(path: Path) -> DoorResult:
 
 
 def door_bars(path: Path, batch_rows: int = BAR_BATCH_ROWS) -> DoorResult:
-    """bars_1m.parquet: read in batches of rows, each row checked as one record."""
+    """bars_1m.parquet: the file's columns and types first, then every row checked as one record.
+
+    A Parquet file stores one type per column, so a missing column or a column of the wrong type
+    breaks every row at once: the file is broken as a whole and the pipeline stops (T4), as for a
+    CSV with the wrong header. The columns and types are those of Dataset Description §3.5, as M1
+    checks them (EXPECTED_BAR_SCHEMA).
+    """
+    from marketsim.cleaning import EXPECTED_BAR_SCHEMA  # M1's copy of §3.5
+
     path = Path(path)
+    file = pq.ParquetFile(path)
+    found = {field.name: str(field.type) for field in file.schema_arrow}
+    if found != EXPECTED_BAR_SCHEMA:
+        differences = sorted(set(found.items()) ^ set(EXPECTED_BAR_SCHEMA.items()))
+        raise DoorHalt(f"{path.name}: its columns and types differ from Dataset Description §3.5: {differences}")
 
     def records():
         source_row = 0
-        for batch in pq.ParquetFile(path).iter_batches(batch_size=batch_rows):
+        for batch in file.iter_batches(batch_size=batch_rows):
             for record in batch.to_pylist():
                 yield source_row, record
                 source_row += 1

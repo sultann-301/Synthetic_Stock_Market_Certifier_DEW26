@@ -1,0 +1,45 @@
+Evidence for T4: the pipeline on two deliberately broken copies of the pack.
+Both copies are built from the real files by `python -m marketsim_m2.broken_pack`.
+
+Planted in data/broken_pack (source_row is the record's 0-based position in its file):
+ source_row                                  change                                                         expected
+        100 vendor_daily.csv: NOVN's volume emptied                 MISSING_REQUIRED_FIELD (quarantined at the door)
+      16091                         low set to -1.0                            INVALID_NUMERIC_RANGE (M1's cleaning)
+      16092                run_id set to RUN-BROKEN                                      UNKNOWN_RUN (M1's cleaning)
+      16093                    high and low swapped                                     INVALID_OHLC (M1's cleaning)
+    2920589 received_at set to 2025-07-05 12:00 UTC accepted by M1, then the run stops: freshness (curated contract)
+
+====================================================================================================
+1. A file broken as a whole: bars_1m.parquet without its close column
+====================================================================================================
+$ python -m marketsim_m2.pipeline --raw-dir data/broken_pack_structure
+stage door:
+  exchange_calendar.csv         129 records         129 passed       0 quarantined     0.0 s
+  symbols.csv                    31 records          31 passed       0 quarantined     0.0 s
+  symbol_history.csv              3 records           3 passed       0 quarantined     0.0 s
+  sim_runs.json                   4 records           4 passed       0 quarantined     0.0 s
+  events.json                    62 records          62 passed       0 quarantined     0.0 s
+  vendor_daily.csv           10,831 records      10,831 passed       0 quarantined     0.1 s
+STOPPED by a contract: bars_1m.parquet: its columns and types differ from Dataset Description §3.5: [('close', 'double')]
+exit code 1
+
+====================================================================================================
+2. One problem for each layer of the contracts
+====================================================================================================
+$ python -m marketsim_m2.pipeline --raw-dir data/broken_pack
+stage door:
+  exchange_calendar.csv         129 records         129 passed       0 quarantined     0.0 s
+  symbols.csv                    31 records          31 passed       0 quarantined     0.0 s
+  symbol_history.csv              3 records           3 passed       0 quarantined     0.0 s
+  sim_runs.json                   4 records           4 passed       0 quarantined     0.0 s
+  events.json                    62 records          62 passed       0 quarantined     0.0 s
+  vendor_daily.csv           10,831 records      10,830 passed       1 quarantined     0.1 s
+  bars_1m.parquet         4,276,175 records   4,276,175 passed       0 quarantined    26.3 s
+  door: 4,287,235 records checked, 1 quarantined in 26.6 s
+stage curate:
+  raw bars: 4,276,175 rows match §3.5 (2 s)
+  M1's cleaning: 4,240,452 bars accepted, 35,723 rejected: OUTSIDE_SESSION 16,764, DUPLICATE_BAR 14,913, INVALID_OHLC 1,273, MISSING_REQUIRED_FIELD 850, INVALID_NUMERIC_RANGE 847, MALFORMED_TIMESTAMP 425, UNKNOWN_SYMBOL 393, UNKNOWN_RUN 261 (51 s)
+STOPPED by a contract: curated bars broke its contract (0 failing rows, 1 table rule(s)):
+  freshness: False (each run's newest bar on its window's last day, and none received after the run was exported)
+  freshness: RUN-2025C: 1 bar(s) received after the run was exported at 2025-07-02 06:00 UTC, the first RUN-2025C|SEC002|2025-03-04T17:50:00Z (source_row 2920589) at 2025-07-05 12:00 UTC
+exit code 1

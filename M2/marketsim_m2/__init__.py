@@ -14,6 +14,8 @@ T2    record models and rejection vocabulary     contracts/records.py, contracts
                                                   ../tests/test_contracts.py
 T3    the door: every record checked as read      readers.py, pipeline.py (stage door), contracts/reasons.py
                                                   (door_reason), ../notebooks/01_contracts.ipynb
+T4    whole tables between zones; broken input    contracts/schemas.py, curate.py, pipeline.py (stage curate),
+                                                  broken_pack.py, ../docs/evidence/failing_run.txt
 """
 from marketsim_m2 import config
 

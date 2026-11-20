@@ -156,15 +156,27 @@ class TestJsonDoors(FileTest):
 
 
 class TestBarsDoor(FileTest):
-    def test_bad_bars_are_quarantined_with_positions_across_batches(self):
-        rows = [bar(received_at=pd.Timestamp("2025-07-01 13:31", tz="UTC").to_pydatetime()) for _ in range(5)]
-        table = pa.Table.from_pylist(rows).set_column(7, "volume", pa.array(["100", "100", "100", "N/A", "100"]))
-        pq.write_table(table, self.folder / "bars_1m.parquet")
+    def bars_table(self, rows=5):
+        received = pd.Timestamp("2025-07-01 13:31", tz="UTC")
+        table = pa.Table.from_pylist([bar(received_at=received.to_pydatetime()) for _ in range(rows)])
+        return table.set_column(8, pa.field("received_at", pa.timestamp("ms", tz="UTC")),
+                                table.column("received_at").cast(pa.timestamp("ms", tz="UTC")))
+
+    def test_good_bars_pass_and_are_counted_across_batches(self):
+        pq.write_table(self.bars_table(), self.folder / "bars_1m.parquet")
         result = readers.door_bars(self.folder / "bars_1m.parquet", batch_rows=2)
-        self.assertEqual(result.records, 5)
-        self.assertEqual(list(result.quarantine["source_row"]), [0, 1, 2, 3, 4])  # a text volume is never an integer
-        self.assertEqual(set(result.quarantine["reject_reason"]), {"SCHEMA_VIOLATION"})
-        self.assertEqual(result.quarantine.loc[3, "run_id"], "RUN-2025A")
+        self.assertEqual((result.records, result.passed), (5, 5))
+
+    def test_a_column_of_the_wrong_type_halts(self):
+        table = self.bars_table().set_column(7, "volume", pa.array(["100", "100", "100", "N/A", "100"]))
+        pq.write_table(table, self.folder / "bars_1m.parquet")
+        with self.assertRaisesRegex(readers.DoorHalt, r"bars_1m\.parquet.*volume"):
+            readers.door_bars(self.folder / "bars_1m.parquet")
+
+    def test_a_missing_column_halts(self):
+        pq.write_table(self.bars_table().drop_columns(["close"]), self.folder / "bars_1m.parquet")
+        with self.assertRaisesRegex(readers.DoorHalt, "close"):
+            readers.door_bars(self.folder / "bars_1m.parquet")
 
 
 class TestRealPack(unittest.TestCase):

@@ -29,10 +29,14 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
 | `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1; T3 adds the one-reason rule for refused records. |
 | `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
-| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `door`). |
-| `notebooks/01_contracts.ipynb` | The door, shown: the reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1. |
-| `output/door_report.csv` | Per batch file: records read, passed and quarantined. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2) and `test_readers.py` (T3). |
+| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `door`, `curate`). |
+| `marketsim_m2/contracts/schemas.py` | T4: the Pandera schemas, one per zone hand-over, each row check named after the reject reason it guards. |
+| `marketsim_m2/curate.py` | T4: M1's cleaning in M1's order on the door's admitted rows, with a zone contract at each hand-over, and the comparison with `M1/output`. |
+| `marketsim_m2/broken_pack.py` | T4: builds deliberately broken copies of the pack in `data/` and, with `--evidence`, runs the pipeline on them. |
+| `notebooks/01_contracts.ipynb` | The contracts, shown: the door's reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1, the zone schemas, and the pipeline failing on broken input. |
+| `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated table, whether it equals M1's output. |
+| `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3) and `test_schemas.py` (T4). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -98,9 +102,21 @@ M1 keeps its own `M1/.venv`: the two environments pin different pyarrow versions
 docker compose exec workbench python -m marketsim_m2.pipeline
 ```
 
-It runs every stage built so far (now the door, T3) and ends with exit code 0, or 1 with the reason
-when a contract stops it. `--stage door` runs one stage; `--raw-dir <folder>` reads another raw
-zone without touching the committed outputs.
+It runs every stage built so far and ends with exit code 0, or 1 with the reason when a contract
+stops it: `door` (T3) checks every record of the seven batch files, and `curate` (T4) runs M1's
+cleaning on the admitted rows with a Pandera contract at each zone hand-over, writes the curated
+tables to `data/curated/pack/` and compares them with `M1/output`. About 2 minutes, peaking near
+4.8 GB. `--stage door` runs the stages up to that one; `--raw-dir <folder>` reads another raw zone
+without touching the committed outputs.
+
+To see the pipeline fail on deliberately broken input (T4):
+
+```sh
+docker compose exec workbench python -m marketsim_m2.broken_pack --evidence
+```
+
+It builds two broken copies of the pack in `data/`, runs the pipeline on each (exit code 1 both
+times) and saves what it printed in `docs/evidence/failing_run.txt`.
 
 ## Check the setup
 
@@ -166,3 +182,22 @@ Python's `csv` module stores extra values under an empty key; rows with the wron
 are now caught first, as `SCHEMA_VIOLATION`. M1's readers receive every row (10,831 vendor rows and
 62 events checked in notebook 01). Notebook 01 runs top to bottom in the workbench with no error,
 its kernel peaking near 0.56 GB, and all 41 tests pass (18 of them new, in `tests/test_readers.py`).
+
+T4 verification on 20 November 2026: `python -m marketsim_m2.pipeline` in the workbench ran the door
+and the new `curate` stage in about 1 minute 54 seconds, peaking at 4.8 GB, with exit code 0. The raw
+bars matched §3.5 (4,276,175 rows, each once); M1's cleaning, run in M1's order on the admitted rows,
+accepted 4,240,455 bars and rejected 35,720 with the same counts per reason as M1; every curated contract
+passed (`output/zone_checks.csv`); and the canonical bars of each run, the rejects, the daily bars and
+the reconciliation equal `M1/output` value for value (`output/curated_vs_m1.csv`), so M1's code gives
+the same tables under pyarrow 26. `python -m marketsim_m2.broken_pack --evidence` showed the pipeline
+failing twice with exit code 1 (`docs/evidence/failing_run.txt`): without its `close` column,
+`bars_1m.parquet` is stopped at the door; with one problem per layer, the vendor row with an empty
+volume is quarantined at the door, the three planted bars raise `INVALID_OHLC` to 1,273,
+`INVALID_NUMERIC_RANGE` to 847 and `UNKNOWN_RUN` to 261, and the bar received on 5 July stops the run
+at the curated freshness rule, which names it (source row 2,920,589). Two flaws were caught and fixed
+while building: Pandera reports a check by its error text when it has one, so the reasons now live in
+the check names and the readable rules in their descriptions; and a reject's detail quoted the first
+column sharing a check name, so it is now looked up by the failing column too (a test caught it). The
+door now also stops a Parquet file with the wrong columns or types (it would have quarantined every
+row). Notebook 01 runs top to bottom with its two new sections, and all 57 tests pass (14 new, in
+`tests/test_schemas.py`, and 2 new door tests).

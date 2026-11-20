@@ -1,0 +1,10 @@
+zone,table,rows,failed_rows,quarantined,action
+curated,exchange calendar,129,0,0,passed
+curated,symbols,30,0,0,passed
+curated,symbol versions,34,0,0,passed
+curated,sim runs,3,0,0,passed
+raw,raw bars,4276175,0,0,passed
+curated,curated bars,4240455,0,0,passed
+curated,rejects,35723,0,0,passed
+curated,daily bars,10926,0,0,passed
+curated,reconciliation,10926,0,0,passed
