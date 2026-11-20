@@ -31,7 +31,7 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
 | `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`). |
 | `marketsim_m2/catalog.py` | T6: the source-file catalogue: one row per pack file with its path, format, size, SHA-256, record count, per-type metadata and first ingestion time. |
-| `marketsim_m2/warehouse/` | T7: `schema.sql`, the star schema in PostgreSQL (schemas `dw` and `analytics`); `__init__.py` creates it and reads back what PostgreSQL holds. |
+| `marketsim_m2/warehouse/` | T7: `schema.sql`, the star schema in PostgreSQL (schemas `dw` and `analytics`); `__init__.py` creates it and reads back what PostgreSQL holds. T8: `load.py` builds the catalogue and dimension rows and upserts them (stage, then merge). |
 | `docs/warehouse_model.md` | T7: the warehouse model: every table's grain, key, expected rows and source, and the ER diagram. |
 | `marketsim_m2/flatten/` | T5: `runs.sql`, `events.sql` and `symbol_history.sql` flatten the nested files in DuckDB; `__init__.py` runs them and compares the result with M1's pandas tables. |
 | `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back). |
@@ -42,7 +42,7 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/01_contracts.ipynb` | The contracts, shown: the door's reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1, the zone schemas, and the pipeline failing on broken input. |
 | `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv`, `output/flatten_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated and per flattened table, whether it equals M1's. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6) and `test_warehouse_schema.py` (T7). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7) and `test_dimensions.py` (T8). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -112,9 +112,10 @@ It runs every stage built so far and ends with exit code 0, or 1 with the reason
 stops it: `catalog` (T6) describes and fingerprints every source file and checks it against
 `SHA256SUMS`, `door` (T3) checks every record of the seven batch files, `flatten` (T5) flattens the
 runs, the events and the symbol history in DuckDB into `data/flattened/pack/` and compares them with
-M1's pandas tables, and `curate` (T4) runs M1's cleaning on the admitted rows with a Pandera contract
+M1's pandas tables, `curate` (T4) runs M1's cleaning on the admitted rows with a Pandera contract
 at each zone hand-over, writes the curated tables to `data/curated/pack/` and compares them with
-`M1/output`. About 2 minutes, peaking near
+`M1/output`, and `dimensions` (T8) creates the star schema in PostgreSQL and upserts the catalogue
+and the dimensions (only from the real raw zone). About 2 minutes, peaking near
 4.8 GB. `--stage door` runs the stages up to that one; `--raw-dir <folder>` reads another raw zone
 without touching the committed outputs.
 
@@ -248,3 +249,18 @@ order. Inside rolled-back transactions it refused a reason outside the enum, a r
 uncatalogued file and a history row of an unknown security. The model is documented in
 `docs/warehouse_model.md` with its ER diagram. Notebook 02 runs top to bottom with its T7 section, and all
 84 tests pass (7 new, in `tests/test_warehouse_schema.py`). The tables are empty until T8 and T9.
+
+T8 verification on 21 November 2026: the new `dimensions` stage loaded the catalogue (9 rows) and the
+dimensions: `dim_run` 3, `dim_symbol` 31, `symbol_history` 3, `symbol_version` 34, `dim_date` 129 and
+`dim_time` 390, in about 0.1 s, all inserted. A second load inserted 0 and updated 0, left every table's
+checksum identical, and every table read back from PostgreSQL equals what was loaded, value for value.
+VALX's current sector is Technology (`symbols.csv` says Energy; the history wins, M1's HIS-2), SEC009 points
+at row 8 of `symbols.csv`, the 17 April early close is trading day 74 with 210 minutes, and 1 July is
+trading day 124, outside the batch window. The view `dw.trading_minute` holds 48,180 minutes (124 trading
+days × 390, less 180 on the early close); on 17 April its close band is 12:30-12:59 and midday 12:00-12:29.
+Every run, security, date, minute and source file the curated facts use is in the dimensions. In
+rolled-back transactions, a renamed company was updated in place (1 updated, 30 unchanged) and a row no
+longer in the source was kept and reported. A first try failed loudly: a missing source row for the index
+had made pandas store the column as decimals ("0.0"), which PostgreSQL refused for a whole-number column;
+the column is now a nullable integer. The whole pipeline ran with exit code 0 in about 2 minutes; notebook 02
+runs with its T8 section; all 93 tests pass (9 new, in `tests/test_dimensions.py`).

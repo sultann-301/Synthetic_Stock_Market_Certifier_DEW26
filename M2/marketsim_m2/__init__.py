@@ -23,6 +23,8 @@ T6    the source-file catalogue                   catalog.py, pipeline.py (stage
                                                   ../output/source_catalog.csv
 T7    the star schema                             warehouse/schema.sql, warehouse/__init__.py,
                                                   ../docs/warehouse_model.md
+T8    the catalogue and dimensions, loaded         warehouse/load.py, warehouse/schema.sql (view trading_minute),
+                                                  pipeline.py (stage dimensions)
 """
 from marketsim_m2 import config
 

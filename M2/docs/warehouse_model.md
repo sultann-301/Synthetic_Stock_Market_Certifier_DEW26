@@ -125,9 +125,9 @@ Rows are those expected from the real pack; the stream (T13) adds to `fact_bar_1
 
 | Table | Grain: one row is | Key | Rows | Filled from (task) |
 |---|---|---|---|---|
-| `source_file_catalog` | one source file of the pack | `source_file` | 9 | T6's catalogue (T9) |
+| `source_file_catalog` | one source file of the pack | `source_file` | 9 | T6's catalogue (T8, first: the dimensions point to it) |
 | `dim_run` | one simulation run, with every setting | `run_id` (unique with `config_version`) | 3 | T5's flattened runs (T8) |
-| `dim_symbol` | one security: 30 companies and the index | `security_id` | 31 | the cleaned symbols and their latest version (T8) |
+| `dim_symbol` | one security: 30 companies and the index | `security_id` | 31 | each security's latest version, so VALX is Technology (T8) |
 | `symbol_history` | one change to a company's record, as delivered | (`security_id`, `change_type`, `effective_date`) | 3 | T5's history (T8) |
 | `symbol_version` | one dated version of a security's record | (`security_id`, `valid_from`) | 34 | M1's symbol versions (T8) |
 | `dim_date` | one weekday of the calendar, trading or not | `date` | 129 | the cleaned calendar (T8) |
@@ -151,6 +151,12 @@ Rows are those expected from the real pack; the stream (T13) adds to `fact_bar_1
 | `run_daily_market` | one run and trading day: the market as a whole | (`run_id`, `trading_date`) | SQL (T10); `regime_ours` from T17 |
 | `run_certification` | one run and stylized fact: value, threshold, verdict | (`run_id`, `stylized_fact`) | Spark SQL (T19) |
 | `data_quality_metrics` | one metric (1 to 4) for one run or for all runs | (`metric`, `run_id`) | SQL (T10) |
+
+### View
+
+| View | Grain: one row is | Rows | What it adds |
+|---|---|---|---|
+| `trading_minute` | one minute of one trading day's own session | 48,180 | that day's band: the last 30 minutes are `close` (and win), the first 30 `open`, 12:00-13:29 `midday`; on the 17 April early close, `close` is 12:30-12:59 and `midday` 12:00-12:29 (T8) |
 
 The columns of every table, with their types and comments, are in `schema.sql`; notebook 02 lists them
 as PostgreSQL reports them.

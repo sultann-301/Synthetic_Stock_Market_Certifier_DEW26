@@ -307,3 +307,23 @@ CREATE TABLE IF NOT EXISTS dw.data_quality_metrics (
     PRIMARY KEY (metric, run_id)
 );
 COMMENT ON TABLE dw.data_quality_metrics IS 'Grain: one metric (1 to 4 of the overview) for one run or for all runs.';
+
+
+-- === Views ======================================================================================
+
+-- T8: every minute of every trading day's own session, with that day's band (decision M2-T8-5).
+-- Close is the day's last 30 minutes and wins over the other bands, so on the 17 April early close
+-- (210 minutes) the close band is 12:30-12:59 and midday shrinks to 12:00-12:29.
+CREATE OR REPLACE VIEW dw.trading_minute AS
+SELECT d.date                                   AS trading_date,
+       t.minute_of_session,
+       t.clock_time_local,
+       d.session_minutes - t.minute_of_session  AS minutes_to_close,
+       CASE WHEN d.session_minutes - t.minute_of_session <= 30 THEN 'close'
+            WHEN t.minute_of_session < 30 THEN 'open'
+            WHEN t.clock_time_local >= TIME '12:00' AND t.clock_time_local < TIME '13:30' THEN 'midday'
+            ELSE 'other' END                    AS band
+FROM dw.dim_date d
+JOIN dw.dim_time t ON t.minute_of_session < d.session_minutes
+WHERE d.is_trading_day;
+COMMENT ON VIEW dw.trading_minute IS 'Grain: one minute of one trading day''s own session, with that day''s band (open, midday, close, other).';

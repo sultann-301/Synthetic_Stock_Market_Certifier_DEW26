@@ -17,7 +17,11 @@ from marketsim_m2 import catalog, config, curate, flatten, readers
 from marketsim_m2.contracts import ContractHalt
 from marketsim_m2.contracts.schemas import ZoneHalt
 
-STAGES = ("catalog", "door", "flatten", "curate")
+STAGES = ("catalog", "door", "flatten", "curate", "dimensions")
+
+
+class WarehouseHalt(ContractHalt):
+    """A load into the warehouse broke one of its checks: the pipeline stops."""
 
 
 def _is_real(raw_dir: Path) -> bool:
@@ -110,6 +114,38 @@ def stage_curate(raw_dir: Path, state: dict) -> None:
         print("  every curated table equals M1/output")
     print(f"  curate: done in {time.perf_counter() - started:.0f} s")
     state["curated"] = tables
+
+
+def stage_dimensions(raw_dir: Path, state: dict) -> None:
+    """T8: the catalogue and the dimensions upserted into the warehouse; loading twice changes nothing.
+
+    The warehouse is built only from the delivered pack, so a run on a test folder stops before it.
+    """
+    if not _is_real(raw_dir):
+        print("  skipped: the warehouse is loaded only from the real raw zone (M1/data/raw)")
+        return
+    from marketsim_m2 import warehouse
+    from marketsim_m2.warehouse import load
+
+    started = time.perf_counter()
+    frames = load.dimension_frames(state["catalog"], state["flattened"], state["curated"], raw_dir)
+    missing = load.missing_dimension_keys(frames, state["curated"])
+    if missing:
+        raise WarehouseHalt(f"the curated facts use keys no dimension holds: {missing}")
+    engine = warehouse.engine()
+    try:
+        warehouse.create_schema(engine)
+        report = load.load_dimensions(engine, frames)
+        print("\n".join("  " + line for line in report.to_string(index=False).splitlines()))
+        checked = load.round_trip(engine, frames)
+        if not checked["identical"].all():
+            raise WarehouseHalt("a dimension read back from PostgreSQL differs from what was loaded:\n"
+                                + checked.to_string(index=False))
+    finally:
+        engine.dispose()
+    print(f"  dimensions: {int(report['rows'].sum()):,} rows in {len(report)} tables, each read back identical; "
+          f"every key the curated facts use is there ({time.perf_counter() - started:.1f} s)")
+    state["dimension_frames"] = frames
 
 
 def main(argv=None) -> int:
