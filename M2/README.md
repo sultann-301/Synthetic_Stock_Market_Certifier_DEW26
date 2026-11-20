@@ -29,16 +29,18 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
 | `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1; T3 adds the one-reason rule for refused records. |
 | `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
-| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `door`, `flatten`, `curate`). |
+| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`). |
+| `marketsim_m2/catalog.py` | T6: the source-file catalogue: one row per pack file with its path, format, size, SHA-256, record count, per-type metadata and first ingestion time. |
 | `marketsim_m2/flatten/` | T5: `runs.sql`, `events.sql` and `symbol_history.sql` flatten the nested files in DuckDB; `__init__.py` runs them and compares the result with M1's pandas tables. |
-| `notebooks/02_warehouse.ipynb` | Phase 2, shown: so far T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1). |
+| `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back). |
+| `output/source_catalog.csv` | T6: the source-file catalogue of the real pack, the record of each file's first ingestion. |
 | `marketsim_m2/contracts/schemas.py` | T4: the Pandera schemas, one per zone hand-over, each row check named after the reject reason it guards. |
 | `marketsim_m2/curate.py` | T4: M1's cleaning in M1's order on the door's admitted rows, with a zone contract at each hand-over, and the comparison with `M1/output`. |
 | `marketsim_m2/broken_pack.py` | T4: builds deliberately broken copies of the pack in `data/` and, with `--evidence`, runs the pipeline on them. |
 | `notebooks/01_contracts.ipynb` | The contracts, shown: the door's reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1, the zone schemas, and the pipeline failing on broken input. |
 | `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv`, `output/flatten_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated and per flattened table, whether it equals M1's. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4) and `test_flatten.py` (T5). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5) and `test_catalog.py` (T6). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -105,7 +107,8 @@ docker compose exec workbench python -m marketsim_m2.pipeline
 ```
 
 It runs every stage built so far and ends with exit code 0, or 1 with the reason when a contract
-stops it: `door` (T3) checks every record of the seven batch files, `flatten` (T5) flattens the
+stops it: `catalog` (T6) describes and fingerprints every source file and checks it against
+`SHA256SUMS`, `door` (T3) checks every record of the seven batch files, `flatten` (T5) flattens the
 runs, the events and the symbol history in DuckDB into `data/flattened/pack/` and compares them with
 M1's pandas tables, and `curate` (T4) runs M1's cleaning on the admitted rows with a Pandera contract
 at each zone hand-over, writes the curated tables to `data/curated/pack/` and compares them with
@@ -218,3 +221,17 @@ Broken copies of the files stop the SQL itself with a named reason: two RUN-2025
 different seeds, climate states in another order, an earnings event with a split's details, an unknown
 change type. Notebook 02 runs top to bottom in the workbench, and all tests pass (10 new, in
 `tests/test_flatten.py`).
+
+T6 verification on 21 November 2026: `python -m marketsim_m2.pipeline` ran the new first stage,
+`catalog`, then the door, `flatten` and `curate`, with exit code 0 in about 2 minutes 10 seconds. The
+catalogue holds the nine pack files (57,013,060 bytes hashed in about 1 s): every SHA-256 matches
+`SHA256SUMS`; the record counts are 31, 3, 129, 4, 4,276,175, 10,831, 62, 1,814 and 369, the bars'
+counted from the Parquet footer alone (5 zstd row groups); the door's seven counts equal the
+catalogue's; and every curated row points at a catalogued file (`canonical_bars` 4,240,455 and
+`rejects` 35,720 from `bars_1m.parquet`, `rejects` 3 from `events.json`), so the bars add up to the
+catalogue's 4,276,175. Running the catalogue stage again left `output/source_catalog.csv` byte-identical,
+first ingestion times included. A renamed copy keeps its hash; a file with one word changed gets a new
+hash and ingestion time while the others keep theirs; a file that differs from `SHA256SUMS` stops the
+run. Notebook 02 runs top to bottom with its T6 sections, and all 77 tests pass (10 new, in
+`tests/test_catalog.py`). The evidence of T4 was regenerated, as the pipeline's output now starts with
+the catalogue.

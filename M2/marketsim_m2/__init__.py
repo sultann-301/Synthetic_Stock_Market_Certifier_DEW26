@@ -19,6 +19,8 @@ T4    whole tables between zones; broken input    contracts/schemas.py, curate.p
 T5    runs, events and history flattened in DuckDB flatten/runs.sql, events.sql, symbol_history.sql,
                                                   flatten/__init__.py, pipeline.py (stage flatten),
                                                   ../notebooks/02_warehouse.ipynb
+T6    the source-file catalogue                   catalog.py, pipeline.py (stage catalog, first),
+                                                  ../output/source_catalog.csv
 """
 from marketsim_m2 import config
 

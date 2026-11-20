@@ -13,11 +13,11 @@ import sys
 import time
 from pathlib import Path
 
-from marketsim_m2 import config, curate, flatten, readers
+from marketsim_m2 import catalog, config, curate, flatten, readers
 from marketsim_m2.contracts import ContractHalt
 from marketsim_m2.contracts.schemas import ZoneHalt
 
-STAGES = ("door", "flatten", "curate")
+STAGES = ("catalog", "door", "flatten", "curate")
 
 
 def _is_real(raw_dir: Path) -> bool:
@@ -30,14 +30,26 @@ def _out_dir(stage: str, raw_dir: Path) -> Path:
     return folder
 
 
-def stage_door(raw_dir: Path, state: dict) -> None:
-    """T3: every record of the seven batch files through its contract; a report and the quarantine."""
-    if (Path(raw_dir) / "SHA256SUMS").is_file():
-        from marketsim.cleaning import check_raw_files  # M1's own check (T0)
+def stage_catalog(raw_dir: Path, state: dict) -> None:
+    """T6: every source file catalogued before anything reads it; its hash checked against SHA256SUMS."""
+    started = time.perf_counter()
+    real = _is_real(raw_dir)
+    table = catalog.build_catalog(raw_dir, previous=catalog.read_catalog() if real else None, require_all=real)
+    shown = table[["source_file", "format", "size_bytes", "row_count", "matches_delivery", "ingested_at_utc"]]
+    print("\n".join("  " + line for line in shown.to_string(index=False).splitlines()))
+    if real:
+        catalog.write_catalog(table)
+    print(f"  catalog: {len(table)} files, {int(table['size_bytes'].sum()):,} bytes hashed "
+          f"in {time.perf_counter() - started:.1f} s")
+    state["catalog"] = table
 
-        changed = check_raw_files(Path(raw_dir)).query("not unchanged")
-        if not changed.empty:
-            raise readers.DoorHalt(f"raw files differ from SHA256SUMS: {', '.join(changed['file'])}")
+
+def stage_door(raw_dir: Path, state: dict) -> None:
+    """T3: every record of the seven batch files through its contract; a report and the quarantine.
+
+    The raw files were already checked against SHA256SUMS by the catalog stage (T6), which also
+    counted each file's records; the door's counts must agree with the catalogue's.
+    """
     started = time.perf_counter()
     results = []
     for name, door in readers.BATCH_DOORS:
@@ -53,6 +65,8 @@ def stage_door(raw_dir: Path, state: dict) -> None:
         report.to_csv(config.OUTPUT_DIR / "door_report.csv", index=False, lineterminator="\n")
     print(f"  door: {int(report['records'].sum()):,} records checked, {len(quarantine):,} quarantined "
           f"in {time.perf_counter() - started:.1f} s")
+    catalog.check_counts(state["catalog"], results)
+    print("  every file's record count equals the catalogue's")
     state["door_results"] = results
 
 
@@ -80,6 +94,10 @@ def stage_curate(raw_dir: Path, state: dict) -> None:
     tables = curate.curate(raw_dir, state["door_results"])
     report = tables["zone_report"]
     print(report.to_string(index=False))
+    pointing = catalog.check_points_back(state["catalog"], {"canonical_bars": tables["canonical_bars"],
+                                                            "rejects": tables["rejects"]})
+    print("  every curated row points at a catalogued file: "
+          + ", ".join(f"{row.table} -> {row.source_file} {row.rows:,}" for row in pointing.itertuples()))
     curate.write_curated(tables, _out_dir("curated", raw_dir))
     if _is_real(raw_dir):
         report.to_csv(config.OUTPUT_DIR / "zone_checks.csv", index=False, lineterminator="\n")
