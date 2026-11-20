@@ -13,11 +13,11 @@ import sys
 import time
 from pathlib import Path
 
-from marketsim_m2 import config, curate, readers
+from marketsim_m2 import config, curate, flatten, readers
 from marketsim_m2.contracts import ContractHalt
 from marketsim_m2.contracts.schemas import ZoneHalt
 
-STAGES = ("door", "curate")
+STAGES = ("door", "flatten", "curate")
 
 
 def _is_real(raw_dir: Path) -> bool:
@@ -54,6 +54,24 @@ def stage_door(raw_dir: Path, state: dict) -> None:
     print(f"  door: {int(report['records'].sum()):,} records checked, {len(quarantine):,} quarantined "
           f"in {time.perf_counter() - started:.1f} s")
     state["door_results"] = results
+
+
+def stage_flatten(raw_dir: Path, state: dict) -> None:
+    """T5: the runs, the events and the symbol history flattened in DuckDB, for dim_run, fact_event and symbol_history."""
+    started = time.perf_counter()
+    tables = flatten.flatten(raw_dir, state["door_results"])
+    flatten.write_flattened(tables, _out_dir("flattened", raw_dir))
+    print("  " + ", ".join(f"{table} {len(frame):,} rows" for table, frame in tables.items())
+          + f" ({time.perf_counter() - started:.1f} s)")
+    if _is_real(raw_dir):
+        comparison = flatten.compare_with_m1(tables, raw_dir)
+        comparison.drop(columns=[c for c in ["difference"] if c in comparison]).to_csv(
+            config.OUTPUT_DIR / "flatten_vs_m1.csv", index=False, lineterminator="\n")
+        if not comparison["equal"].all():
+            print(comparison.to_string(index=False))
+            raise flatten.FlattenHalt("DuckDB's tables differ from M1's pandas tables (see above)")
+        print("  every flattened table equals M1's pandas table: same columns, types and values")
+    state["flattened"] = tables
 
 
 def stage_curate(raw_dir: Path, state: dict) -> None:

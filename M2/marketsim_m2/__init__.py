@@ -16,6 +16,9 @@ T3    the door: every record checked as read      readers.py, pipeline.py (stage
                                                   (door_reason), ../notebooks/01_contracts.ipynb
 T4    whole tables between zones; broken input    contracts/schemas.py, curate.py, pipeline.py (stage curate),
                                                   broken_pack.py, ../docs/evidence/failing_run.txt
+T5    runs, events and history flattened in DuckDB flatten/runs.sql, events.sql, symbol_history.sql,
+                                                  flatten/__init__.py, pipeline.py (stage flatten),
+                                                  ../notebooks/02_warehouse.ipynb
 """
 from marketsim_m2 import config
 

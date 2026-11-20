@@ -29,14 +29,16 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
 | `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1; T3 adds the one-reason rule for refused records. |
 | `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
-| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `door`, `curate`). |
+| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `door`, `flatten`, `curate`). |
+| `marketsim_m2/flatten/` | T5: `runs.sql`, `events.sql` and `symbol_history.sql` flatten the nested files in DuckDB; `__init__.py` runs them and compares the result with M1's pandas tables. |
+| `notebooks/02_warehouse.ipynb` | Phase 2, shown: so far T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1). |
 | `marketsim_m2/contracts/schemas.py` | T4: the Pandera schemas, one per zone hand-over, each row check named after the reject reason it guards. |
 | `marketsim_m2/curate.py` | T4: M1's cleaning in M1's order on the door's admitted rows, with a zone contract at each hand-over, and the comparison with `M1/output`. |
 | `marketsim_m2/broken_pack.py` | T4: builds deliberately broken copies of the pack in `data/` and, with `--evidence`, runs the pipeline on them. |
 | `notebooks/01_contracts.ipynb` | The contracts, shown: the door's reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1, the zone schemas, and the pipeline failing on broken input. |
-| `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated table, whether it equals M1's output. |
+| `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv`, `output/flatten_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated and per flattened table, whether it equals M1's. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3) and `test_schemas.py` (T4). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4) and `test_flatten.py` (T5). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -103,9 +105,11 @@ docker compose exec workbench python -m marketsim_m2.pipeline
 ```
 
 It runs every stage built so far and ends with exit code 0, or 1 with the reason when a contract
-stops it: `door` (T3) checks every record of the seven batch files, and `curate` (T4) runs M1's
-cleaning on the admitted rows with a Pandera contract at each zone hand-over, writes the curated
-tables to `data/curated/pack/` and compares them with `M1/output`. About 2 minutes, peaking near
+stops it: `door` (T3) checks every record of the seven batch files, `flatten` (T5) flattens the
+runs, the events and the symbol history in DuckDB into `data/flattened/pack/` and compares them with
+M1's pandas tables, and `curate` (T4) runs M1's cleaning on the admitted rows with a Pandera contract
+at each zone hand-over, writes the curated tables to `data/curated/pack/` and compares them with
+`M1/output`. About 2 minutes, peaking near
 4.8 GB. `--stage door` runs the stages up to that one; `--raw-dir <folder>` reads another raw zone
 without touching the committed outputs.
 
@@ -201,3 +205,16 @@ column sharing a check name, so it is now looked up by the failing column too (a
 door now also stops a Parquet file with the wrong columns or types (it would have quarantined every
 row). Notebook 01 runs top to bottom with its two new sections, and all 57 tests pass (14 new, in
 `tests/test_schemas.py`, and 2 new door tests).
+
+T5 verification on 21 November 2026: `python -m marketsim_m2.pipeline --stage flatten` ran the door
+and the new `flatten` stage, which turned `sim_runs.json` (4 objects) into 3 runs of 38 columns,
+`events.json` into 62 events (60 earnings, JORV's 2-for-1 split as 2.0, GALR's 45-minute halt) and
+`symbol_history.csv` into 3 changes, in about 0.3 s, and found each equal to M1's pandas table with
+the same columns, types and values (`output/flatten_vs_m1.csv`). Measured first: DuckDB's automatic
+detection reads `created_at` as a plain `TIMESTAMP` of 06:00 for `08:00:00+02:00`, the instant without
+its offset, so the SQL states every type and converts times from their text; a test moves an event to
+21:30 New York time and checks it keeps its local date (10 January) while its UTC instant is 11 January.
+Broken copies of the files stop the SQL itself with a named reason: two RUN-2025B exports with
+different seeds, climate states in another order, an earnings event with a split's details, an unknown
+change type. Notebook 02 runs top to bottom in the workbench, and all tests pass (10 new, in
+`tests/test_flatten.py`).
