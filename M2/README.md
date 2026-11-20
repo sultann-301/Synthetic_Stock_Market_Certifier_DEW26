@@ -31,6 +31,8 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
 | `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`). |
 | `marketsim_m2/catalog.py` | T6: the source-file catalogue: one row per pack file with its path, format, size, SHA-256, record count, per-type metadata and first ingestion time. |
+| `marketsim_m2/warehouse/` | T7: `schema.sql`, the star schema in PostgreSQL (schemas `dw` and `analytics`); `__init__.py` creates it and reads back what PostgreSQL holds. |
+| `docs/warehouse_model.md` | T7: the warehouse model: every table's grain, key, expected rows and source, and the ER diagram. |
 | `marketsim_m2/flatten/` | T5: `runs.sql`, `events.sql` and `symbol_history.sql` flatten the nested files in DuckDB; `__init__.py` runs them and compares the result with M1's pandas tables. |
 | `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back). |
 | `output/source_catalog.csv` | T6: the source-file catalogue of the real pack, the record of each file's first ingestion. |
@@ -40,7 +42,7 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/01_contracts.ipynb` | The contracts, shown: the door's reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1, the zone schemas, and the pipeline failing on broken input. |
 | `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv`, `output/flatten_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated and per flattened table, whether it equals M1's. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5) and `test_catalog.py` (T6). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6) and `test_warehouse_schema.py` (T7). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -235,3 +237,14 @@ hash and ingestion time while the others keep theirs; a file that differs from `
 run. Notebook 02 runs top to bottom with its T6 sections, and all 77 tests pass (10 new, in
 `tests/test_catalog.py`). The evidence of T4 was regenerated, as the pipeline's output now starts with
 the catalogue.
+
+T7 verification on 21 November 2026: `warehouse/schema.sql`, run twice in the workbench against the
+stack's PostgreSQL 17.11, created the schemas `dw` and `analytics`, the enum `dw.reject_reason` and 16
+tables, and the second run changed nothing (the tables, keys and links read back from PostgreSQL's
+catalogue were identical). PostgreSQL reports every table with its grain as a comment, the natural keys
+(`security_id`, `run_id`, `date`, `minute_of_session`, `bar_id`, ...), 27 foreign-key links including every
+`source_file` to the catalogue and none from a rejected record's `run_id`, and the 11 reject reasons in §4
+order. Inside rolled-back transactions it refused a reason outside the enum, a reject pointing at an
+uncatalogued file and a history row of an unknown security. The model is documented in
+`docs/warehouse_model.md` with its ER diagram. Notebook 02 runs top to bottom with its T7 section, and all
+84 tests pass (7 new, in `tests/test_warehouse_schema.py`). The tables are empty until T8 and T9.

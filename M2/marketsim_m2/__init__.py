@@ -21,6 +21,8 @@ T5    runs, events and history flattened in DuckDB flatten/runs.sql, events.sql,
                                                   ../notebooks/02_warehouse.ipynb
 T6    the source-file catalogue                   catalog.py, pipeline.py (stage catalog, first),
                                                   ../output/source_catalog.csv
+T7    the star schema                             warehouse/schema.sql, warehouse/__init__.py,
+                                                  ../docs/warehouse_model.md
 """
 from marketsim_m2 import config
 
