@@ -132,7 +132,9 @@ class TestAggregates(unittest.TestCase):
         self.assertTrue(first["index_log_return"].isna().all() and first["mean_stock_return"].isna().all())
         self.assertTrue((first["stocks_up"] + first["stocks_down"] == 0).all())
         self.assertTrue(market["index_intraday_vol"].notna().all())
-        self.assertTrue(market["regime_ours"].isna().all())  # until T17
+        # Empty until T17's classifier has run (python -m marketsim_m2.regime); then every day has one label.
+        self.assertTrue(market["regime_ours"].isna().all() or market["regime_ours"].notna().all())
+        self.assertTrue(set(market["regime_ours"].dropna()) <= {"calm", "normal", "stressed"})
 
     def test_intraday_volatility_recomputed_in_pandas(self):
         for run, day in [("RUN-2025A", "2025-01-07"), ("RUN-2025C", "2025-04-17")]:  # a bad day; the early close

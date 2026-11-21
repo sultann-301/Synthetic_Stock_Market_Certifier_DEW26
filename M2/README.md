@@ -47,9 +47,11 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `output/storage_benchmark.csv`, `docs/storage_benchmark.md`, `docs/evidence/storage_plans.txt` | T11: files, size and median query times of every layout on two disks; the report and the chosen partition key; DuckDB's `EXPLAIN ANALYZE` of the one-run query on each Parquet layout. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), and `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) and `test_regime_no_labels.py` (T17). |
 | `marketsim_m2/spark/` | T16: `session.py` reaches Spark Connect and reads the lake and the dimensions (over JDBC); `skew.py` measures where activity concentrates (rows and volume per run and security, rows per Spark partition) and times the response, an explicit broadcast of every dimension. |
-| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans. |
+| `marketsim_m2/regime.py` | T17: our own regime classification. Spark computes each run-day's spread between the index's and its companies' volatility; a hidden Markov model per run, with the run's own transition matrix, decodes calm, normal or stressed. It never reads the held-out labels. |
+| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks. |
+| `output/regime_ours.csv`, `output/regime_checks.csv`, `docs/regime.md` | T17: every run-day's label with its evidence and probabilities (also in `dw.regime_ours` and `dw.run_daily_market.regime_ours`), the checks that need no labels, and the rule explained. |
 | `output/spark_skew_concentration.csv`, `output/spark_skew_partitions.csv`, `output/spark_skew_response.csv`, `docs/spark_skew.md`, `docs/evidence/spark_skew_plans.txt` | T16: the measurements, the report and our response, and Spark's initial and final plans of the join in each variant. |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
@@ -513,3 +515,40 @@ Notebook 04 runs top to bottom in the workbench (`jupyter nbconvert --execute`) 
 against the stack, because the run-twice test needs more memory than a 3 GB workbench: 155 tests pass in 272 s
 (a 3.8 GB peak footprint), and 4 are skipped, the opt-in live Kafka tests of T12 to T15 (`T12_KAFKA_TEST=1` and so
 on), which were not run.
+
+## Our regime classification (T17)
+
+```sh
+docker compose exec workbench python -m marketsim_m2.regime
+docker compose exec workbench python -m unittest tests.test_regime_no_labels -v
+```
+
+`regime.py` (about 30 s) labels every run-day calm, normal or stressed and stores the labels in
+`dw.regime_ours` and `dw.run_daily_market.regime_ours`, plus `output/regime_ours.csv` and
+`output/regime_checks.csv`. A rerun gives the same labels. [`docs/regime.md`](docs/regime.md) explains the rule;
+notebook 04, sections 6 to 9, shows it. It needs the pipeline's lake and warehouse. The held-out labels are
+never read: the tests check the code, every file Python opens while it classifies, and that Spark cannot see them.
+
+**Spark's memory.** `docker-compose.yml` gives Spark `SPARK_DRIVER_MEMORY`, `2g` by default. With Docker Desktop
+at 3 GB, put `SPARK_DRIVER_MEMORY=1g` in `M2/.env` (git ignores it) and run `docker compose up -d spark`;
+otherwise the kernel stops the Spark container once its heap has grown (decision M2-T17-7).
+
+T17 verification on 21 and 22 November 2026, on the same Mac:
+- **Labels:** 369 run-days labelled, one each.
+
+  | Run | Calm | Normal | Stressed | Climate changes (expected) |
+  |---|---:|---:|---:|---:|
+  | RUN-2025A | 43 | 54 | 26 | 8 (4.5) |
+  | RUN-2025B | 35 | 63 | 25 | 3 (4.5) |
+  | RUN-2025C | 18 | 25 | 80 | 3 (3.8) |
+
+- **Fit:** EM converged in 13 iterations, with noise 0.052 and offsets +0.057, +0.030 and +0.036. The
+  configuration predicts every climate's spread within 0.06.
+- **Certainty:** 365 days have a top probability of at least 0.9.
+- **Companies' own volatility,** against normal (expected −0.35 and +0.51 from the variance multipliers):
+  calm −0.59, −0.51, −0.35 and stressed +0.75, +0.44, +0.41, in RUN-2025A, B and C.
+- **Spark's memory:** with Docker at 3 GB the Spark container was once stopped by the kernel (out of memory). The
+  feature job was then cut to one window and one aggregation (31 s instead of 53, the same values), and Spark
+  set to `1g`. After that, the labels were identical, the 18 T16 and T17 tests passed in the workbench (35 s),
+  and Spark held at 1.6 GiB.
+- **Notebook:** notebook 04 runs top to bottom in the workbench with no error.

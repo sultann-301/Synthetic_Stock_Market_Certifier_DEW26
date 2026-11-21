@@ -46,6 +46,11 @@ T16   Spark reads the data; where activity        spark/session.py, spark/skew.p
       concentrates, and the broadcast response    ../tests/test_spark_skew.py, ../notebooks/04_spark.ipynb,
                                                   ../output/spark_skew_*.csv, ../docs/spark_skew.md,
                                                   ../docs/evidence/spark_skew_plans.txt
+T17   our own regime classification             regime.py, warehouse/schema.sql (dw.regime_ours),
+                                                  ../docker-compose.yml, ../.env.example (SPARK_DRIVER_MEMORY),
+                                                  ../tests/test_regime_no_labels.py, ../tests/test_aggregates.py,
+                                                  ../output/regime_ours.csv, ../output/regime_checks.csv,
+                                                  ../docs/regime.md, ../notebooks/04_spark.ipynb
 """
 from marketsim_m2 import config
 

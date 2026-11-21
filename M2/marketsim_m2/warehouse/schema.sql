@@ -285,6 +285,25 @@ CREATE TABLE IF NOT EXISTS dw.run_daily_market (
 );
 COMMENT ON TABLE dw.run_daily_market IS 'Grain: one run and trading day: the market as a whole.';
 
+-- T17: our own regime classification, with the evidence for each label. The label is also written into
+-- run_daily_market.regime_ours, which a rebuild of the aggregates keeps (T10). No link to run_daily_market:
+-- its rows are replaced on every rebuild.
+CREATE TABLE IF NOT EXISTS dw.regime_ours (
+    run_id        text NOT NULL REFERENCES dw.dim_run (run_id),
+    trading_date  date NOT NULL REFERENCES dw.dim_date (date),
+    index_log_vol double precision NOT NULL,  -- ln of the index's volatility per minute that day
+    stock_log_vol double precision NOT NULL,  -- the same, averaged over the companies trading that day
+    spread        double precision NOT NULL,  -- index_log_vol - stock_log_vol: the rule's evidence
+    companies     integer NOT NULL,
+    herfindahl    double precision NOT NULL,  -- concentration of the companies' cap weights at that day's close
+    p_calm        double precision NOT NULL,  -- probability of each climate given the whole run (forward-backward)
+    p_normal      double precision NOT NULL,
+    p_stressed    double precision NOT NULL,
+    regime        text NOT NULL CHECK (regime IN ('calm', 'normal', 'stressed')),  -- the most likely sequence (Viterbi)
+    PRIMARY KEY (run_id, trading_date)
+);
+COMMENT ON TABLE dw.regime_ours IS 'Grain: one run and trading day: our climate label (T17), its evidence and its probabilities. Built without the held-out labels.';
+
 CREATE TABLE IF NOT EXISTS dw.run_certification (
     run_id         text NOT NULL REFERENCES dw.dim_run (run_id),
     stylized_fact  text NOT NULL,

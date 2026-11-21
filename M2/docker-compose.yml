@@ -84,7 +84,7 @@ services:
     image: marketsim_m2-spark:4.2.1
     command: >
       /opt/spark/sbin/start-connect-server.sh
-      --driver-memory 2g
+      --driver-memory ${SPARK_DRIVER_MEMORY:-2g}
       --conf spark.log.level=WARN
       --conf spark.sql.shuffle.partitions=4
       --conf spark.sql.session.timeZone=UTC
