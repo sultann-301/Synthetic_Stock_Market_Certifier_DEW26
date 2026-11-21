@@ -86,6 +86,12 @@ POSTGRES_URL = setting(
 )
 KAFKA_BOOTSTRAP = setting("MARKETSIM_KAFKA_BOOTSTRAP", f"127.0.0.1:{setting('KAFKA_PORT', '9094')}")
 SPARK_REMOTE = setting("MARKETSIM_SPARK_REMOTE", f"sc://127.0.0.1:{setting('SPARK_CONNECT_PORT', '15003')}")
+# T16: the Spark UI's REST API, where Spark reports what each query really did (its final plan, rows and bytes
+# shuffled). On the same host as Spark Connect: spark:4040 inside the stack, 127.0.0.1:4041 from the laptop.
+SPARK_UI_URL = setting(
+    "MARKETSIM_SPARK_UI",
+    "http://spark:4040" if SPARK_REMOTE.startswith("sc://spark:") else f"http://127.0.0.1:{setting('SPARK_UI_PORT', '4041')}",
+)
 
 # Spark runs inside its container, so whatever starts a Spark job, Spark itself reaches PostgreSQL
 # and the data folder by their names inside the stack, never through the laptop's ports.

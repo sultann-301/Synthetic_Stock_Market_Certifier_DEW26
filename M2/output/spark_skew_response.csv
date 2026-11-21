@@ -1,0 +1,4 @@
+variant,settings,broadcast_hint,result_rows,join_run,shuffles,rows_shuffled,bytes_shuffled,largest_shuffle_rows,largest_shuffle_size_in_memory,largest_shuffle_min_med_max_per_task,median_seconds,min_seconds,max_seconds,timed_runs
+adaptive execution off,"{""spark.sql.adaptive.enabled"": ""false""}",False,2583,SortMergeJoin,3,4247497,23668846,4240455,258.8 MiB,7.5 MiB / 37.5 MiB / 45.0 MiB,3.705,3.068,4.554,5
+Spark's default,,False,2583,BroadcastHashJoin,3,4243865,23632289,4240455,258.8 MiB,7.5 MiB / 37.5 MiB / 45.0 MiB,1.993,1.69,2.216,5
+explicit broadcast (our response),,True,2583,BroadcastHashJoin,1,5593,63692,5593,373.5 KiB,21.3 KiB / 50.0 KiB / 56.7 KiB,1.434,1.187,1.848,5

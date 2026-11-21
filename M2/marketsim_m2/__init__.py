@@ -42,6 +42,10 @@ T14   late-start and saved-progress experiment   ../tests/test_late_start.py, ..
                                                   ../notebooks/03_stream.ipynb, ../docs/streaming.md
 T15   optional watermark and five-minute windows stream/windows.py, stream/consumer.py, stream/schema.sql,
                                                   ../tests/test_windows.py, ../docs/evidence/watermark.json
+T16   Spark reads the data; where activity        spark/session.py, spark/skew.py, config.py (SPARK_UI_URL),
+      concentrates, and the broadcast response    ../tests/test_spark_skew.py, ../notebooks/04_spark.ipynb,
+                                                  ../output/spark_skew_*.csv, ../docs/spark_skew.md,
+                                                  ../docs/evidence/spark_skew_plans.txt
 """
 from marketsim_m2 import config
 

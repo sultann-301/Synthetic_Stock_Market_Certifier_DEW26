@@ -1,0 +1,25 @@
+layout,partition,rows,keys,share
+as read,0,614400,13,0.144890
+as read,1,737280,17,0.173868
+as read,2,614400,13,0.144890
+as read,3,737280,17,0.173868
+as read,4,614400,13,0.144890
+as read,5,614400,15,0.144890
+as read,6,184666,5,0.043549
+as read,7,123629,6,0.029155
+hashed on run_id,0,1413466,1,0.333329
+hashed on run_id,1,1413522,1,0.333342
+hashed on run_id,2,1413467,1,0.333329
+hashed on run_id,3,0,0,0.000000
+hashed on security_id,0,716183,5,0.168893
+hashed on security_id,1,1336170,10,0.315101
+hashed on security_id,2,1288979,9,0.303972
+hashed on security_id,3,899123,7,0.212035
+"hashed on run_id, security_id",0,1050497,23,0.247732
+"hashed on run_id, security_id",1,1079319,24,0.254529
+"hashed on run_id, security_id",2,938456,20,0.221310
+"hashed on run_id, security_id",3,1172183,26,0.276429
+hashed on trading_date,0,1055594,31,0.248934
+hashed on trading_date,1,1068283,31,0.251927
+hashed on trading_date,2,1181699,34,0.278673
+hashed on trading_date,3,934879,27,0.220467

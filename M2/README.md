@@ -47,7 +47,10 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `output/storage_benchmark.csv`, `docs/storage_benchmark.md`, `docs/evidence/storage_plans.txt` | T11: files, size and median query times of every layout on two disks; the report and the chosen partition key; DuckDB's `EXPLAIN ANALYZE` of the one-run query on each Parquet layout. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse) and `test_storage.py` (T11). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), and `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse). |
+| `marketsim_m2/spark/` | T16: `session.py` reaches Spark Connect and reads the lake and the dimensions (over JDBC); `skew.py` measures where activity concentrates (rows and volume per run and security, rows per Spark partition) and times the response, an explicit broadcast of every dimension. |
+| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans. |
+| `output/spark_skew_concentration.csv`, `output/spark_skew_partitions.csv`, `output/spark_skew_response.csv`, `docs/spark_skew.md`, `docs/evidence/spark_skew_plans.txt` | T16: the measurements, the report and our response, and Spark's initial and final plans of the join in each variant. |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -462,3 +465,51 @@ behind the event-time watermark. T13's eight tests and T14's live test were reru
 attempt overlapped the full replay and was refused by the single-consumer lock, then passed when
 run sequentially. Notebook evidence cells were executed directly with Python, not a Jupyter kernel.
 Full batch/Spark checks and unbounded streaming were not tested.
+
+## Spark: where activity concentrates (T16)
+
+```sh
+docker compose exec workbench python -m marketsim_m2.spark.skew
+docker compose exec workbench python -m unittest tests.test_spark_skew -v
+```
+
+Both need the stack and the pipeline's output: the lake `data/lake/canonical_bars/` and the loaded warehouse.
+`skew.py` (about a minute) reads the 4,240,455 bars from the lake and the dimensions over JDBC, measures rows
+and volume per run and per security, the rejects per run and the rows per Spark partition, then runs one join
+three ways (adaptive execution off, Spark's default, explicit broadcast). It writes the three
+`output/spark_skew_*.csv` tables and `docs/evidence/spark_skew_plans.txt`; [`docs/spark_skew.md`](docs/spark_skew.md)
+explains them, and notebook 04 shows them. Our response for every later analysis is decision M2-T16-4: broadcast
+every dimension explicitly.
+
+Start Spark from a script, a module (`python -m ...`), a test or a notebook, not from `python -c "..."`. pyspark
+4.2.1 treats a `-c` one-liner as its own doctest run and stops with "Could not find valid SPARK_HOME".
+
+T16 verification on 21 November 2026, on macOS (Apple silicon) with Docker Desktop at 3 GB of memory and 1 GB of
+swap. The Docker volume had been reset, so the warehouse was empty and `data/` was missing. The pipeline was run
+once on the laptop with `M2/.venv` (Python 3.11.16, every pinned package), because its 4.9 GB peak does not fit
+in a 3 GB workbench. It ended with exit code 0 in 214 s, peaking at a 5.5 GB memory footprint, with all 26 metric
+rows equal to M1's and the lake written (3 files, 84.7 MB). No committed file changed. In the workbench, Spark
+read 4,240,455 bars and `dim_run` 3, `dim_symbol` 31, `symbol_history` 3, `symbol_version` 34, `dim_date` 129 and
+`dim_time` 390 rows over JDBC, with the `time` columns as text (`09:30:00`).
+
+Measured:
+- **Rows:** each run 33.33 %, each full-window security 3.38 %.
+- **Volume:** INDEX 50.11 %, DALN 9.36 %.
+- **Reject rate:** RUN-2025A 1.25 %, RUN-2025C 0.43 %.
+- **Partitions:** hashing on `security_id` gave 716,183 to 1,336,170 rows per partition; hashing on `run_id`
+  left 1 of 4 partitions empty.
+
+The join of daily volume per run, sector and day (median of 5 runs after a warm-up, the same 2,583 rows every
+way):
+
+| Variant | Join | Rows shuffled | Median |
+|---|---|---:|---:|
+| adaptive execution off | sort-merge | 4,247,497 | 3.71 s |
+| Spark's default | broadcast, after the bars were already shuffled | 4,243,865 | 1.99 s |
+| explicit broadcast | broadcast | 5,593 | 1.43 s |
+
+Notebook 04 runs top to bottom in the workbench (`jupyter nbconvert --execute`) with no error. The nine tests in
+`tests/test_spark_skew.py` pass in the workbench (31 s). The whole suite ran with `M2/.venv` on the laptop,
+against the stack, because the run-twice test needs more memory than a 3 GB workbench: 155 tests pass in 272 s
+(a 3.8 GB peak footprint), and 4 are skipped, the opt-in live Kafka tests of T12 to T15 (`T12_KAFKA_TEST=1` and so
+on), which were not run.
