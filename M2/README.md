@@ -410,3 +410,23 @@ The real T12 replay was consumed into `marketsim-t13`: 1,813 data records, 1,671
 read back as 1,671 and 142. M1 and the batch pipeline were not modified. Full batch tests and
 T14's late-start experiment were not rerun. The finite consumer buffers through EOS, capped at
 10,000 entries, to preserve M1's earliest-receipt deduplication rule.
+
+## Late-start experiment (T14)
+
+```sh
+docker compose exec -e T14_KAFKA_TEST=1 -e T14_EVIDENCE=docs/evidence/late_start.json workbench python -m unittest discover -s tests -p test_late_start.py -v
+```
+
+The test completes the producer before starting a fresh consumer group, then restarts that same
+group. It reuses T12/T13 without changing their behavior. Details are in
+[streaming.md](docs/streaming.md#t14-start-the-consumer-after-production-finishes), with saved
+[evidence](docs/evidence/late_start.json) and a T14 section in [notebook 03](notebooks/03_stream.ipynb).
+
+T14 verification on 21 November 2026: the live late-start test passed against the local Kafka 4.4.0
+and PostgreSQL 17.11 services, using the same temporary pinned Python environment as T13. All 1,816
+messages were retained before the consumer began. A fresh group read all 1,813 data records,
+producing 1,671 accepted and 142 rejected outputs with every source row accounted for once. Saved
+next offsets equalled the partition ends (782 / 481 / 553). Restarting found no new replay and
+changed neither the warehouse checksums, output-topic ends nor saved input offsets. Temporary
+topics, group and the test's journal entry were removed. No production code changed; full batch
+checks and retention-expiry behavior were not tested.

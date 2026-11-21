@@ -1,0 +1,32 @@
+{
+  "producer_finished_utc": "2026-11-21T19:31:28.201761+00:00",
+  "consumer_started_utc": "2026-11-21T19:31:28.273701+00:00",
+  "producer_completed_before_consumer": true,
+  "source_records": 1814,
+  "kafka_messages_retained": 1816,
+  "fresh_group_offsets": {
+    "0": -1001,
+    "1": -1001,
+    "2": -1001
+  },
+  "retained_end_offsets": {
+    "0": 782,
+    "1": 481,
+    "2": 553
+  },
+  "committed_offsets_after_first_run": {
+    "0": 782,
+    "1": 481,
+    "2": 553
+  },
+  "accepted_read_back": 1671,
+  "rejected_read_back": 142,
+  "all_source_rows_accounted_for": true,
+  "restart": {
+    "status": "no new replay"
+  },
+  "restart_database_unchanged": true,
+  "restart_outputs_unchanged": true,
+  "restart_offsets_unchanged": true,
+  "temporary_topics_group_and_journal_removed": true
+}

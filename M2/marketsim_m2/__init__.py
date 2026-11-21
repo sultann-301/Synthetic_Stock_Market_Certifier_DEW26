@@ -38,6 +38,8 @@ T12   Kafka topics and lossless source replay    stream/topics.py, stream/produc
                                                   ../tests/test_producer.py, ../notebooks/03_stream.ipynb
 T13   consume, clean, persist and resume          stream/consumer.py, stream/cleaning.py, stream/schema.sql,
                                                   ../tests/test_consumer.py, ../docs/streaming.md
+T14   late-start and saved-progress experiment   ../tests/test_late_start.py, ../docs/evidence/late_start.json,
+                                                  ../notebooks/03_stream.ipynb, ../docs/streaming.md
 """
 from marketsim_m2 import config
 

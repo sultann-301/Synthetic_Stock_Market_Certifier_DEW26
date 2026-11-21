@@ -230,3 +230,14 @@ The single-broker setup provides no redundancy if the broker's storage is lost.
 Recovery table: `stream.completed_session`, one row per hash of consumer group, topic and ending
 partition offsets; stores the input fingerprint, JSON output records and database-save timestamp.
 Kept outside `dw` so T7's warehouse model remains intact. Operational detail: [streaming.md](streaming.md).
+
+### T14: late-start and saved-progress proof
+
+| ID | Decision | Tag | Why | Option not taken |
+|---|---|---|---|---|
+| M2-T14-1 | Finish and acknowledge the complete replay before creating the test consumer group; record both times and the retained partition ends. | Ours, implementing the roadmap's late-start requirement | Explicit ordering proves the consumer started after every source message was sent, without an arbitrary sleep. | Starting both programs together and assuming the consumer was late. |
+| M2-T14-2 | Reuse T13's explicit beginning position for fresh partitions and its committed position for restarts. | Ours | Saved progress determines resumption; starting at the end would skip retained messages. | Changing consumer defaults only for the demonstration. |
+| M2-T14-3 | Use temporary raw/output topics and a fresh group; verify all output source rows, committed offsets and unchanged database/output state after restarting; remove the test resources. | Ours | A repeatable proof must not reset the real consumer's progress or append test messages to its output topics. | Deleting real topics or resetting marketsim-t13. |
+
+Evidence: [late_start.json](evidence/late_start.json). This checks consumer start timing while Kafka
+retains the replay, not event lateness, retention expiry or broker storage loss.

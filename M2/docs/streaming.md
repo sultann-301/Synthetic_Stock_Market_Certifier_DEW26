@@ -65,3 +65,32 @@ The live test uses its own raw/output topics and group, then deletes them. It wr
 stream facts into the real local M2 warehouse, so T8's dimensions must already exist. It checks a
 mid-write database failure, interruption after the database commit, recovery using saved results,
 output counts and committed input offsets. It does not reload the batch or test T14's late start.
+
+## T14: start the consumer after production finishes
+
+The isolated test sends and confirms the whole replay before creating a fresh consumer group.
+It then checks that Kafka still holds 1,816 messages (1,813 data plus three end markers), and
+that the group has no saved offsets. T13 explicitly starts each partition at its beginning when
+there is no saved offset; it does not depend on Kafka's default offset-reset setting.
+
+The late consumer reads all 1,813 data records: 1,671 accepted and 142 rejected. Its saved next
+positions equal the retained end positions on all three partitions. The test reads both output
+topics with `read_committed`, proving every source row occurs exactly once across the two outputs.
+Restarting the same group finds no new replay, leaves warehouse checksums unchanged, adds no
+Kafka outputs and leaves its saved offsets unchanged.
+
+```sh
+docker compose exec -e T14_KAFKA_TEST=1 -e T14_EVIDENCE=docs/evidence/late_start.json workbench python -m unittest discover -s tests -p test_late_start.py -v
+```
+
+The test removes only its temporary topics, group and recovery-journal entry. It uses the existing
+T13 consumer and writes the same intended stream facts; it does not reset the real consumer group
+or modify batch facts. T8's catalogue/dimensions must exist. Without `T14_KAFKA_TEST=1`, the live
+test is skipped explicitly. The saved [evidence](evidence/late_start.json) is written only after all
+assertions and cleanup succeed.
+
+Starting a consumer late is not the same as a late market event. Kafka retains messages even when
+no consumer is running, subject to its retention limits. This experiment proves delayed consumption
+while the data remains retained; it does not prove recovery after retention expiry or broker data
+loss. Starting a fresh group at the end would skip the already-published messages; this consumer
+explicitly starts at the beginning. No producer/consumer code changes were needed for T14.
