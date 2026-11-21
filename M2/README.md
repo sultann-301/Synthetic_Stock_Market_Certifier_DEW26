@@ -47,10 +47,11 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `output/storage_benchmark.csv`, `docs/storage_benchmark.md`, `docs/evidence/storage_plans.txt` | T11: files, size and median query times of every layout on two disks; the report and the chosen partition key; DuckDB's `EXPLAIN ANALYZE` of the one-run query on each Parquet layout. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) and `test_regime_no_labels.py` (T17). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) and `test_analyses_df.py` (T18; it needs the analytics tables). |
 | `marketsim_m2/spark/` | T16: `session.py` reaches Spark Connect and reads the lake and the dimensions (over JDBC); `skew.py` measures where activity concentrates (rows and volume per run and security, rows per Spark partition) and times the response, an explicit broadcast of every dimension. |
+| `marketsim_m2/spark/analyses_df.py`, `marketsim_m2/spark/run.py` | T18: the five DataFrame-API analyses of Appendix C (A1 to A5), and the command that writes each to its PostgreSQL table in `analytics`, with its primary key and grain. |
 | `marketsim_m2/regime.py` | T17: our own regime classification. Spark computes each run-day's spread between the index's and its companies' volatility; a hidden Markov model per run, with the run's own transition matrix, decodes calm, normal or stressed. It never reads the held-out labels. |
-| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks. |
+| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL. |
 | `output/regime_ours.csv`, `output/regime_checks.csv`, `docs/regime.md` | T17: every run-day's label with its evidence and probabilities (also in `dw.regime_ours` and `dw.run_daily_market.regime_ours`), the checks that need no labels, and the rule explained. |
 | `output/spark_skew_concentration.csv`, `output/spark_skew_partitions.csv`, `output/spark_skew_response.csv`, `docs/spark_skew.md`, `docs/evidence/spark_skew_plans.txt` | T16: the measurements, the report and our response, and Spark's initial and final plans of the join in each variant. |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
@@ -551,4 +552,40 @@ T17 verification on 21 and 22 November 2026, on the same Mac:
   feature job was then cut to one window and one aggregation (31 s instead of 53, the same values), and Spark
   set to `1g`. After that, the labels were identical, the 18 T16 and T17 tests passed in the workbench (35 s),
   and Spark held at 1.6 GiB.
+- **Notebook:** notebook 04 runs top to bottom in the workbench with no error.
+
+## Spark analyses, DataFrame API (T18)
+
+```sh
+docker compose exec workbench python -m marketsim_m2.spark.run
+docker compose exec workbench python -m marketsim_m2.spark.run A3 A5
+docker compose exec workbench python -m unittest tests.test_analyses_df -v
+```
+
+`run.py` (about 40 s) builds the five analyses of Appendix C's left column in Spark's DataFrame API and writes each
+to PostgreSQL with mode `overwrite`. It then gives each table its primary key and a comment naming its grain:
+
+| Code | Table in `analytics` | Rows |
+|---|---|---:|
+| A1 | `daily_ohlcv` | 10,926 |
+| A2 | `volatility_by_regime` | 368 |
+| A3 | `rolling_correlation` | 144,480 |
+| A4 | `intraday_profile` | 1,170 |
+| A5 | `volatility_memory` | 279 |
+
+Name codes to run only some of them. It needs the lake, the warehouse and T17's labels (for A2). The data dictionary
+lists every table's grain and columns, and notebook 04, sections 10 to 15, reads them back.
+
+T18 verification on 22 November 2026 (Docker at 3 GB, Spark at `1g`):
+- **Run:** `run.py` wrote the five tables in 38 s, and every primary key was added, so no grain has a duplicate.
+- **Independent checks** in `tests/test_analyses_df.py`, without Spark; all six tests pass in 1.3 s:
+  - A1 equals `dw.fact_bar_daily` (M1's pandas) on all 10,926 bars and T10's returns to 1e-12.
+  - A2, A3 (every pair and day of RUN-2025B) and A5 equal pandas on T10's returns to 1e-12.
+  - A4 equals DuckDB on the lake to 1e-9.
+- **Results:**
+  - The index's realised volatility rises from calm to normal to stressed in every run: 0.17, 0.26, 0.57
+    (RUN-2025A); 0.06, 0.17, 0.23 (B); 0.29, 0.36, 0.59 (C).
+  - Parkinson against realised is 0.986 for the companies over all days.
+  - A3 has 434 pairs per run, because YARL and DOVV never trade together.
+  - The index's volatility memory at lag 1 is 0.50, 0.36 and 0.16.
 - **Notebook:** notebook 04 runs top to bottom in the workbench with no error.

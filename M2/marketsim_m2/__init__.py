@@ -51,6 +51,8 @@ T17   our own regime classification             regime.py, warehouse/schema.sql 
                                                   ../tests/test_regime_no_labels.py, ../tests/test_aggregates.py,
                                                   ../output/regime_ours.csv, ../output/regime_checks.csv,
                                                   ../docs/regime.md, ../notebooks/04_spark.ipynb
+T18   five analyses in the DataFrame API          spark/analyses_df.py, spark/run.py, ../tests/test_analyses_df.py,
+                                                  ../notebooks/04_spark.ipynb (sections 10 to 15)
 """
 from marketsim_m2 import config
 
