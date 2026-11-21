@@ -1,4 +1,4 @@
-"""The M2 batch pipeline, stage by stage: catalog, door, flatten, curate, dimensions, facts, aggregates.
+"""The M2 batch pipeline, stage by stage: catalog, door, flatten, curate, dimensions, facts, aggregates, parquet.
 Each task adds its stage; run them in the workbench:
 
     docker compose exec workbench python -m marketsim_m2.pipeline                 every stage built so far
@@ -19,7 +19,7 @@ from marketsim_m2.contracts import ContractHalt
 from marketsim_m2.contracts.schemas import ZoneHalt
 from marketsim_m2.warehouse import WarehouseHalt
 
-STAGES = ("catalog", "door", "flatten", "curate", "dimensions", "facts", "aggregates")
+STAGES = ("catalog", "door", "flatten", "curate", "dimensions", "facts", "aggregates", "parquet")
 
 
 def _is_real(raw_dir: Path) -> bool:
@@ -210,6 +210,26 @@ def stage_aggregates(raw_dir: Path, state: dict) -> None:
     print(f"  aggregates: rebuilt in one transaction; the vendor comparison done again in SQL agrees with M1's on all "
           f"{found['days']:,} days; all {len(comparison)} metric rows equal M1's exactly "
           f"({time.perf_counter() - started:.1f} s)")
+
+
+def stage_parquet(raw_dir: Path, state: dict) -> None:
+    """T11: the curated bars written as partitioned Parquet (the chosen layout) for Spark, in data/lake/.
+
+    It reads the curated bars the curate stage saved, and checks that the lake holds exactly them.
+    Like the warehouse, the lake is built only from the delivered pack.
+    """
+    if not _is_real(raw_dir):
+        print("  skipped: the lake is written only from the real raw zone (M1/data/raw)")
+        return
+    from marketsim_m2 import storage
+
+    written = storage.write_lake()
+    if not written["same_rows_as_curated"] or written["rows"] != len(state["curated"]["canonical_bars"]):
+        raise ZoneHalt(f"the lake does not hold the curated bars: {written}")
+    print(f"  parquet: {written['rows']:,} bars in {written['files']} files, {written['size_mb']} MB "
+          f"({storage.layout(storage.CHOSEN).label}), at "
+          f"{written['path'].relative_to(config.M2_DIR).as_posix()}; the same rows as the curated table "
+          f"({written['seconds']:.0f} s)")
 
 
 def main(argv=None) -> int:

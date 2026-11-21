@@ -29,12 +29,13 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
 | `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1; T3 adds the one-reason rule for refused records. |
 | `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
-| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`, `dimensions`, `facts`, `aggregates`). |
+| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`, `dimensions`, `facts`, `aggregates`, `parquet`). |
+| `marketsim_m2/storage.py` | T11: the curated bars as Parquet in five layouts and as CSV, written and read with DuckDB; the benchmark; the lake copy for Spark (`data/lake/canonical_bars/`, partitioned by run). |
 | `marketsim_m2/catalog.py` | T6: the source-file catalogue: one row per pack file with its path, format, size, SHA-256, record count, per-type metadata and first ingestion time. |
 | `marketsim_m2/warehouse/` | T7: `schema.sql`, the star schema in PostgreSQL (schemas `dw` and `analytics`); `__init__.py` creates it and reads back what PostgreSQL holds. T8: `load.py` builds the catalogue and dimension rows and upserts them (stage, then merge). T9: `load.py` also replaces the batch's slice of the five facts in one transaction and reads them back (zone 3); `measure.py` times five ways of loading the bars and measures what the text keys cost. T10: `aggregates.sql` rebuilds `symbol_daily_stats`, `run_daily_market` and `data_quality_metrics` from the facts, `aggregates.py` runs it and compares metrics 1 to 4 with M1's; `schema.sql` adds the views `expected_bars` and `vendor_comparison`. |
 | `docs/warehouse_model.md` | T7: the warehouse model: every table's grain, key, expected rows and source, and the ER diagram. |
 | `marketsim_m2/flatten/` | T5: `runs.sql`, `events.sql` and `symbol_history.sql` flatten the nested files in DuckDB; `__init__.py` runs them and compares the result with M1's pandas tables. |
-| `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back), T7's star schema, T8's dimensions loaded twice, T9's facts loaded twice, read back, a failed load undone and the measurements, and T10's aggregates and metrics beside M1's. |
+| `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back), T7's star schema, T8's dimensions loaded twice, T9's facts loaded twice, read back, a failed load undone and the measurements, T10's aggregates and metrics beside M1's, and T11's layouts, benchmark and lake. |
 | `output/source_catalog.csv` | T6: the source-file catalogue of the real pack, the record of each file's first ingestion. |
 | `marketsim_m2/contracts/schemas.py` | T4: the Pandera schemas, one per zone hand-over, each row check named after the reject reason it guards. |
 | `marketsim_m2/curate.py` | T4: M1's cleaning in M1's order on the door's admitted rows, with a zone contract at each hand-over, and the comparison with `M1/output`. |
@@ -43,9 +44,10 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv`, `output/flatten_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated and per flattened table, whether it equals M1's. |
 | `output/warehouse_checks.csv` | T9: per fact, the rows loaded and read back, whether they are identical, zone 3's verdict, the links checked and broken, and rows without a source. |
 | `output/metrics_vs_m1.csv` | T10: metrics 1 to 4 from the warehouse beside M1's `output/metrics.csv`, per run and for all runs: numerator, denominator, value, equal. |
+| `output/storage_benchmark.csv`, `docs/storage_benchmark.md`, `docs/evidence/storage_plans.txt` | T11: files, size and median query times of every layout on two disks; the report and the chosen partition key; DuckDB's `EXPLAIN ANALYZE` of the one-run query on each Parquet layout. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) and `test_aggregates.py` (T10; it needs the facts in the warehouse). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse) and `test_storage.py` (T11). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -119,10 +121,17 @@ M1's pandas tables, `curate` (T4) runs M1's cleaning on the admitted rows with a
 at each zone hand-over, writes the curated tables to `data/curated/pack/` and compares them with
 `M1/output`, `dimensions` (T8) creates the star schema in PostgreSQL and upserts the catalogue
 and the dimensions, `facts` (T9) replaces the five facts in one transaction, reads them back and
-checks them again, and `aggregates` (T10) rebuilds the summary tables and metrics 1 to 4 in SQL and
-compares the metrics with M1's (these three only from the real raw zone). About 5 minutes, peaking near
-4.9 GB; the `facts` stage alone takes about 3 (one minute to load, two to read back and check), the
-`aggregates` stage about 10 seconds.
+checks them again, `aggregates` (T10) rebuilds the summary tables and metrics 1 to 4 in SQL and
+compares the metrics with M1's, and `parquet` (T11) writes the bars as Parquet partitioned by run into
+`data/lake/canonical_bars/` for Spark (these four only from the real raw zone). About 5 minutes, peaking
+near 4.9 GB; the `facts` stage alone takes about 3 (one minute to load, two to read back and check), the
+`aggregates` and `parquet` stages about 10 seconds each.
+
+To repeat T11's storage benchmark (about 10 minutes: every layout written and timed on two disks):
+
+```sh
+docker compose exec workbench python -m marketsim_m2.storage --benchmark
+```
 `--stage door` runs the stages up to that one; `--raw-dir <folder>` reads another raw zone
 without touching the committed outputs.
 
@@ -310,3 +319,19 @@ The first comparison flagged six values 1e-16 apart although every count was equ
 parser had read M1's 17-digit values inexactly; read with `float_precision="round_trip"`, all are equal. The
 whole pipeline ran with exit code 0 in 284 s, peaking at 4.6 GB; notebook 02 runs with its T10 section; all
 111 tests pass (10 new, in `tests/test_aggregates.py`).
+
+T11 verification on 21 November 2026: `python -m marketsim_m2.storage --benchmark` wrote the 4,240,455 curated
+bars in six layouts, each holding exactly the curated rows (same count and fingerprint) and giving the same
+answer to every query, and timed four queries on each, on the shared folder and on the container's own disk
+(`output/storage_benchmark.csv`, `docs/storage_benchmark.md`). CSV: 902.6 MB, 6.6 s for every query on the
+shared folder. Parquet in one file: 181.7 MB with snappy, 84.6 MB with zstd, 0.09 to 0.39 s. Partitioned by
+run: 3 files, 84.7 MB, 0.10 to 0.17 s, the one-run query reading 1 of 3 files (DuckDB's `EXPLAIN ANALYZE`); by
+run and month: 18 files, 0.30 to 0.56 s, 6 of 18 read; by run and day: 369 files, 4.9 to 7.1 s. On the
+container's disk the same 369 files take 0.05 s: each file costs most on the folder shared with Windows. The
+lake is partitioned by run. Two fixes on the way: the first CSV came back with the empty `quality_flags` of most
+bars as missing (CSV writes both alike; the column is now quoted and read with `allow_quoted_nulls = false`), and
+DuckDB's `PARTITION_BY` left its files unsorted and split 369 folders into 1,098 files, so each folder is written
+with its own `COPY`. The new `parquet` stage wrote `data/lake/canonical_bars/` (3 files, 84.7 MB, the curated
+rows exactly) and Spark read it back: 4,240,455 bars, the run from the folder names. The whole pipeline ran with
+exit code 0 in 270 s, peaking at 4.8 GB; notebook 02 runs with its T11 section; all 121 tests pass (10 new, in
+`tests/test_storage.py`).

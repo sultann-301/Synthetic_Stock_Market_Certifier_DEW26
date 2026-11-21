@@ -32,6 +32,8 @@ T10   aggregates and metrics 1 to 4, in SQL       warehouse/aggregates.sql, ware
                                                   warehouse/schema.sql (views expected_bars, vendor_comparison),
                                                   pipeline.py (stage aggregates), ../tests/test_aggregates.py,
                                                   ../output/metrics_vs_m1.csv
+T11   partitioned Parquet, CSV benchmark, DuckDB  storage.py, pipeline.py (stage parquet), ../tests/test_storage.py,
+                                                  ../output/storage_benchmark.csv, ../docs/storage_benchmark.md
 """
 from marketsim_m2 import config
 
