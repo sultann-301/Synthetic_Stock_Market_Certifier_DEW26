@@ -25,6 +25,9 @@ T7    the star schema                             warehouse/schema.sql, warehous
                                                   ../docs/warehouse_model.md
 T8    the catalogue and dimensions, loaded         warehouse/load.py, warehouse/schema.sql (view trading_minute),
                                                   pipeline.py (stage dimensions)
+T9    the facts, loaded idempotently; run twice    warehouse/load.py (facts, read-back, zone 3), warehouse/measure.py,
+                                                  pipeline.py (stage facts), ../tests/test_idempotent_load.py,
+                                                  ../output/warehouse_checks.csv, ../docs/evidence/load_methods.csv
 """
 from marketsim_m2 import config
 

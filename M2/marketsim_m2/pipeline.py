@@ -1,4 +1,5 @@
-"""The M2 batch pipeline, stage by stage. Each task adds its stage; run them in the workbench:
+"""The M2 batch pipeline, stage by stage: catalog, door, flatten, curate, dimensions, facts.
+Each task adds its stage; run them in the workbench:
 
     docker compose exec workbench python -m marketsim_m2.pipeline                 every stage built so far
     docker compose exec workbench python -m marketsim_m2.pipeline --stage door    the stages up to this one
@@ -16,12 +17,9 @@ from pathlib import Path
 from marketsim_m2 import catalog, config, curate, flatten, readers
 from marketsim_m2.contracts import ContractHalt
 from marketsim_m2.contracts.schemas import ZoneHalt
+from marketsim_m2.warehouse import WarehouseHalt
 
-STAGES = ("catalog", "door", "flatten", "curate", "dimensions")
-
-
-class WarehouseHalt(ContractHalt):
-    """A load into the warehouse broke one of its checks: the pipeline stops."""
+STAGES = ("catalog", "door", "flatten", "curate", "dimensions", "facts")
 
 
 def _is_real(raw_dir: Path) -> bool:
@@ -146,6 +144,42 @@ def stage_dimensions(raw_dir: Path, state: dict) -> None:
     print(f"  dimensions: {int(report['rows'].sum()):,} rows in {len(report)} tables, each read back identical; "
           f"every key the curated facts use is there ({time.perf_counter() - started:.1f} s)")
     state["dimension_frames"] = frames
+
+
+def stage_facts(raw_dir: Path, state: dict) -> None:
+    """T9: the batch's slice of the five facts replaced in one transaction, then read back and checked (zone 3).
+
+    Loading twice gives the same database: each fact's checksum is compared with the one before the load.
+    Like the dimensions, the facts are loaded only from the delivered pack.
+    """
+    if not _is_real(raw_dir):
+        print("  skipped: the warehouse is loaded only from the real raw zone (M1/data/raw)")
+        return
+    from marketsim_m2 import warehouse
+    from marketsim_m2.warehouse import load
+
+    started = time.perf_counter()
+    frames = load.fact_frames(state["curated"], state["flattened"])
+    tables = [table for table, _, _ in load.FACTS]
+    engine = warehouse.engine()
+    try:
+        before = load.checksums(engine, tables)
+        report = load.load_facts(engine, frames)
+        after = load.checksums(engine, tables)
+        report["same_as_before"] = report["table"].map(lambda table: "yes" if after[table] == before[table] else "no")
+        print("\n".join("  " + line for line in report.to_string(index=False).splitlines()))
+        loaded = time.perf_counter() - started
+        checks = load.check_facts(engine, frames, state["curated"])
+    finally:
+        engine.dispose()
+    print("\n".join("  " + line for line in checks.drop(columns="difference").to_string(index=False).splitlines()))
+    checks.to_csv(config.OUTPUT_DIR / "warehouse_checks.csv", index=False, lineterminator="\n")
+    failed = checks[~checks["identical"] | (checks["broken_links"] > 0) | (checks["rows_without_source"].fillna(0) > 0)]
+    if len(failed):
+        raise WarehouseHalt("a fact read back from PostgreSQL is wrong:\n" + failed.to_string(index=False))
+    print(f"  facts: {int(report['rows'].sum()):,} rows in {len(report)} tables, replaced in one transaction "
+          f"({loaded:.0f} s); each read back identical, zone 3 passed, every link holds, every row names its "
+          f"source ({time.perf_counter() - started:.0f} s)")
 
 
 def main(argv=None) -> int:

@@ -1,0 +1,6 @@
+method,rows_measured,seconds_measured,seconds_for_all_bars,times_slower_than_ours
+one upsert statement per row,10000,0.7,277,4.4
+"stage, then one merge (T8's upsert)",1413522,31.1,93,1.5
+"DELETE, then COPY with keys and links in place",1413522,97.6,293,4.7
+"DELETE, keys and links set aside during COPY",4240455,97.6,98,1.6
+"TRUNCATE, keys and links set aside during COPY (ours)",4240455,62.5,63,1.0

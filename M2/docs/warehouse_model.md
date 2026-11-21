@@ -161,6 +161,20 @@ Rows are those expected from the real pack; the stream (T13) adds to `fact_bar_1
 The columns of every table, with their types and comments, are in `schema.sql`; notebook 02 lists them
 as PostgreSQL reports them.
 
+## How each table is loaded, so that loading twice changes nothing
+
+| Tables | Method | What a second load does |
+|---|---|---|
+| The catalogue and the dimensions (T8) | **Upsert**: stage the rows, then one `INSERT ... ON CONFLICT ... DO UPDATE ... WHERE` the row differs. Never delete: facts point at these rows. | Inserts 0, updates 0 |
+| The facts (T9) | **Replace the batch's slice**: set aside the rows outside it, `TRUNCATE`, drop the keys and links, `COPY` the slice, put the set-aside rows back, add the keys and links back (which checks every row at once). All five facts in one transaction. | Rewrites every row; every table's count and checksum stay the same |
+| The aggregates (T10) | Rebuilt fully from the facts | The same rows |
+
+The batch's slice of a fact is its rows from the batch files (`source_file` is not `stream_bars.json`); for
+`fact_bar_daily`, derived from the batch's bars alone, the whole table. So the stream's rows (T13) survive a
+batch load, and a fact that left the source leaves the warehouse. While a fact is being replaced its table is
+locked, so a query on it waits for the load to commit (about a minute) instead of seeing a half-written table.
+After every load, each fact is read back and checked again (zone 3): `output/warehouse_checks.csv`.
+
 ## How a bar traded under an old ticker finds its company
 
 SEC017 traded as ORBT until 16 March 2025 and as ORBX from 17 March (M1's HIS-1).
@@ -181,6 +195,7 @@ and `valid_to`.
 - **In PostgreSQL** (structure): primary, foreign and unique keys, NOT NULL, a few CHECKs on allowed values,
   and the reject reason as the enum `dw.reject_reason`, so the database refuses any other value.
 - **In Pandera** (values): prices above 0, low ≤ open, close ≤ high, the session, freshness, the accounting.
-  T9 runs the curated schemas of T4 again on the tables read back from PostgreSQL: the warehouse zone.
+  T9 runs the curated schemas of T4 again on the tables read back from PostgreSQL: the warehouse zone
+  (bars, daily bars and rejects; the vendor rows and events rely on the database's own rules).
 - **Times**: `_utc` columns are `timestamptz` (an instant); `_local` columns are `timestamp` without a zone
   (New York wall-clock time), as in M1; session hours are `time`.

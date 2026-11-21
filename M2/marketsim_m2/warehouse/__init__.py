@@ -10,9 +10,14 @@ import pandas as pd
 import sqlalchemy as sa
 
 from marketsim_m2 import config
+from marketsim_m2.contracts import ContractHalt
 
 SCHEMA_SQL = Path(__file__).with_name("schema.sql")
 SCHEMA = "dw"
+
+
+class WarehouseHalt(ContractHalt):
+    """A load into the warehouse broke one of its checks: the load is undone and the pipeline stops."""
 
 
 def engine() -> sa.Engine:

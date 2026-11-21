@@ -1,0 +1,6 @@
+what,text_key,number_key,extra_for_all_bars_mb
+"bar_id, per row",38 bytes,8 bytes (bigint),121
+"run_id + security_id + source_file, per row",33 bytes,6 bytes (three smallint),109
+primary key index (bar_id),239 MB,91 MB,148
+"unique (run_id, security_id, bar_start_utc)",200 MB,128 MB,72
+"unique (source_file, source_row)",164 MB,128 MB,37

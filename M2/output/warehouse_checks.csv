@@ -1,0 +1,6 @@
+table,rows_loaded,rows_read_back,identical,zone_3,links_checked,broken_links,rows_without_source,difference
+fact_bar_1m,4240455,4240455,True,passed,5,0,0,
+fact_bar_daily,10926,10926,True,passed,3,0,,
+fact_vendor_daily,10831,10831,True,"no T4 schema: the database's keys, links and checks",4,0,0,
+fact_event,59,59,True,"no T4 schema: the database's keys, links and checks",3,0,0,
+fact_rejected_record,35723,35723,True,passed,1,0,0,

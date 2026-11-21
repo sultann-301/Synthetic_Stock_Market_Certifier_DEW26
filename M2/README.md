@@ -29,20 +29,22 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
 | `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1; T3 adds the one-reason rule for refused records. |
 | `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
-| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`). |
+| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`, `dimensions`, `facts`). |
 | `marketsim_m2/catalog.py` | T6: the source-file catalogue: one row per pack file with its path, format, size, SHA-256, record count, per-type metadata and first ingestion time. |
-| `marketsim_m2/warehouse/` | T7: `schema.sql`, the star schema in PostgreSQL (schemas `dw` and `analytics`); `__init__.py` creates it and reads back what PostgreSQL holds. T8: `load.py` builds the catalogue and dimension rows and upserts them (stage, then merge). |
+| `marketsim_m2/warehouse/` | T7: `schema.sql`, the star schema in PostgreSQL (schemas `dw` and `analytics`); `__init__.py` creates it and reads back what PostgreSQL holds. T8: `load.py` builds the catalogue and dimension rows and upserts them (stage, then merge). T9: `load.py` also replaces the batch's slice of the five facts in one transaction and reads them back (zone 3); `measure.py` times five ways of loading the bars and measures what the text keys cost. |
 | `docs/warehouse_model.md` | T7: the warehouse model: every table's grain, key, expected rows and source, and the ER diagram. |
 | `marketsim_m2/flatten/` | T5: `runs.sql`, `events.sql` and `symbol_history.sql` flatten the nested files in DuckDB; `__init__.py` runs them and compares the result with M1's pandas tables. |
-| `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back). |
+| `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back), T7's star schema, T8's dimensions loaded twice, and T9's facts loaded twice, read back, a failed load undone and the measurements. |
 | `output/source_catalog.csv` | T6: the source-file catalogue of the real pack, the record of each file's first ingestion. |
 | `marketsim_m2/contracts/schemas.py` | T4: the Pandera schemas, one per zone hand-over, each row check named after the reject reason it guards. |
 | `marketsim_m2/curate.py` | T4: M1's cleaning in M1's order on the door's admitted rows, with a zone contract at each hand-over, and the comparison with `M1/output`. |
 | `marketsim_m2/broken_pack.py` | T4: builds deliberately broken copies of the pack in `data/` and, with `--evidence`, runs the pipeline on them. |
 | `notebooks/01_contracts.ipynb` | The contracts, shown: the door's reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1, the zone schemas, and the pipeline failing on broken input. |
 | `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv`, `output/flatten_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated and per flattened table, whether it equals M1's. |
+| `output/warehouse_checks.csv` | T9: per fact, the rows loaded and read back, whether they are identical, zone 3's verdict, the links checked and broken, and rows without a source. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7) and `test_dimensions.py` (T8). |
+| `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8) and `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -114,10 +116,18 @@ stops it: `catalog` (T6) describes and fingerprints every source file and checks
 runs, the events and the symbol history in DuckDB into `data/flattened/pack/` and compares them with
 M1's pandas tables, `curate` (T4) runs M1's cleaning on the admitted rows with a Pandera contract
 at each zone hand-over, writes the curated tables to `data/curated/pack/` and compares them with
-`M1/output`, and `dimensions` (T8) creates the star schema in PostgreSQL and upserts the catalogue
-and the dimensions (only from the real raw zone). About 2 minutes, peaking near
-4.8 GB. `--stage door` runs the stages up to that one; `--raw-dir <folder>` reads another raw zone
+`M1/output`, `dimensions` (T8) creates the star schema in PostgreSQL and upserts the catalogue
+and the dimensions, and `facts` (T9) replaces the five facts in one transaction, reads them back and
+checks them again (both only from the real raw zone). About 5 minutes, peaking near 4.9 GB; the
+`facts` stage alone takes about 3 (one minute to load, two to read back and check).
+`--stage door` runs the stages up to that one; `--raw-dir <folder>` reads another raw zone
 without touching the committed outputs.
+
+To repeat T9's measurements (about 6 minutes; every one is rolled back, so the warehouse is unchanged):
+
+```sh
+docker compose exec workbench python -m marketsim_m2.warehouse.measure
+```
 
 To see the pipeline fail on deliberately broken input (T4):
 
@@ -264,3 +274,21 @@ longer in the source was kept and reported. A first try failed loudly: a missing
 had made pandas store the column as decimals ("0.0"), which PostgreSQL refused for a whole-number column;
 the column is now a nullable integer. The whole pipeline ran with exit code 0 in about 2 minutes; notebook 02
 runs with its T8 section; all 93 tests pass (9 new, in `tests/test_dimensions.py`).
+
+T9 verification on 21 November 2026: the new `facts` stage replaced the batch's slice of the five facts
+in one transaction in about 77 s (the bars 63 s): `fact_bar_1m` 4,240,455, `fact_bar_daily` 10,926
+(7,276 matched, 3,555 mismatched, 95 missing at the vendor), `fact_vendor_daily` 10,831, `fact_event` 59
+(the 3 events of unlisted companies left out) and `fact_rejected_record` 35,723. Loading again rewrote every
+row and left all 16 tables' row counts and checksums unchanged (`tests/test_idempotent_load.py`, and the
+stage's own `same_as_before` column). Read back from PostgreSQL, every fact equals what was loaded, value for
+value and type for type; T4's Pandera schemas passed again on the bars, the daily bars and the rejects
+(zone 3); 16 links hold with 0 rows pointing nowhere and no row lacks its source (`output/warehouse_checks.csv`).
+A load with a bar naming an unknown security, or a repeated `bar_id`, was refused after the bars had already
+been emptied, and every table was as before; a stream row survived a batch load, and a bar that left the
+source left the warehouse. Two measurements (`docs/evidence/`): writing the bars again takes 63 s our way,
+93 s with T8's staged upsert, 98 s with `DELETE` instead of `TRUNCATE`, 277 s with one upsert per row and
+293 s with the keys and links checked row by row; the text keys cost about 490 MB of the bars' 1.5 GB. The
+first version used `DELETE`: three reloads left 8.5 million dead rows and a 2.7 GB table for 0.9 GB of bars,
+and every load got slower, hence `TRUNCATE`. The whole pipeline ran with exit code 0 in about 5 minutes,
+peaking at 4.9 GB; notebook 02 runs with its T9 section; all 101 tests pass (8 new). Spark stopped once while
+the loads kept Docker busy (exit code 56, its executor lost the driver) and was restarted; its test then passed.
