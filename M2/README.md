@@ -47,11 +47,13 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `output/storage_benchmark.csv`, `docs/storage_benchmark.md`, `docs/evidence/storage_plans.txt` | T11: files, size and median query times of every layout on two disks; the report and the chosen partition key; DuckDB's `EXPLAIN ANALYZE` of the one-run query on each Parquet layout. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) and `test_analyses_df.py` (T18; it needs the analytics tables). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) `test_analyses_df.py` (T18) and `test_analyses_sql.py` (T19); these two need the analytics tables. |
 | `marketsim_m2/spark/` | T16: `session.py` reaches Spark Connect and reads the lake and the dimensions (over JDBC); `skew.py` measures where activity concentrates (rows and volume per run and security, rows per Spark partition) and times the response, an explicit broadcast of every dimension. |
 | `marketsim_m2/spark/analyses_df.py`, `marketsim_m2/spark/run.py` | T18: the five DataFrame-API analyses of Appendix C (A1 to A5), and the command that writes each to its PostgreSQL table in `analytics`, with its primary key and grain. |
+| `marketsim_m2/spark/analyses_sql.py` | T19: the five Spark SQL analyses (S1 to S5) on temporary views, ending with the certification scorecard, which `run.py` also copies into `dw.run_certification`. |
+| `docs/certification.md` | T19: the scorecard explained: the rule, each run's verdict on each stylized fact, and why. |
 | `marketsim_m2/regime.py` | T17: our own regime classification. Spark computes each run-day's spread between the index's and its companies' volatility; a hidden Markov model per run, with the run's own transition matrix, decodes calm, normal or stressed. It never reads the held-out labels. |
-| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL. |
+| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL; T19's SQL analyses and the scorecard. |
 | `output/regime_ours.csv`, `output/regime_checks.csv`, `docs/regime.md` | T17: every run-day's label with its evidence and probabilities (also in `dw.regime_ours` and `dw.run_daily_market.regime_ours`), the checks that need no labels, and the rule explained. |
 | `output/spark_skew_concentration.csv`, `output/spark_skew_partitions.csv`, `output/spark_skew_response.csv`, `docs/spark_skew.md`, `docs/evidence/spark_skew_plans.txt` | T16: the measurements, the report and our response, and Spark's initial and final plans of the join in each variant. |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
@@ -588,4 +590,37 @@ T18 verification on 22 November 2026 (Docker at 3 GB, Spark at `1g`):
   - Parkinson against realised is 0.986 for the companies over all days.
   - A3 has 434 pairs per run, because YARL and DOVV never trade together.
   - The index's volatility memory at lag 1 is 0.50, 0.36 and 0.16.
+- **Notebook:** notebook 04 runs top to bottom in the workbench with no error.
+
+## Spark analyses, SQL, and the certification scorecard (T19)
+
+```sh
+docker compose exec workbench python -m marketsim_m2.spark.run
+docker compose exec workbench python -m marketsim_m2.spark.run S5
+.venv/bin/python -m unittest tests.test_analyses_sql -v
+```
+
+`run.py` now writes all ten analyses, about 30 s (28 s measured): T18's A1 to A5, and T19's S1 to S5 in Spark SQL on temporary views.
+
+| Code | Table in `analytics` | Rows | What it holds |
+|---|---|---:|---|
+| S1 | `most_volatile_stocks` | 15 | The five most volatile companies per run (at least 60 daily returns) |
+| S2 | `index_drops` | 15 | The five largest index drops per run, and the next day |
+| S3 | `sector_correlation` | 27 | Correlation within and across sectors, by regime; the multi-table join |
+| S4 | `completeness_and_rejects` | 95 | Completeness and rejects, by run, symbol and reason |
+| S5 | `certification_scorecard` | 15 | Each run against each stylized fact; also copied into `dw.run_certification` |
+
+[`docs/certification.md`](docs/certification.md) explains the scorecard. The data dictionary lists every table's
+grain and columns, and notebook 04, sections 16 to 21, shows them.
+
+T19 verification on 22 November 2026 (Docker at 3 GB, Spark at `1g`):
+- **Run:** `run.py S1 S2 S3 S4 S5` wrote the five tables in 26 s, with every primary key added, and copied 15
+  rows into `dw.run_certification`.
+- **Independent checks:** the eight tests in `tests/test_analyses_sql.py` recompute every table without Spark
+  (pandas on the warehouse, DuckDB on the lake) and agree within 1e-10. They pass in 6 s.
+- **Scorecard:** RUN-2025A passes 4 of 5, RUN-2025B 3 and RUN-2025C 4.
+  - Every run passes clustering, fat tails and crisis correlation.
+  - No run shows the leverage effect beyond noise.
+  - RUN-2025B's day is flat (its open and close boosts are 0).
+- **Completeness:** 0.998975 over all runs, M1's metric 1 exactly.
 - **Notebook:** notebook 04 runs top to bottom in the workbench with no error.

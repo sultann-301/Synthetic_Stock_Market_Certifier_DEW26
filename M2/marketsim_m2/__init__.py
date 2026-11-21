@@ -53,6 +53,9 @@ T17   our own regime classification             regime.py, warehouse/schema.sql 
                                                   ../docs/regime.md, ../notebooks/04_spark.ipynb
 T18   five analyses in the DataFrame API          spark/analyses_df.py, spark/run.py, ../tests/test_analyses_df.py,
                                                   ../notebooks/04_spark.ipynb (sections 10 to 15)
+T19   five analyses in Spark SQL; the scorecard   spark/analyses_sql.py, spark/run.py (S1 to S5, dw.run_certification),
+                                                  ../tests/test_analyses_sql.py, ../docs/certification.md,
+                                                  ../notebooks/04_spark.ipynb (sections 16 to 21)
 """
 from marketsim_m2 import config
 

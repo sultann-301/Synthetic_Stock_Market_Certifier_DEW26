@@ -206,9 +206,9 @@ TABLES = {
 }
 
 
-def build(spark) -> dict:
+def build(spark, data: dict | None = None) -> dict:
     """Every analysis as a Spark DataFrame, by table name. A1 is cached: A2, A3 and A5 start from it."""
-    data = inputs(spark)
+    data = data or inputs(spark)
     daily = daily_ohlcv(data).cache()
     return {
         "daily_ohlcv": daily.drop("adj_factor_max", "range_log"),
