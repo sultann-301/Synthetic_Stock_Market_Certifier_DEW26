@@ -327,3 +327,88 @@ FROM dw.dim_date d
 JOIN dw.dim_time t ON t.minute_of_session < d.session_minutes
 WHERE d.is_trading_day;
 COMMENT ON VIEW dw.trading_minute IS 'Grain: one minute of one trading day''s own session, with that day''s band (open, midday, close, other).';
+
+-- T10: the bars each run, security and trading day should have (Appendix A, metric 1; decision M2-T10-4):
+-- every trading day of the run's window, every company listed that day (from its listing date, until the
+-- day before its delisting date) and the index; that day's session minutes, less any announced halt.
+CREATE OR REPLACE VIEW dw.expected_bars AS
+WITH run_days AS (
+    SELECT r.run_id, d.date AS trading_date, d.session_minutes
+    FROM dw.dim_run r
+    JOIN dw.dim_date d ON d.is_trading_day AND d.date BETWEEN r.window_start AND r.window_end),
+halts AS (
+    SELECT security_id, event_date AS trading_date, sum(halt_minutes) AS halt_minutes
+    FROM dw.fact_event
+    WHERE type = 'halt'
+    GROUP BY security_id, event_date)
+SELECT rd.run_id, s.security_id, rd.trading_date,
+       rd.session_minutes - coalesce(h.halt_minutes, 0) AS expected_bars
+FROM run_days rd
+JOIN dw.dim_symbol s
+  ON s.is_index OR (s.listing_date <= rd.trading_date
+                    AND (s.delisting_date IS NULL OR rd.trading_date < s.delisting_date))
+LEFT JOIN halts h ON h.security_id = s.security_id AND h.trading_date = rd.trading_date;
+COMMENT ON VIEW dw.expected_bars IS 'Grain: one run, security and trading day that should trade, with the bars it should have.';
+
+-- T10: M1's vendor comparison, done again in SQL from the two facts (decision M2-T10-5). On the vendor's
+-- conventions: our prices x adj_factor, our volume / adj_factor / the vendor's unit for the company,
+-- rounded half to even (round() on double precision does, as numpy does); the unit is the power of ten, at
+-- least 1, nearest the median ratio of our volume to the vendor's, when within one per cent of it (FENM: 100). As
+-- delivered: the raw values. Prices match within half a cent, volume exactly. The tolerance is computed in
+-- double precision, as in M1, so a difference of exactly half a cent is judged the same way.
+CREATE OR REPLACE VIEW dw.vendor_comparison AS
+WITH both_sides AS (
+    SELECT d.run_id, d.security_id, d.trading_date, d.adj_factor,
+           d.open, d.high, d.low, d.close, d.volume,
+           v.open AS vendor_open, v.high AS vendor_high, v.low AS vendor_low, v.close AS vendor_close,
+           v.volume AS vendor_volume
+    FROM dw.fact_bar_daily d
+    JOIN dw.fact_vendor_daily v USING (run_id, security_id, trading_date)),
+ratios AS (
+    SELECT security_id,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY volume / adj_factor / vendor_volume) AS ratio
+    FROM both_sides
+    GROUP BY security_id),
+units AS (
+    SELECT security_id,
+           CASE WHEN power(10.0::float8, round(log(ratio))) >= 1
+                 AND abs(ratio / power(10.0::float8, round(log(ratio))) - 1) < 0.01
+                THEN power(10.0::float8, round(log(ratio))) ELSE 1 END AS volume_unit
+    FROM ratios),
+compared AS (
+    SELECT b.run_id, b.security_id, b.trading_date, u.volume_unit,
+           abs(b.open * b.adj_factor - b.vendor_open) > 0.005::float8 + 1e-9::float8 AS open_off,
+           abs(b.high * b.adj_factor - b.vendor_high) > 0.005::float8 + 1e-9::float8 AS high_off,
+           abs(b.low * b.adj_factor - b.vendor_low) > 0.005::float8 + 1e-9::float8 AS low_off,
+           abs(b.close * b.adj_factor - b.vendor_close) > 0.005::float8 + 1e-9::float8 AS close_off,
+           round(b.volume / b.adj_factor / u.volume_unit) <> b.vendor_volume AS volume_off,
+           abs(b.open - b.vendor_open) > 0.005::float8 + 1e-9::float8 AS open_off_raw,
+           abs(b.high - b.vendor_high) > 0.005::float8 + 1e-9::float8 AS high_off_raw,
+           abs(b.low - b.vendor_low) > 0.005::float8 + 1e-9::float8 AS low_off_raw,
+           abs(b.close - b.vendor_close) > 0.005::float8 + 1e-9::float8 AS close_off_raw,
+           b.volume <> b.vendor_volume AS volume_off_raw
+    FROM both_sides b
+    JOIN units u USING (security_id))
+SELECT run_id, security_id, trading_date, volume_unit,
+       CASE WHEN open_off OR high_off OR low_off OR close_off OR volume_off
+            THEN 'mismatched' ELSE 'matched' END AS status,
+       concat_ws('|', CASE WHEN open_off THEN 'open' END, CASE WHEN high_off THEN 'high' END,
+                 CASE WHEN low_off THEN 'low' END, CASE WHEN close_off THEN 'close' END,
+                 CASE WHEN volume_off THEN 'volume' END) AS mismatched_fields,
+       CASE WHEN open_off_raw OR high_off_raw OR low_off_raw OR close_off_raw OR volume_off_raw
+            THEN 'mismatched' ELSE 'matched' END AS status_as_delivered,
+       concat_ws('|', CASE WHEN open_off_raw THEN 'open' END, CASE WHEN high_off_raw THEN 'high' END,
+                 CASE WHEN low_off_raw THEN 'low' END, CASE WHEN close_off_raw THEN 'close' END,
+                 CASE WHEN volume_off_raw THEN 'volume' END) AS mismatched_fields_as_delivered
+FROM compared
+UNION ALL
+SELECT d.run_id, d.security_id, d.trading_date, NULL, 'missing_at_vendor', '', 'missing_at_vendor', ''
+FROM dw.fact_bar_daily d
+WHERE NOT EXISTS (SELECT 1 FROM dw.fact_vendor_daily v
+                  WHERE v.run_id = d.run_id AND v.security_id = d.security_id AND v.trading_date = d.trading_date)
+UNION ALL
+SELECT v.run_id, v.security_id, v.trading_date, NULL, 'missing_in_ours', '', 'missing_in_ours', ''
+FROM dw.fact_vendor_daily v
+WHERE NOT EXISTS (SELECT 1 FROM dw.fact_bar_daily d
+                  WHERE d.run_id = v.run_id AND d.security_id = v.security_id AND d.trading_date = v.trading_date);
+COMMENT ON VIEW dw.vendor_comparison IS 'Grain: one run, security and trading day found on either side: the vendor comparison, on the vendor''s conventions and as delivered.';

@@ -29,12 +29,12 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/00_setup.ipynb` | The setup checks, shown: versions, imports, raw checksums, and one real job per service. |
 | `marketsim_m2/contracts/` | T2: raw record models and the eleven rejection reasons, matching M1; T3 adds the one-reason rule for refused records. |
 | `marketsim_m2/readers.py` | T3: the door. Every record of the seven batch files is checked by its model as it is read; failures are quarantined, or stop the run for a reference file. |
-| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`, `dimensions`, `facts`). |
+| `marketsim_m2/pipeline.py` | The batch pipeline, one stage per task (so far: `catalog`, `door`, `flatten`, `curate`, `dimensions`, `facts`, `aggregates`). |
 | `marketsim_m2/catalog.py` | T6: the source-file catalogue: one row per pack file with its path, format, size, SHA-256, record count, per-type metadata and first ingestion time. |
-| `marketsim_m2/warehouse/` | T7: `schema.sql`, the star schema in PostgreSQL (schemas `dw` and `analytics`); `__init__.py` creates it and reads back what PostgreSQL holds. T8: `load.py` builds the catalogue and dimension rows and upserts them (stage, then merge). T9: `load.py` also replaces the batch's slice of the five facts in one transaction and reads them back (zone 3); `measure.py` times five ways of loading the bars and measures what the text keys cost. |
+| `marketsim_m2/warehouse/` | T7: `schema.sql`, the star schema in PostgreSQL (schemas `dw` and `analytics`); `__init__.py` creates it and reads back what PostgreSQL holds. T8: `load.py` builds the catalogue and dimension rows and upserts them (stage, then merge). T9: `load.py` also replaces the batch's slice of the five facts in one transaction and reads them back (zone 3); `measure.py` times five ways of loading the bars and measures what the text keys cost. T10: `aggregates.sql` rebuilds `symbol_daily_stats`, `run_daily_market` and `data_quality_metrics` from the facts, `aggregates.py` runs it and compares metrics 1 to 4 with M1's; `schema.sql` adds the views `expected_bars` and `vendor_comparison`. |
 | `docs/warehouse_model.md` | T7: the warehouse model: every table's grain, key, expected rows and source, and the ER diagram. |
 | `marketsim_m2/flatten/` | T5: `runs.sql`, `events.sql` and `symbol_history.sql` flatten the nested files in DuckDB; `__init__.py` runs them and compares the result with M1's pandas tables. |
-| `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back), T7's star schema, T8's dimensions loaded twice, and T9's facts loaded twice, read back, a failed load undone and the measurements. |
+| `notebooks/02_warehouse.ipynb` | Phase 2, shown: T5's flattening in DuckDB (how DuckDB sees the files, the time trap, objects to columns, lists to rows, the grain trap, the comparison with M1) and T6's catalogue (per-type metadata, same bytes same hash, pointing back), T7's star schema, T8's dimensions loaded twice, T9's facts loaded twice, read back, a failed load undone and the measurements, and T10's aggregates and metrics beside M1's. |
 | `output/source_catalog.csv` | T6: the source-file catalogue of the real pack, the record of each file's first ingestion. |
 | `marketsim_m2/contracts/schemas.py` | T4: the Pandera schemas, one per zone hand-over, each row check named after the reject reason it guards. |
 | `marketsim_m2/curate.py` | T4: M1's cleaning in M1's order on the door's admitted rows, with a zone contract at each hand-over, and the comparison with `M1/output`. |
@@ -42,9 +42,10 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `notebooks/01_contracts.ipynb` | The contracts, shown: the door's reason rule, the seven files, quarantine or halt, the stream's broken records, the handover to M1, the zone schemas, and the pipeline failing on broken input. |
 | `output/door_report.csv`, `output/zone_checks.csv`, `output/curated_vs_m1.csv`, `output/flatten_vs_m1.csv` | Per batch file, what the door saw; per table, what its zone contract saw; per curated and per flattened table, whether it equals M1's. |
 | `output/warehouse_checks.csv` | T9: per fact, the rows loaded and read back, whether they are identical, zone 3's verdict, the links checked and broken, and rows without a source. |
+| `output/metrics_vs_m1.csv` | T10: metrics 1 to 4 from the warehouse beside M1's `output/metrics.csv`, per run and for all runs: numerator, denominator, value, equal. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8) and `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) and `test_aggregates.py` (T10; it needs the facts in the warehouse). |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
@@ -117,9 +118,11 @@ runs, the events and the symbol history in DuckDB into `data/flattened/pack/` an
 M1's pandas tables, `curate` (T4) runs M1's cleaning on the admitted rows with a Pandera contract
 at each zone hand-over, writes the curated tables to `data/curated/pack/` and compares them with
 `M1/output`, `dimensions` (T8) creates the star schema in PostgreSQL and upserts the catalogue
-and the dimensions, and `facts` (T9) replaces the five facts in one transaction, reads them back and
-checks them again (both only from the real raw zone). About 5 minutes, peaking near 4.9 GB; the
-`facts` stage alone takes about 3 (one minute to load, two to read back and check).
+and the dimensions, `facts` (T9) replaces the five facts in one transaction, reads them back and
+checks them again, and `aggregates` (T10) rebuilds the summary tables and metrics 1 to 4 in SQL and
+compares the metrics with M1's (these three only from the real raw zone). About 5 minutes, peaking near
+4.9 GB; the `facts` stage alone takes about 3 (one minute to load, two to read back and check), the
+`aggregates` stage about 10 seconds.
 `--stage door` runs the stages up to that one; `--raw-dir <folder>` reads another raw zone
 without touching the committed outputs.
 
@@ -292,3 +295,18 @@ first version used `DELETE`: three reloads left 8.5 million dead rows and a 2.7 
 and every load got slower, hence `TRUNCATE`. The whole pipeline ran with exit code 0 in about 5 minutes,
 peaking at 4.9 GB; notebook 02 runs with its T9 section; all 101 tests pass (8 new). Spark stopped once while
 the loads kept Docker busy (exit code 56, its executor lost the driver) and was restarted; its test then passed.
+
+T10 verification on 21 November 2026: the new `aggregates` stage rebuilt the summary tables from the facts
+in one transaction in about 11 s: `symbol_daily_stats` 10,926 rows (93 first-day returns empty, 31 securities
+× 3 runs), `run_daily_market` 369 (3 runs × 123 days) and `data_quality_metrics` 34. Rebuilding again gave
+the same checksums. Metrics 1 to 4 from the warehouse equal M1's `output/metrics.csv` exactly in all 26 rows
+(`output/metrics_vs_m1.csv`): bar completeness 0.998975 (4,240,455 / 4,244,805), OHLC validity 0.999700,
+reconciliation 0.671775 (0.638907 as delivered), rejected 0.008353 and late 0.004999; the completeness of each
+of the 10,926 company-days equals M1's too. The vendor comparison done again in SQL (`dw.vendor_comparison`)
+reaches M1's verdict and mismatched fields on all 10,926 days and finds FENM's unit, 100, by itself. The
+returns, the market days and two days' intraday volatility recomputed in pandas equal the SQL values; JORV's
+split day (1 April) halves the raw close but its adjusted return is -0.45%; a regime label survives a rebuild.
+The first comparison flagged six values 1e-16 apart although every count was equal: pandas' default CSV
+parser had read M1's 17-digit values inexactly; read with `float_precision="round_trip"`, all are equal. The
+whole pipeline ran with exit code 0 in 284 s, peaking at 4.6 GB; notebook 02 runs with its T10 section; all
+111 tests pass (10 new, in `tests/test_aggregates.py`).

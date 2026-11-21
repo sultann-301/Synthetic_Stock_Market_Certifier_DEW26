@@ -145,18 +145,22 @@ Rows are those expected from the real pack; the stream (T13) adds to `fact_bar_1
 
 ### Aggregates
 
-| Table | Grain: one row is | Key | Filled from (task) |
-|---|---|---|---|
-| `symbol_daily_stats` | one run, security and trading day: returns and range terms | (`run_id`, `security_id`, `trading_date`) | SQL over `fact_bar_daily` (T10) |
-| `run_daily_market` | one run and trading day: the market as a whole | (`run_id`, `trading_date`) | SQL (T10); `regime_ours` from T17 |
-| `run_certification` | one run and stylized fact: value, threshold, verdict | (`run_id`, `stylized_fact`) | Spark SQL (T19) |
-| `data_quality_metrics` | one metric (1 to 4) for one run or for all runs | (`metric`, `run_id`) | SQL (T10) |
+| Table | Grain: one row is | Key | Rows | Filled from (task) |
+|---|---|---|---|---|
+| `symbol_daily_stats` | one run, security and trading day: returns and range terms | (`run_id`, `security_id`, `trading_date`) | 10,926 | SQL over `fact_bar_daily` (T10) |
+| `run_daily_market` | one run and trading day: the market as a whole | (`run_id`, `trading_date`) | 369 | SQL over the daily stats and the index's minute bars (T10); `regime_ours` from T17 |
+| `run_certification` | one run and stylized fact: value, threshold, verdict | (`run_id`, `stylized_fact`) | | Spark SQL (T19) |
+| `data_quality_metrics` | one metric (1 to 4) for one run or for all runs (`ALL`) | (`metric`, `run_id`) | 34 | SQL over the facts (T10); equal to M1's metrics |
 
-### View
+The aggregates are rebuilt from the facts on every run (`warehouse/aggregates.sql`), in one transaction.
+
+### Views
 
 | View | Grain: one row is | Rows | What it adds |
 |---|---|---|---|
 | `trading_minute` | one minute of one trading day's own session | 48,180 | that day's band: the last 30 minutes are `close` (and win), the first 30 `open`, 12:00-13:29 `midday`; on the 17 April early close, `close` is 12:30-12:59 and `midday` 12:00-12:29 (T8) |
+| `expected_bars` | one run, security and trading day that should trade | 10,926 | the bars it should have: that day's session minutes less announced halts, for every company listed that day and the index (metric 1; T10) |
+| `vendor_comparison` | one run, security and day found on either side | 10,926 | M1's vendor comparison done again in SQL: status and mismatched fields on the vendor's conventions and as delivered, and the vendor's volume unit (metric 3; T10) |
 
 The columns of every table, with their types and comments, are in `schema.sql`; notebook 02 lists them
 as PostgreSQL reports them.
@@ -167,7 +171,7 @@ as PostgreSQL reports them.
 |---|---|---|
 | The catalogue and the dimensions (T8) | **Upsert**: stage the rows, then one `INSERT ... ON CONFLICT ... DO UPDATE ... WHERE` the row differs. Never delete: facts point at these rows. | Inserts 0, updates 0 |
 | The facts (T9) | **Replace the batch's slice**: set aside the rows outside it, `TRUNCATE`, drop the keys and links, `COPY` the slice, put the set-aside rows back, add the keys and links back (which checks every row at once). All five facts in one transaction. | Rewrites every row; every table's count and checksum stay the same |
-| The aggregates (T10) | Rebuilt fully from the facts | The same rows |
+| The aggregates (T10) | Rebuilt fully from the facts: `TRUNCATE`, then `INSERT ... SELECT`, in one transaction; `regime_ours` (T17) is set aside and put back | The same rows and checksums |
 
 The batch's slice of a fact is its rows from the batch files (`source_file` is not `stream_bars.json`); for
 `fact_bar_daily`, derived from the batch's bars alone, the whole table. So the stream's rows (T13) survive a

@@ -1,4 +1,4 @@
-"""The M2 batch pipeline, stage by stage: catalog, door, flatten, curate, dimensions, facts.
+"""The M2 batch pipeline, stage by stage: catalog, door, flatten, curate, dimensions, facts, aggregates.
 Each task adds its stage; run them in the workbench:
 
     docker compose exec workbench python -m marketsim_m2.pipeline                 every stage built so far
@@ -19,7 +19,7 @@ from marketsim_m2.contracts import ContractHalt
 from marketsim_m2.contracts.schemas import ZoneHalt
 from marketsim_m2.warehouse import WarehouseHalt
 
-STAGES = ("catalog", "door", "flatten", "curate", "dimensions", "facts")
+STAGES = ("catalog", "door", "flatten", "curate", "dimensions", "facts", "aggregates")
 
 
 def _is_real(raw_dir: Path) -> bool:
@@ -180,6 +180,36 @@ def stage_facts(raw_dir: Path, state: dict) -> None:
     print(f"  facts: {int(report['rows'].sum()):,} rows in {len(report)} tables, replaced in one transaction "
           f"({loaded:.0f} s); each read back identical, zone 3 passed, every link holds, every row names its "
           f"source ({time.perf_counter() - started:.0f} s)")
+
+
+def stage_aggregates(raw_dir: Path, state: dict) -> None:
+    """T10: the aggregates rebuilt in SQL from the facts; metrics 1 to 4 must equal M1's exactly."""
+    if not _is_real(raw_dir):
+        print("  skipped: the warehouse is loaded only from the real raw zone (M1/data/raw)")
+        return
+    from marketsim_m2 import warehouse
+    from marketsim_m2.warehouse import aggregates
+
+    started = time.perf_counter()
+    engine = warehouse.engine()
+    try:
+        report = aggregates.build(engine)
+        print("\n".join("  " + line for line in report.to_string(index=False).splitlines()))
+        found = aggregates.checks(engine)
+        comparison = aggregates.compare_with_m1(engine)
+    finally:
+        engine.dispose()
+    comparison.to_csv(config.OUTPUT_DIR / "metrics_vs_m1.csv", index=False, lineterminator="\n")
+    shown = comparison[comparison["run_id"] == "ALL"][["metric", "numerator", "denominator", "value", "equal"]]
+    print("\n".join("  " + line for line in shown.to_string(index=False).splitlines()))
+    problems = {name: count for name, count in found.items() if name != "days" and count}
+    if problems:
+        raise WarehouseHalt(f"the aggregates disagree with the facts: {problems}")
+    if not comparison["equal"].all():
+        raise WarehouseHalt("a metric differs from M1's:\n" + comparison[~comparison["equal"]].to_string(index=False))
+    print(f"  aggregates: rebuilt in one transaction; the vendor comparison done again in SQL agrees with M1's on all "
+          f"{found['days']:,} days; all {len(comparison)} metric rows equal M1's exactly "
+          f"({time.perf_counter() - started:.1f} s)")
 
 
 def main(argv=None) -> int:

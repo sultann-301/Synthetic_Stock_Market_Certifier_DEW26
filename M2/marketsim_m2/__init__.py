@@ -28,6 +28,10 @@ T8    the catalogue and dimensions, loaded         warehouse/load.py, warehouse/
 T9    the facts, loaded idempotently; run twice    warehouse/load.py (facts, read-back, zone 3), warehouse/measure.py,
                                                   pipeline.py (stage facts), ../tests/test_idempotent_load.py,
                                                   ../output/warehouse_checks.csv, ../docs/evidence/load_methods.csv
+T10   aggregates and metrics 1 to 4, in SQL       warehouse/aggregates.sql, warehouse/aggregates.py,
+                                                  warehouse/schema.sql (views expected_bars, vendor_comparison),
+                                                  pipeline.py (stage aggregates), ../tests/test_aggregates.py,
+                                                  ../output/metrics_vs_m1.csv
 """
 from marketsim_m2 import config
 
