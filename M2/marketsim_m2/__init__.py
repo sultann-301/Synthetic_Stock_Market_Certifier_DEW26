@@ -34,6 +34,8 @@ T10   aggregates and metrics 1 to 4, in SQL       warehouse/aggregates.sql, ware
                                                   ../output/metrics_vs_m1.csv
 T11   partitioned Parquet, CSV benchmark, DuckDB  storage.py, pipeline.py (stage parquet), ../tests/test_storage.py,
                                                   ../output/storage_benchmark.csv, ../docs/storage_benchmark.md
+T12   Kafka topics and lossless source replay    stream/topics.py, stream/producer.py,
+                                                  ../tests/test_producer.py, ../notebooks/03_stream.ipynb
 """
 from marketsim_m2 import config
 

@@ -194,3 +194,23 @@ business checks remain in M1; T4 adds table-level contracts.
 | M2-T11-7 | zstd for every Parquet layout. | Ours, from the measurement | The same file in 84.6 MB against snappy's 181.7 MB, as fast to query. M1 used it too. | snappy, the default. |
 | M2-T11-8 | A partitioned layout is written one folder at a time, each with its own DuckDB `COPY`, from one temporary table of the rows; not with DuckDB's `PARTITION_BY`. | Ours, from the measurement | Measured: `PARTITION_BY` did not keep the `ORDER BY` inside its files (even with one thread) and, past 100 open files, started new ones (1,098 files for 369 folders); one `COPY` per folder keeps every file sorted, one per folder, and the same files on every rerun. | `PARTITION_BY` with `partitioned_write_max_open_files` raised, which still left the files unsorted. |
 | M2-T11-9 | A new pipeline stage, `parquet`, writes only the chosen layout to `data/lake/canonical_bars/` (Spark: `/opt/m2/data/lake/canonical_bars/`), from the curated bars the curate stage saved, and checks it holds exactly them; only from the real raw zone. The benchmark is its own command (`python -m marketsim_m2.storage --benchmark`, about 10 minutes). The layouts and the lake are rebuilt into `M2/data/` and not committed; the benchmark table, the plans and the report are. | Ours | Every pipeline run, a clean clone's included, gives Spark its input; timings change from run to run and do not belong in the pipeline. The CSV alone is 903 MB, and GitHub refuses files over 100 MB. | Committing the lake; benchmarking on every pipeline run. |
+
+### T12: Kafka topics and producer
+
+The supplied roadmap copy omits the detailed task sections. The raw topic, three partitions and
+keying by ticker follow its available pipeline description and T1's recorded DD App. B decision.
+The remaining choices below are ours, and should be checked against any fuller brief supplied later.
+
+| ID | Decision | Tag | Why | Option not taken |
+|---|---|---|---|---|
+| M2-T12-1 | Raw topic `marketsim.bars`, three partitions, keyed by ticker. | Given · roadmap pipeline and T1's DD App. B reference | Keeps each ticker's messages ordered within one partition. | Round-robin routing for valid tickers. |
+| M2-T12-2 | Prepare `marketsim.bars.curated` and `marketsim.bars.rejected` too; all three topics use three partitions and one replica. Existing incompatible layouts stop the producer; topic setup never deletes or resets data. | Ours | Consistent local topology for T13; one broker can hold only one replica. | Silently resizing or recreating existing topics. |
+| M2-T12-3 | Send all source entries in file order without cleaning or wall-clock pacing. Keep source timestamps and include the zero-based `source_row` header. | Ours | A fast deterministic replay preserves the source evidence; the consumer owns validation and deduplication. | Sorting by timestamp, dropping bad entries or waiting a real hour. |
+| M2-T12-4 | Serialize objects as JSON, but send string entries as their original UTF-8 content, without another JSON encoding. Recover a ticker from the truncated text only for the key; use `__unparseable__` if no key is recoverable. | Ours | The 13 truncated messages must remain unreadable to the consumer; routing does not repair them. | Turning a broken JSON message into a valid JSON string or dropping it. |
+| M2-T12-5 | Validate the final EOS with T2's model before sending; require exactly one source EOS at the end. Confirm all data first, then copy that marker to each partition with key `__EOS__`. | Ours | A single marker cannot establish completion across three independent partitions. T13 must see all three markers. | Stopping the consumer at the first marker. |
+| M2-T12-6 | Enable Kafka producer idempotence and acknowledgements from all replicas; service callbacks, retry a full queue for at most 30 seconds, flush with a timeout and fail on delivery errors, pending messages or missing acknowledgements. | Ours | A successful function return means every data message and all three markers were acknowledged. | Reporting success when messages are merely queued. |
+| M2-T12-7 | Each command invocation appends a replay. Idempotence protects producer retries within a session, not separate invocations. No persistent resume/checkpoint or topic-reset command is added. | Ours | T13 owns duplicate handling; a partial failure must be visible rather than silently skipped. | Claiming exactly-once delivery across independent replays. |
+
+For this pack: 1,814 source entries = 1,813 data entries + one EOS. Kafka receives 1,816 messages:
+1,813 data entries + three EOS copies. Curated/rejected topics are created but not populated by T12.
+The single-broker setup provides no redundancy if the broker's storage is lost.

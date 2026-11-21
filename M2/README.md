@@ -150,7 +150,33 @@ docker compose exec workbench python -m marketsim_m2.broken_pack --evidence
 It builds two broken copies of the pack in `data/`, runs the pipeline on each (exit code 1 both
 times) and saves what it printed in `docs/evidence/failing_run.txt`.
 
-## Check the setup
+## Replay the stream (T12)
+
+From M2 with Kafka and the workbench running:
+
+```sh
+docker compose exec workbench python -m marketsim_m2.stream.topics
+docker compose exec workbench python -m marketsim_m2.stream.producer
+docker compose exec -e T12_KAFKA_TEST=1 workbench python -m unittest discover -s tests -p test_producer.py -v
+```
+
+The producer also checks/creates the topics, so the first command is optional. The topics are
+`marketsim.bars`, `marketsim.bars.curated`, and `marketsim.bars.rejected`, each with three partitions
+and one replica. It refuses incompatible existing layouts without deleting or modifying them.
+
+The producer sends the 1,813 data entries in source order, preserving broken message strings and
+using tickers as keys. After delivery is confirmed, it sends the supplied end marker to each
+partition: **1,816 Kafka messages from 1,814 source entries**. The original source position travels
+in the `source_row` header. A consumer must finish all three partitions, not stop at the first EOS.
+Replay is accelerated without sleeps; timestamps remain unchanged. Re-running appends another
+session, and retry protection does not deduplicate separate executions. T13 adds the processing
+consumer and its deduplication; the curated/rejected topics remain empty until then.
+
+[Notebook 03](notebooks/03_stream.ipynb) demonstrates the producer. The optional live test uses
+and deletes a separate temporary topic, never the real stream. Without `T12_KAFKA_TEST=1`, only
+the nine unit tests run and the live test is explicitly skipped.
+
+## Check the setup (T0–T1)
 
 Run notebook 00 top to bottom, or the tests above. Both check that Python is 3.11, that every
 package is exactly as pinned, that `marketsim` imports from `M1/`, that the nine raw files match
@@ -335,3 +361,19 @@ with its own `COPY`. The new `parquet` stage wrote `data/lake/canonical_bars/` (
 rows exactly) and Spark read it back: 4,240,455 bars, the run from the folder names. The whole pipeline ran with
 exit code 0 in 270 s, peaking at 4.8 GB; notebook 02 runs with its T11 section; all 121 tests pass (10 new, in
 `tests/test_storage.py`).
+
+T12 verification on 21 November 2026: nine unit tests and the live Kafka round-trip test pass
+(10 total, none skipped in the verified run). Docker Desktop and the project's Kafka 4.4.0
+container were started locally; a temporary Python 3.11 environment used pinned
+confluent-kafka 2.16.1 and Pydantic 2.13.5. The test read back all 1,813 data messages unchanged,
+checked source order within each partition, stable ticker routing and one final EOS per partition,
+and deleted its temporary topic. Repeated topic setup returned the same three-partition layout.
+The first test exposed an admin-client lifetime issue in test cleanup; retaining the client until
+its deletion request finishes fixed it, and the leftover temporary topic was removed.
+
+Notebook 03's code cells were executed sequentially with Python (not through a Jupyter kernel),
+creating the three real topics and delivering one replay to `marketsim.bars`: 1,816 acknowledged
+messages, distributed 782 / 481 / 553 over partitions 0 / 1 / 2, including one EOS each. The
+curated and rejected topics are empty for T13. No source data or M1 code was changed. The full
+workbench and earlier batch tests were not rerun; T12 has been verified against the actual Kafka
+service using the project's pinned Kafka client and Pydantic versions.
