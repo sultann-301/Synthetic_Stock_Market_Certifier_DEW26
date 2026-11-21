@@ -27,6 +27,25 @@ def references():
     return calendar, versions, runs, events
 
 
+def prepare_rows(rows, reference_tables):
+    """Shared per-record rules, before cross-record deduplication and final reason selection."""
+    calendar, versions, runs, _ = reference_tables
+    bars = pd.DataFrame(rows)
+    for column in ["run_id", "ticker", "ts"]:
+        bars[column] = bars[column].astype("string")
+    for column in c.PRICE_COLUMNS:
+        bars[column] = bars[column].astype("float64")
+    bars["volume"] = bars["volume"].astype("Int64")
+    receipt = bars["received_at"].copy()
+    bars["received_at"] = pd.to_datetime(receipt, format="ISO8601", utc=True, errors="coerce")
+    flagged = c.flag_bars(bars, calendar["timezone"].iloc[0])
+    bad_receipt = receipt.notna() & receipt.ne("") & bars["received_at"].isna()
+    flagged.loc[bad_receipt, "flag_malformed_timestamp"] = True
+    flagged.loc[bad_receipt, "ts_problem"] = "unreadable received_at"
+    flagged.loc[bad_receipt, "bar_start_utc"] = pd.NaT
+    return c.flag_session(c.resolve_bars(c.add_bar_clock(flagged, calendar), versions, runs), calendar)
+
+
 def clean_replay(messages, reference_tables=None):
     """messages: source_row and raw_payload dictionaries. Return accepted bars and rejects."""
     calendar, versions, runs, events = reference_tables or references()
@@ -46,23 +65,11 @@ def clean_replay(messages, reference_tables=None):
             rows.append(dict(record, source_row=position))
     canonical = pd.DataFrame(columns=c.CANONICAL_COLUMNS)
     if rows:
-        bars = pd.DataFrame(rows)
-        for column in ["run_id", "ticker", "ts"]:
-            bars[column] = bars[column].astype("string")
-        for column in c.PRICE_COLUMNS:
-            bars[column] = bars[column].astype("float64")
-        bars["volume"] = bars["volume"].astype("Int64")
-        receipt = bars["received_at"].copy()
-        bars["received_at"] = pd.to_datetime(receipt, format="ISO8601", utc=True, errors="coerce")
-        zone = calendar["timezone"].iloc[0]
-        flagged = c.flag_bars(bars, zone)
-        bad_receipt = receipt.notna() & receipt.ne("") & bars["received_at"].isna()
-        flagged.loc[bad_receipt, "flag_malformed_timestamp"] = True
-        flagged.loc[bad_receipt, "ts_problem"] = "unreadable received_at"
-        flagged.loc[bad_receipt, "bar_start_utc"] = pd.NaT
-        timed = c.add_bar_clock(flagged, calendar)
-        resolved = c.resolve_bars(timed, versions, runs)
-        checked = c.assign_reject_reason(c.flag_duplicates(c.flag_session(resolved, calendar)))
+        checked = c.assign_reject_reason(c.flag_duplicates(prepare_rows(rows, (calendar, versions, runs, events))))
+        late = {m["source_row"] for m in messages if m.get("late_beyond_watermark", False)}
+        take = checked["source_row"].isin(late) & checked["reject_reason"].isna()
+        checked.loc[take, "reject_reason"] = RejectReason.LATE_BEYOND_WATERMARK.value
+        checked.loc[take, "reject_detail"] = "event minute is behind this run/ticker's 60-second watermark"
         adjusted = c.add_split_adjustment(checked, events)
         canonical = c.build_canonical_bars(adjusted)
         canonical["source_file"] = SOURCE

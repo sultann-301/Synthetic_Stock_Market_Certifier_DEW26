@@ -241,3 +241,17 @@ Kept outside `dw` so T7's warehouse model remains intact. Operational detail: [s
 
 Evidence: [late_start.json](evidence/late_start.json). This checks consumer start timing while Kafka
 retains the replay, not event lateness, retention expiry or broker storage loss.
+
+### T15: optional event-time cutoff and five-minute windows
+
+| ID | Decision | Tag | Why | Option not taken |
+|---|---|---|---|---|
+| M2-T15-1 | Add an optional 60-second watermark, one-reason late rejection and five-minute tumbling summaries on the curated stream branch, demonstrated with a delayed source record. | Given · available roadmap bonus description | Implements the streaming bonus scope. | Changing the default T13 behavior. |
+| M2-T15-2 | Track maximum valid bar-start event time per run/ticker as Kafka messages arrive. Reject strictly below max minus 60 seconds; allow equality. Invalid records do not advance the clock. | Ours | Keyed Kafka ordering makes the outcome independent of partition interleaving and avoids invalid future times poisoning the cutoff. | Wall-clock delay or Spark's global watermark; neither is this implementation. |
+| M2-T15-3 | Apply LATE_BEYOND_WATERMARK only if no earlier M1 business reason applies; unreadable/structurally invalid records keep T3's reason. | Ours, preserving DD §4 order | Exactly one reason per rejected record, including late duplicates. | Assigning two reasons or discarding the higher-priority reason. |
+| M2-T15-4 | Five-minute UTC intervals are start-inclusive/end-exclusive, grouped by run/security; OHLC, volume and count use only accepted bars. Finalize at the three EOS markers. | Ours | Preserves the finite-session earliest-receipt duplicate policy and gives exact final summaries. | Claiming continuously emitted windows on an unbounded feed, or filling missing minutes. |
+| M2-T15-5 | Group marketsim-t15, separate optional topics and two latest-replay snapshot tables under stream; baseline facts untouched. Journal identity includes watermark-v1. | Ours | Bonus results can be compared with T13 without overwriting its accepted bars or reusing incompatible cached decisions. | Mixing bonus and baseline results in the same tables/topics. |
+
+The roadmap copy does not contain the detailed bonus instructions. Key scope, equality behavior,
+finite-session finalization and Python aggregation are implementation choices, not claims about
+an unseen rubric. Operational details and evidence: [streaming.md](streaming.md#t15-optional-watermark-and-five-minute-windows).

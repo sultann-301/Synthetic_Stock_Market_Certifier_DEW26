@@ -40,6 +40,8 @@ T13   consume, clean, persist and resume          stream/consumer.py, stream/cle
                                                   ../tests/test_consumer.py, ../docs/streaming.md
 T14   late-start and saved-progress experiment   ../tests/test_late_start.py, ../docs/evidence/late_start.json,
                                                   ../notebooks/03_stream.ipynb, ../docs/streaming.md
+T15   optional watermark and five-minute windows stream/windows.py, stream/consumer.py, stream/schema.sql,
+                                                  ../tests/test_windows.py, ../docs/evidence/watermark.json
 """
 from marketsim_m2 import config
 

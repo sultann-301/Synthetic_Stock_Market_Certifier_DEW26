@@ -1,0 +1,12 @@
+{
+  "received": 1813,
+  "accepted": 1671,
+  "rejected": 142,
+  "offsets_committed": {
+    "2": 553,
+    "1": 481,
+    "0": 782
+  },
+  "late_beyond_watermark": 0,
+  "windows": 360
+}

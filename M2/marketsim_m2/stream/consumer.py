@@ -16,7 +16,7 @@ from .topics import RAW_TOPIC, CURATED_TOPIC, REJECTED_TOPIC, PARTITIONS, ensure
 GROUP = "marketsim-t13"
 
 
-def collect(consumer, topic=RAW_TOPIC, idle_timeout=30, max_messages=10000):
+def collect(consumer, topic=RAW_TOPIC, idle_timeout=30, max_messages=10000, watermark=None):
     from confluent_kafka import TopicPartition
 
     messages, ends, marker = [], {}, None
@@ -56,14 +56,16 @@ def collect(consumer, topic=RAW_TOPIC, idle_timeout=30, max_messages=10000):
                 raise ValueError("Unexpected Kafka tombstone; offsets unchanged")
             messages.append({"source_row": position, "raw_payload": payload.decode("utf-8"),
                              "partition": partition, "offset": message.offset()})
+            if watermark is not None:
+                messages[-1]["late_beyond_watermark"] = watermark.observe(messages[-1])
             if len(messages) > max_messages:
                 raise ValueError("Replay exceeds the finite-session buffer limit; offsets unchanged")
     return messages, ends
 
 
-def save_results(connection, messages, ends, group=GROUP, topic=RAW_TOPIC):
+def save_results(connection, messages, ends, group=GROUP, topic=RAW_TOPIC, watermark=False):
     """Caller owns the transaction: facts and recovery journal commit together."""
-    identity = json.dumps([group, topic, sorted(ends.items())])
+    identity = json.dumps([group, topic, sorted(ends.items())] + (["watermark-v1"] if watermark else []))
     session_id = hashlib.sha256(identity.encode()).hexdigest()
     fingerprint = hashlib.sha256(json.dumps(sorted(messages, key=lambda m: m["source_row"]),
                                            sort_keys=True).encode()).hexdigest()
@@ -74,7 +76,7 @@ def save_results(connection, messages, ends, group=GROUP, topic=RAW_TOPIC):
             raise ValueError("Kafka offsets were reused with different data; use a new consumer group")
         return old.results
     accepted, rejected = clean_replay(messages)
-    if not accepted.empty:
+    if not watermark and not accepted.empty:
         conflicts = connection.execute(sa.text("SELECT count(*) FROM dw.fact_bar_1m "
             "WHERE bar_id = ANY(:ids) AND source_file <> :source"),
             {"ids": accepted["bar_id"].tolist(), "source": SOURCE}).scalar()
@@ -82,16 +84,34 @@ def save_results(connection, messages, ends, group=GROUP, topic=RAW_TOPIC):
             raise ValueError("Stream would overwrite a batch bar; transaction cancelled")
     for table, frame, keys in [("fact_bar_1m", accepted, ["bar_id"]),
                                ("fact_rejected_record", rejected, ["source_file", "source_row"])]:
-        if not frame.empty:
+        if not watermark and not frame.empty:
             upsert(connection, table, frame, keys)
     results = output_records(accepted, rejected)
+    if watermark:
+        from .windows import five_minute_windows
+
+        # These tables hold the latest optional replay, not the baseline warehouse facts.
+        connection.execute(sa.text("DELETE FROM stream.watermarked_record"))
+        connection.execute(sa.text("DELETE FROM stream.window_5m"))
+        if results:
+            connection.execute(sa.text("INSERT INTO stream.watermarked_record "
+                "(source_file,source_row,kind,reason,record) VALUES (:source,:row,:kind,:reason,CAST(:record AS jsonb))"),
+                [{"source": r["record"]["source_file"], "row": r["record"]["source_row"], "kind": r["kind"],
+                  "reason": r["record"].get("reject_reason"), "record": json.dumps(r["record"])} for r in results])
+        windows = five_minute_windows(accepted)
+        if windows:
+            connection.execute(sa.text("INSERT INTO stream.window_5m (run_id,security_id,window_start,record) "
+                "VALUES (:run,:security,:start,CAST(:record AS jsonb))"),
+                [{"run": w["run_id"], "security": w["security_id"], "start": w["window_start"],
+                  "record": json.dumps(w)} for w in windows])
+        results.extend({"kind": "window", "key": w["ticker_as_traded"], "record": w} for w in windows)
     connection.execute(sa.text("INSERT INTO stream.completed_session (session_id,input_hash,results) "
                                "VALUES (:id,:hash,CAST(:results AS jsonb))"),
                        {"id": session_id, "hash": fingerprint, "results": json.dumps(results)})
     return results
 
 
-def publish(producer, consumer, results, ends, topic=RAW_TOPIC):
+def publish(producer, consumer, results, ends, topic=RAW_TOPIC, watermark=False):
     """Kafka output and consumed offsets become visible together to read_committed readers."""
     from confluent_kafka import TopicPartition
 
@@ -99,7 +119,12 @@ def publish(producer, consumer, results, ends, topic=RAW_TOPIC):
     producer.begin_transaction()
     try:
         for result in results:
-            destination = CURATED_TOPIC if result["kind"] == "accepted" else REJECTED_TOPIC
+            if watermark:
+                from .windows import BONUS_CURATED, BONUS_REJECTED, WINDOW_TOPIC
+                destination = {"accepted": BONUS_CURATED, "rejected": BONUS_REJECTED,
+                               "window": WINDOW_TOPIC}[result["kind"]]
+            else:
+                destination = CURATED_TOPIC if result["kind"] == "accepted" else REJECTED_TOPIC
             deadline = time.monotonic() + 30
             while True:
                 try:
@@ -122,10 +147,16 @@ def publish(producer, consumer, results, ends, topic=RAW_TOPIC):
         raise
 
 
-def run(group=GROUP, topic=RAW_TOPIC, idle_timeout=30):
+def run(group=None, topic=RAW_TOPIC, idle_timeout=30, watermark=False):
     from confluent_kafka import Consumer, Producer, TopicPartition, OFFSET_BEGINNING
 
+    group = group or ("marketsim-t15" if watermark else GROUP)
     ensure_topics()
+    clock = None
+    if watermark:
+        from .windows import Watermark, BONUS_CURATED, BONUS_REJECTED, WINDOW_TOPIC
+        ensure_topics((BONUS_CURATED, BONUS_REJECTED, WINDOW_TOPIC))
+        clock = Watermark()
     database = engine()
     consumer = None
     try:
@@ -149,16 +180,21 @@ def run(group=GROUP, topic=RAW_TOPIC, idle_timeout=30):
                 producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP,
                                      "transactional.id": f"marketsim-t13-{group}", "transaction.timeout.ms": 60000})
                 producer.init_transactions(30)
-                session = collect(consumer, topic, idle_timeout)
+                session = collect(consumer, topic, idle_timeout, watermark=clock)
                 if session is None:
                     return {"status": "no new replay"}
                 messages, ends = session
                 with connection.begin():
-                    results = save_results(connection, messages, ends, group, topic)
-                publish(producer, consumer, results, ends, topic)
+                    results = save_results(connection, messages, ends, group, topic, watermark=watermark)
+                publish(producer, consumer, results, ends, topic, watermark=watermark)
                 accepted = sum(r["kind"] == "accepted" for r in results)
-                return {"received": len(messages), "accepted": accepted, "rejected": len(results) - accepted,
-                        "offsets_committed": ends}
+                report = {"received": len(messages), "accepted": accepted,
+                          "rejected": sum(r["kind"] == "rejected" for r in results), "offsets_committed": ends}
+                if watermark:
+                    report["late_beyond_watermark"] = sum(r["record"].get("reject_reason") == "LATE_BEYOND_WATERMARK"
+                                                          for r in results)
+                    report["windows"] = sum(r["kind"] == "window" for r in results)
+                return report
             finally:
                 if connection.in_transaction():
                     connection.rollback()
@@ -171,4 +207,7 @@ def run(group=GROUP, topic=RAW_TOPIC, idle_timeout=30):
 
 
 if __name__ == "__main__":
-    print(json.dumps(run(), indent=2))
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--watermark", action="store_true", help="T15: optional 60-second cutoff and five-minute summaries")
+    print(json.dumps(run(watermark=parser.parse_args().watermark), indent=2))

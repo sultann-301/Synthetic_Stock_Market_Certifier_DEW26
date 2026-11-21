@@ -430,3 +430,35 @@ next offsets equalled the partition ends (782 / 481 / 553). Restarting found no 
 changed neither the warehouse checksums, output-topic ends nor saved input offsets. Temporary
 topics, group and the test's journal entry were removed. No production code changed; full batch
 checks and retention-expiry behavior were not tested.
+
+## Optional watermark and windows (T15)
+
+```sh
+docker compose exec workbench python -m marketsim_m2.stream.consumer --watermark
+docker compose exec -e T15_KAFKA_TEST=1 -e T15_EVIDENCE=docs/evidence/watermark.json workbench python -m unittest discover -s tests -p test_windows.py -v
+```
+
+T15 adds `stream/windows.py`, optional handling in the consumer, and separate bonus snapshots
+under `stream`. It uses a 60-second cutoff per run/ticker, keeps one rejection reason, and forms
+five-minute OHLC/volume/count summaries from the accepted curated branch. It publishes final
+results at EOS and leaves default T13 facts/topics unchanged. Details and limitations are in
+[streaming.md](docs/streaming.md#t15-optional-watermark-and-five-minute-windows); notebook 03 shows
+both the delayed-record evidence and full-replay totals. Run live tests sequentially.
+
+T15 verification on 21 November 2026: all six watermark/window tests passed, including the real
+Kafka/PostgreSQL delayed-record and recovery test. The source ASTR records at rows 27, 129, 165,
+50 were sent in event-minute order 30, 34, 35, 31. The final record received exactly
+LATE_BEYOND_WATERMARK; three were accepted. Two window volumes, 15,464 and 5,130, matched an
+independent sum. A stop after database commit recovered the exact saved optional results.
+Unit checks cover cutoff equality, independent tickers, invalid clock advances, duplicate reason
+priority, window boundaries and empty results. Evidence: `docs/evidence/watermark.json`.
+
+The complete retained replay was processed with the separate marketsim-t15 group: 1,813 data
+messages, 1,671 accepted, 142 rejected, zero watermark rejects, 360 windows. Database read-back
+confirmed total window volume 17,426,735 equals accepted volume, and window bar counts sum to
+1,671. The baseline still holds 1,671 accepted stream bars. Evidence:
+`docs/evidence/watermark_full_replay.json`. Receipt-delay LATE flags do not imply records arrived
+behind the event-time watermark. T13's eight tests and T14's live test were rerun; the first T14
+attempt overlapped the full replay and was refused by the single-consumer lock, then passed when
+run sequentially. Notebook evidence cells were executed directly with Python, not a Jupyter kernel.
+Full batch/Spark checks and unbounded streaming were not tested.

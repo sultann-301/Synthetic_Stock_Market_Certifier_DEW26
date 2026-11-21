@@ -94,3 +94,55 @@ no consumer is running, subject to its retention limits. This experiment proves 
 while the data remains retained; it does not prove recovery after retention expiry or broker data
 loss. Starting a fresh group at the end would skip the already-published messages; this consumer
 explicitly starts at the beginning. No producer/consumer code changes were needed for T14.
+
+## T15: optional watermark and five-minute windows
+
+Run a fresh optional group over the retained replay:
+
+```sh
+docker compose exec workbench python -m marketsim_m2.stream.consumer --watermark
+docker compose exec -e T15_KAFKA_TEST=1 -e T15_EVIDENCE=docs/evidence/watermark.json workbench python -m unittest discover -s tests -p test_windows.py -v
+```
+
+`marketsim-t15` has its own saved progress. The default T13 command and warehouse facts keep their
+original behavior. Run consumer commands and live tests sequentially: the shared advisory lock
+intentionally permits only one active consumer.
+
+For each `(run_id, ticker)`, the moving cutoff is the largest valid event minute seen so far,
+minus 60 seconds. An event strictly older than that cutoff is marked late; exactly at the cutoff
+is allowed. The clock advances only for records passing the existing shape, timestamp, symbol,
+run, session and value checks. State is keyed by run/ticker so different partition read schedules
+cannot change results. This is our keyed watermark policy, not Spark's global watermark behavior.
+Arrival decisions happen in `collect`, not after sorting the replay by source position. A replay
+restart reconstructs the same keyed state from uncommitted input; the recovery journal preserves
+already-saved results. The state resets at the next finite session.
+
+M1's earlier-priority reasons still win. A duplicate that is also late remains DUPLICATE_BAR; only
+an otherwise accepted bar becomes LATE_BEYOND_WATERMARK. Every rejected record keeps one enum
+reason and its original payload. The pre-existing LATE quality flag measures receipt delay;
+watermark rejection measures event-time progress and is a different check.
+
+The accepted curated branch feeds non-overlapping UTC five-minute windows, grouped by run and
+security: start inclusive, end exclusive. Each summary contains first open, maximum high,
+minimum low, last close, total volume and number of bars. Rejected and missing bars contribute
+nothing; there is no filling. Since this consumer finalizes duplicate choices at EOS, summaries
+are published at session completion. It does not incrementally close windows on an endless feed.
+
+Optional Kafka outputs:
+
+- `marketsim.bars.watermarked`: accepted bars after the cutoff.
+- `marketsim.bars.watermark-rejected`: all optional-mode rejects, including existing reasons.
+- `marketsim.bars.windows-5m`: the five-minute summaries.
+
+Read these with `isolation.level=read_committed`. All outputs and input offsets share the Kafka
+transaction. Database snapshots `stream.watermarked_record` and `stream.window_5m` hold the latest
+optional replay, replaced together with the saved recovery results in one transaction. Baseline
+`dw` facts are untouched. The journal includes a watermark-mode version in its identity so its
+saved results cannot be confused with baseline results.
+
+The live demonstration reorders four unchanged ASTR source records: 09:30, 09:34, 09:35, then
+09:31. The last one is rejected as LATE_BEYOND_WATERMARK. The two window volumes are 15,464 and
+5,130, independently calculated from the three accepted source records. The test also interrupts
+after the optional database commit and verifies successful recovery from the saved results.
+It restores the pre-test optional snapshots and removes its temporary topics/group. See
+[watermark.json](evidence/watermark.json). The original raw pack is never edited.

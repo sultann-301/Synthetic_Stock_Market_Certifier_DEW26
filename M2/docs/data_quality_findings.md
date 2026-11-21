@@ -120,3 +120,15 @@ Kafka/PostgreSQL run. Every reject preserves the original payload and source row
 bars retain M1's LATE flag; no LATE_BEYOND_WATERMARK decision is made before T15. INDEX is resolved
 through July using the supplied calendar: 56 INDEX bars are accepted, with its other source records
 subject to the same quality rules as every instrument. The batch-only interval from M1 is unchanged.
+
+## T15 optional late-record proof
+
+The original replay adds **zero** LATE_BEYOND_WATERMARK rejects: optional totals remain 1,671
+accepted and 142 rejected. It produces 360 five-minute summaries, containing all 1,671 accepted
+bars and volume 17,426,735. Arrival delay in received_at is not the event-time watermark.
+
+A separate Kafka experiment delays the unchanged ASTR 09:31 record (source row 50) until after
+its 09:35 record. The cutoff is then 09:34, so the delayed record gets one reason,
+LATE_BEYOND_WATERMARK. The other three records yield two windows with independently verified
+volumes 15,464 and 5,130. The test changes message order, never the raw pack or its values.
+[Evidence](evidence/watermark.json); [full replay](evidence/watermark_full_replay.json).
