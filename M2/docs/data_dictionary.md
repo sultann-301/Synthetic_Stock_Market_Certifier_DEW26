@@ -214,3 +214,19 @@ The remaining choices below are ours, and should be checked against any fuller b
 For this pack: 1,814 source entries = 1,813 data entries + one EOS. Kafka receives 1,816 messages:
 1,813 data entries + three EOS copies. Curated/rejected topics are created but not populated by T12.
 The single-broker setup provides no redundancy if the broker's storage is lost.
+
+### T13: consume, clean, save and resume
+
+| ID | Decision | Tag | Why | Option not taken |
+|---|---|---|---|---|
+| M2-T13-1 | Apply T2/T3 shape checks, then M1 cleaning and its one-reason priority; save accepted and rejected records to the warehouse and matching Kafka topics. | Given · available roadmap stream lane | Batch and stream should share their cleaning rules and retain rejects. | Separate price/symbol/dedup rules for the stream. |
+| M2-T13-2 | Buffer one finite replay through all three matching EOS markers, pausing each completed partition; cap the buffer at 10,000 entries and time out after 30 seconds without input. | Ours | M1 chooses the earliest recorded receipt, not the first Kafka arrival; finalizing at EOS preserves this without retracting previously published results. | An unbounded buffer or selecting whichever duplicate Kafka yields first. |
+| M2-T13-3 | Extend the synthetic INDEX lookup only through the supplied calendar's last date in M2. Keep run windows and M1 files unchanged. | Ours | M1 deliberately ends INDEX at June 30, while the supplied stream includes INDEX on July 1. | Incorrectly rejecting all July INDEX bars. |
+| M2-T13-4 | Parse receipt text as UTC ISO time; explicitly mark a nonempty unreadable receipt as MALFORMED_TIMESTAMP. Preserve raw payloads. | Ours | Parquet gave M1 typed receipt times; JSON can contain invalid text. | Letting a failed conversion become an accepted missing timestamp. |
+| M2-T13-5 | Upsert facts and journal the exact outputs in one PostgreSQL transaction; publish outputs and input offsets in one Kafka transaction afterward. Readers use read_committed. | Ours | Retry after a database commit can reuse the saved decisions. Failed database writes roll back; failed Kafka publication cannot advance input progress. | Claiming an atomic transaction spanning both systems, or committing offsets before saving. |
+| M2-T13-6 | One active process, protected by a PostgreSQL advisory lock. Group marketsim-t13 and a stable Kafka transactional ID; explicit three-partition assignment. | Ours | This small local replay does not need a rebalancing consumer cluster; concurrent processes must not race over the same facts. | Multiple independently committing workers without coordination. |
+| M2-T13-7 | Stable source-file/row identities make identical replays idempotent in the database; new replays publish another set of Kafka outputs. No late cutoff before T15. | Ours | Restart retries and deliberate new replays are different. Late data is still flagged under M1. | Treating producer retry protection as deduplication across runs. |
+
+Recovery table: `stream.completed_session`, one row per hash of consumer group, topic and ending
+partition offsets; stores the input fingerprint, JSON output records and database-save timestamp.
+Kept outside `dw` so T7's warehouse model remains intact. Operational detail: [streaming.md](streaming.md).

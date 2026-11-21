@@ -36,6 +36,8 @@ T11   partitioned Parquet, CSV benchmark, DuckDB  storage.py, pipeline.py (stage
                                                   ../output/storage_benchmark.csv, ../docs/storage_benchmark.md
 T12   Kafka topics and lossless source replay    stream/topics.py, stream/producer.py,
                                                   ../tests/test_producer.py, ../notebooks/03_stream.ipynb
+T13   consume, clean, persist and resume          stream/consumer.py, stream/cleaning.py, stream/schema.sql,
+                                                  ../tests/test_consumer.py, ../docs/streaming.md
 """
 from marketsim_m2 import config
 

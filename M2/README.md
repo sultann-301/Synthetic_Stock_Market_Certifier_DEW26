@@ -377,3 +377,36 @@ messages, distributed 782 / 481 / 553 over partitions 0 / 1 / 2, including one E
 curated and rejected topics are empty for T13. No source data or M1 code was changed. The full
 workbench and earlier batch tests were not rerun; T12 has been verified against the actual Kafka
 service using the project's pinned Kafka client and Pydantic versions.
+
+## Consume the stream (T13)
+
+After T8's catalogue/dimensions are loaded, consume one pending T12 replay:
+
+```sh
+docker compose exec workbench python -m marketsim_m2.stream.consumer
+docker compose exec -e T13_KAFKA_TEST=1 workbench python -m unittest discover -s tests -p test_consumer.py -v
+```
+
+`stream/cleaning.py` applies the existing record and M1 cleaning rules. `stream/consumer.py`
+collects a finite session, writes the two warehouse facts, and publishes the curated/rejected
+Kafka outputs. `stream/schema.sql` adds the recovery journal outside the warehouse schema.
+[Notebook 03](notebooks/03_stream.ipynb) includes T13; [streaming.md](docs/streaming.md) explains
+completion, retries and limits. A consumer waits for all three EOS markers and commits progress
+only after database results are saved and Kafka outputs are confirmed. Output readers must use
+`isolation.level=read_committed`. An identical replay does not multiply warehouse rows.
+
+T13 verification on 21 November 2026: all eight consumer tests pass, including the live recovery
+test against PostgreSQL 17.11 and Kafka 4.4.0. The temporary Python 3.11 environment uses the pinned
+Pydantic, pandas, numpy, pyarrow, SQLAlchemy, psycopg and Kafka-client versions. The fresh local
+warehouse was prepared with the existing T8 catalogue/dimension helper; no batch facts were loaded.
+The rollback test changes bar volumes and then fails while writing rejects: all original checksums
+return and no Kafka offsets advance. A simulated stop after the database commit leaves offsets
+unchanged; restart reuses the saved decisions and publishes 1,671 accepted and 142 rejected records.
+A subsequent run with that group finds no new replay. Temporary test topics/groups are removed.
+
+The T13 notebook code cells were executed sequentially using Python (not a Jupyter kernel).
+The real T12 replay was consumed into `marketsim-t13`: 1,813 data records, 1,671 accepted,
+142 rejected; next offsets 782 / 481 / 553 for partitions 0 / 1 / 2. The two stream fact counts
+read back as 1,671 and 142. M1 and the batch pipeline were not modified. Full batch tests and
+T14's late-start experiment were not rerun. The finite consumer buffers through EOS, capped at
+10,000 entries, to preserve M1's earliest-receipt deduplication rule.

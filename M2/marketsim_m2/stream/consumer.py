@@ -1,0 +1,174 @@
+"""T13: bounded session consumer, durable database results and atomic Kafka progress."""
+import hashlib
+import json
+from pathlib import Path
+import time
+
+import sqlalchemy as sa
+
+from marketsim_m2.config import KAFKA_BOOTSTRAP
+from marketsim_m2.contracts.records import EndOfStreamRecord
+from marketsim_m2.warehouse import engine
+from marketsim_m2.warehouse.load import upsert
+from .cleaning import SOURCE, clean_replay, output_records
+from .topics import RAW_TOPIC, CURATED_TOPIC, REJECTED_TOPIC, PARTITIONS, ensure_topics
+
+GROUP = "marketsim-t13"
+
+
+def collect(consumer, topic=RAW_TOPIC, idle_timeout=30, max_messages=10000):
+    from confluent_kafka import TopicPartition
+
+    messages, ends, marker = [], {}, None
+    deadline = time.monotonic() + idle_timeout
+    while len(ends) < PARTITIONS:
+        message = consumer.poll(0.5)
+        if message is None:
+            if time.monotonic() < deadline:
+                continue
+            if not messages and not ends:
+                return None
+            raise TimeoutError("Replay incomplete: waiting for all partition end markers; offsets unchanged")
+        if message.error():
+            raise RuntimeError(str(message.error()))
+        deadline = time.monotonic() + idle_timeout
+        partition = message.partition()
+        if partition in ends:
+            raise RuntimeError("Received data after a paused partition's EOS")
+        if message.key() == b"__EOS__":
+            current = json.loads(message.value())
+            EndOfStreamRecord.model_validate(current)
+            if marker is not None and current != marker:
+                raise ValueError("Partition end markers disagree")
+            marker = current
+            ends[partition] = message.offset() + 1
+            consumer.pause([TopicPartition(topic, partition)])
+        else:
+            headers = dict(message.headers() or [])
+            try:
+                position = int(headers["source_row"])
+                if position < 0:
+                    raise ValueError("negative position")
+            except (KeyError, TypeError, ValueError) as error:
+                raise ValueError("Missing or invalid T12 source_row header; offsets unchanged") from error
+            payload = message.value()
+            if payload is None:
+                raise ValueError("Unexpected Kafka tombstone; offsets unchanged")
+            messages.append({"source_row": position, "raw_payload": payload.decode("utf-8"),
+                             "partition": partition, "offset": message.offset()})
+            if len(messages) > max_messages:
+                raise ValueError("Replay exceeds the finite-session buffer limit; offsets unchanged")
+    return messages, ends
+
+
+def save_results(connection, messages, ends, group=GROUP, topic=RAW_TOPIC):
+    """Caller owns the transaction: facts and recovery journal commit together."""
+    identity = json.dumps([group, topic, sorted(ends.items())])
+    session_id = hashlib.sha256(identity.encode()).hexdigest()
+    fingerprint = hashlib.sha256(json.dumps(sorted(messages, key=lambda m: m["source_row"]),
+                                           sort_keys=True).encode()).hexdigest()
+    old = connection.execute(sa.text("SELECT input_hash, results FROM stream.completed_session WHERE session_id=:id"),
+                             {"id": session_id}).first()
+    if old:
+        if old.input_hash != fingerprint:
+            raise ValueError("Kafka offsets were reused with different data; use a new consumer group")
+        return old.results
+    accepted, rejected = clean_replay(messages)
+    if not accepted.empty:
+        conflicts = connection.execute(sa.text("SELECT count(*) FROM dw.fact_bar_1m "
+            "WHERE bar_id = ANY(:ids) AND source_file <> :source"),
+            {"ids": accepted["bar_id"].tolist(), "source": SOURCE}).scalar()
+        if conflicts:
+            raise ValueError("Stream would overwrite a batch bar; transaction cancelled")
+    for table, frame, keys in [("fact_bar_1m", accepted, ["bar_id"]),
+                               ("fact_rejected_record", rejected, ["source_file", "source_row"])]:
+        if not frame.empty:
+            upsert(connection, table, frame, keys)
+    results = output_records(accepted, rejected)
+    connection.execute(sa.text("INSERT INTO stream.completed_session (session_id,input_hash,results) "
+                               "VALUES (:id,:hash,CAST(:results AS jsonb))"),
+                       {"id": session_id, "hash": fingerprint, "results": json.dumps(results)})
+    return results
+
+
+def publish(producer, consumer, results, ends, topic=RAW_TOPIC):
+    """Kafka output and consumed offsets become visible together to read_committed readers."""
+    from confluent_kafka import TopicPartition
+
+    errors = []
+    producer.begin_transaction()
+    try:
+        for result in results:
+            destination = CURATED_TOPIC if result["kind"] == "accepted" else REJECTED_TOPIC
+            deadline = time.monotonic() + 30
+            while True:
+                try:
+                    producer.produce(destination, key=result["key"].encode(),
+                                     value=json.dumps(result["record"]).encode(),
+                                     on_delivery=lambda error, _: errors.append(str(error)) if error else None)
+                    producer.poll(0)
+                    break
+                except BufferError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("Output queue stayed full")
+                    producer.poll(0.1)
+        if producer.flush(30) or errors:
+            raise RuntimeError(f"Output delivery incomplete: {errors[:3]}")
+        producer.send_offsets_to_transaction([TopicPartition(topic, p, offset) for p, offset in ends.items()],
+                                             consumer.consumer_group_metadata(), 30)
+        producer.commit_transaction(30)
+    except Exception:
+        producer.abort_transaction(30)
+        raise
+
+
+def run(group=GROUP, topic=RAW_TOPIC, idle_timeout=30):
+    from confluent_kafka import Consumer, Producer, TopicPartition, OFFSET_BEGINNING
+
+    ensure_topics()
+    database = engine()
+    consumer = None
+    try:
+        with database.connect() as connection:
+            locked = connection.execute(sa.text("SELECT pg_try_advisory_lock(hashtext('marketsim-t13'))")).scalar()
+            connection.commit()
+            if not locked:
+                raise RuntimeError("Another T13 consumer is active")
+            try:
+                with connection.begin():
+                    connection.exec_driver_sql(Path(__file__).with_name("schema.sql").read_text())
+                    if not connection.execute(sa.text("SELECT count(*) FROM dw.source_file_catalog "
+                                                       "WHERE source_file=:source"), {"source": SOURCE}).scalar():
+                        raise RuntimeError("Run T8's dimension/catalogue load before T13")
+                consumer = Consumer({"bootstrap.servers": KAFKA_BOOTSTRAP, "group.id": group,
+                                     "enable.auto.commit": False, "enable.auto.offset.store": False,
+                                     "isolation.level": "read_committed", "allow.auto.create.topics": False})
+                committed = consumer.committed([TopicPartition(topic, p) for p in range(PARTITIONS)], timeout=30)
+                consumer.assign([TopicPartition(topic, p.partition, p.offset if p.offset >= 0 else OFFSET_BEGINNING)
+                                 for p in committed])
+                producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP,
+                                     "transactional.id": f"marketsim-t13-{group}", "transaction.timeout.ms": 60000})
+                producer.init_transactions(30)
+                session = collect(consumer, topic, idle_timeout)
+                if session is None:
+                    return {"status": "no new replay"}
+                messages, ends = session
+                with connection.begin():
+                    results = save_results(connection, messages, ends, group, topic)
+                publish(producer, consumer, results, ends, topic)
+                accepted = sum(r["kind"] == "accepted" for r in results)
+                return {"received": len(messages), "accepted": accepted, "rejected": len(results) - accepted,
+                        "offsets_committed": ends}
+            finally:
+                if connection.in_transaction():
+                    connection.rollback()
+                connection.execute(sa.text("SELECT pg_advisory_unlock(hashtext('marketsim-t13'))"))
+                connection.commit()
+    finally:
+        if consumer is not None:
+            consumer.close()
+        database.dispose()
+
+
+if __name__ == "__main__":
+    print(json.dumps(run(), indent=2))

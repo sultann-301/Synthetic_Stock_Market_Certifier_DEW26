@@ -94,3 +94,29 @@ its reason.
 - **Decision:** `SCHEMA_VIOLATION`, not `MISSING_REQUIRED_FIELD`: under M1's null policy a value is
   missing only when it is empty, and `"N/A"` is text of the wrong type (decision M2-T3-3).
 - **Rows affected:** 13 at the door; final count in T13.
+
+## T13 final stream decisions
+
+All 1,813 data messages are accounted for: 1,671 accepted and 142 rejected, each once. The three
+Kafka EOS messages are control messages and do not become facts. Counts follow the shared
+M1 priority for readable bars and T3's door reasons for unreadable/wrongly shaped inputs.
+
+| Reason | Rejected records |
+|---|---:|
+| DUPLICATE_BAR | 26 |
+| UNKNOWN_SYMBOL | 11 |
+| UNKNOWN_RUN | 13 |
+| MALFORMED_TIMESTAMP | 26 |
+| OUTSIDE_SESSION | 1 |
+| INVALID_OHLC | 13 |
+| INVALID_NUMERIC_RANGE | 13 |
+| MISSING_REQUIRED_FIELD | 13 |
+| UNPARSEABLE_RECORD | 13 |
+| SCHEMA_VIOLATION | 13 |
+| **Total** | **142** |
+
+Detected by `clean_replay`, proven in [test_consumer.py](../tests/test_consumer.py) and the real
+Kafka/PostgreSQL run. Every reject preserves the original payload and source row. Late accepted
+bars retain M1's LATE flag; no LATE_BEYOND_WATERMARK decision is made before T15. INDEX is resolved
+through July using the supplied calendar: 56 INDEX bars are accepted, with its other source records
+subject to the same quality rules as every instrument. The batch-only interval from M1 is unchanged.
