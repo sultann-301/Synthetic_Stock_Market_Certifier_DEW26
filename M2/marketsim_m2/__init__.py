@@ -56,6 +56,10 @@ T18   five analyses in the DataFrame API          spark/analyses_df.py, spark/ru
 T19   five analyses in Spark SQL; the scorecard   spark/analyses_sql.py, spark/run.py (S1 to S5, dw.run_certification),
                                                   ../tests/test_analyses_sql.py, ../docs/certification.md,
                                                   ../notebooks/04_spark.ipynb (sections 16 to 21)
+T20   S3's physical plan explained              spark/plan.py, spark/analyses_df.py (broadcast switch),
+                                                  ../tests/test_spark_plan.py, ../docs/spark_plan.md,
+                                                  ../docs/evidence/explain_before.txt, explain_after.txt,
+                                                  ../output/spark_plan_effect.csv, ../notebooks/04_spark.ipynb (22, 23)
 """
 from marketsim_m2 import config
 

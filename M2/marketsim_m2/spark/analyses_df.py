@@ -33,15 +33,17 @@ def inputs(spark) -> dict:
     }
 
 
-def _companies_and_index(data):
+def _companies_and_index(data, broadcast: bool = True):
+    """dim_symbol's columns the analyses use, broadcast (M2-T16-4); T20 plans A1 once without, for comparison."""
     from pyspark.sql import functions as F
 
-    return F.broadcast(data["dim_symbol"].select("security_id", "ticker", "sector", "is_index"))
+    symbols = data["dim_symbol"].select("security_id", "ticker", "sector", "is_index")
+    return F.broadcast(symbols) if broadcast else symbols
 
 
 # --- A1 ----------------------------------------------------------------------------------------------
 
-def daily_ohlcv(data):
+def daily_ohlcv(data, broadcast: bool = True):
     """A1. One row per run, security and trading day, from its accepted minute bars (M1's rules, T15 of M1).
 
     In minute order: open is the first minute's open, high the highest high, low the lowest low, close the last
@@ -63,7 +65,7 @@ def daily_ohlcv(data):
             .withColumn("log_return", F.log(F.col("adj_close") / F.lag("adj_close").over(previous)))
             .withColumn("abs_log_return", F.abs("log_return"))
             .withColumn("range_log", F.log(F.col("high") / F.col("low")))
-            .join(_companies_and_index(data).select("security_id", "is_index"), "security_id")
+            .join(_companies_and_index(data, broadcast).select("security_id", "is_index"), "security_id")
             .select("run_id", "security_id", "ticker_as_traded", "is_index", "trading_date", "open", "high", "low",
                     "close", "volume", "adj_factor", "adj_factor_max", "adj_close", "bars", "log_return",
                     "abs_log_return", "range_log"))

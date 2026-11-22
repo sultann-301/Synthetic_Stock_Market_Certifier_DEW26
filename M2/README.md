@@ -47,13 +47,14 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `output/storage_benchmark.csv`, `docs/storage_benchmark.md`, `docs/evidence/storage_plans.txt` | T11: files, size and median query times of every layout on two disks; the report and the chosen partition key; DuckDB's `EXPLAIN ANALYZE` of the one-run query on each Parquet layout. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) `test_analyses_df.py` (T18) and `test_analyses_sql.py` (T19); these two need the analytics tables. |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) `test_analyses_df.py` (T18) and `test_analyses_sql.py` (T19), which need the analytics tables, and `test_spark_plan.py` (T20). |
 | `marketsim_m2/spark/` | T16: `session.py` reaches Spark Connect and reads the lake and the dimensions (over JDBC); `skew.py` measures where activity concentrates (rows and volume per run and security, rows per Spark partition) and times the response, an explicit broadcast of every dimension. |
 | `marketsim_m2/spark/analyses_df.py`, `marketsim_m2/spark/run.py` | T18: the five DataFrame-API analyses of Appendix C (A1 to A5), and the command that writes each to its PostgreSQL table in `analytics`, with its primary key and grain. |
 | `marketsim_m2/spark/analyses_sql.py` | T19: the five Spark SQL analyses (S1 to S5) on temporary views, ending with the certification scorecard, which `run.py` also copies into `dw.run_certification`. |
+| `marketsim_m2/spark/plan.py`, `docs/spark_plan.md`, `docs/evidence/explain_before.txt`, `explain_after.txt`, `output/spark_plan_effect.csv` | T20: S3's physical plan with and without the broadcast response, explained in a paragraph; both plans (before running, and what ran) and the measured effect. |
 | `docs/certification.md` | T19: the scorecard explained: the rule, each run's verdict on each stylized fact, and why. |
 | `marketsim_m2/regime.py` | T17: our own regime classification. Spark computes each run-day's spread between the index's and its companies' volatility; a hidden Markov model per run, with the run's own transition matrix, decodes calm, normal or stressed. It never reads the held-out labels. |
-| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL; T19's SQL analyses and the scorecard. |
+| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL; T19's SQL analyses and the scorecard; T20's plans. |
 | `output/regime_ours.csv`, `output/regime_checks.csv`, `docs/regime.md` | T17: every run-day's label with its evidence and probabilities (also in `dw.regime_ours` and `dw.run_daily_market.regime_ours`), the checks that need no labels, and the rule explained. |
 | `output/spark_skew_concentration.csv`, `output/spark_skew_partitions.csv`, `output/spark_skew_response.csv`, `docs/spark_skew.md`, `docs/evidence/spark_skew_plans.txt` | T16: the measurements, the report and our response, and Spark's initial and final plans of the join in each variant. |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
@@ -624,3 +625,40 @@ T19 verification on 22 November 2026 (Docker at 3 GB, Spark at `1g`):
   - RUN-2025B's day is flat (its open and close boosts are 0).
 - **Completeness:** 0.998975 over all runs, M1's metric 1 exactly.
 - **Notebook:** notebook 04 runs top to bottom in the workbench with no error.
+
+## Spark's plan, explained (T20)
+
+```sh
+docker compose exec workbench python -m marketsim_m2.spark.plan
+docker compose exec workbench python -m unittest tests.test_spark_plan -v
+```
+
+`plan.py` (about two minutes) plans S3 twice from the same code:
+- **before:** every broadcast hint removed;
+- **after:** our response.
+
+It saves `explain(mode="formatted")` and the plan adaptive execution really ran to
+`docs/evidence/explain_before.txt` and `explain_after.txt`. It then runs both, checks they give the same 27 rows,
+times them, and writes `output/spark_plan_effect.csv`. [`docs/spark_plan.md`](docs/spark_plan.md) is the
+paragraph the brief asks for, with each step explained; notebook 04, sections 22 and 23, shows it.
+
+T20 verification on 22 November 2026 (Docker at 3 GB, Spark at `1g`):
+
+| | Before (no hints) | After (our response) |
+|---|---:|---:|
+| Sort-merge joins planned | 14 | 2 |
+| Broadcast joins planned | 0 | 12 |
+| Shuffles planned | 31 | 15 |
+| Sorts planned | 24 | 8 |
+| Rows shuffled at run time | 72,223 | 71,387 |
+| Median time | 2.07 s | 2.32 s |
+
+- **At run time,** adaptive execution turned every join into a broadcast in both plans. The 836-row difference is
+  the three dimensions (30, 34 and 369 rows) being shuffled before that switch.
+- **Time:** over four measurements, the faster variant alternated, so the response has no measurable time effect
+  on S3.
+- **One lake read:** the lake is planned to be read four times but is read once (`ReusedExchange`).
+- **Tests:** the six tests in `tests/test_spark_plan.py` pass (2 s).
+- **Notebook:** notebook 04 runs top to bottom with no error.
+- **A caught mistake:** the first notebook run showed a different "before" plan, because A1 was still cached from
+  T18. The plans now start from a cleared cache (decision M2-T20-5).
