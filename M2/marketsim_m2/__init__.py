@@ -60,6 +60,9 @@ T20   S3's physical plan explained              spark/plan.py, spark/analyses_df
                                                   ../tests/test_spark_plan.py, ../docs/spark_plan.md,
                                                   ../docs/evidence/explain_before.txt, explain_after.txt,
                                                   ../output/spark_plan_effect.csv, ../notebooks/04_spark.ipynb (22, 23)
+T21   two analyses validated independently      validate.py, ../tests/test_validate.py, ../docs/spark_validation.md,
+                                                  ../output/spark_validation.csv, ../output/spark_validation_sample.csv,
+                                                  ../notebooks/04_spark.ipynb (section 24)
 """
 from marketsim_m2 import config
 
