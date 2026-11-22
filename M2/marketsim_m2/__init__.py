@@ -63,6 +63,9 @@ T20   S3's physical plan explained              spark/plan.py, spark/analyses_df
 T21   two analyses validated independently      validate.py, ../tests/test_validate.py, ../docs/spark_validation.md,
                                                   ../output/spark_validation.csv, ../output/spark_validation_sample.csv,
                                                   ../notebooks/04_spark.ipynb (section 24)
+T22   the twelve required metrics; metric 12    metrics.py, ../tests/test_metrics.py, ../docs/metrics.md,
+      scored once                                 ../output/required_metrics*.csv, ../output/regime_score*.*,
+                                                  ../output/regime_confusion.csv, ../notebooks/04_spark.ipynb (25, 26)
 """
 from marketsim_m2 import config
 

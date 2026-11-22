@@ -1,0 +1,10 @@
+run_id,truth,calm,normal,stressed
+RUN-2025A,calm,43,0,0
+RUN-2025A,normal,0,54,0
+RUN-2025A,stressed,0,0,26
+RUN-2025B,calm,35,0,0
+RUN-2025B,normal,0,63,0
+RUN-2025B,stressed,0,0,25
+RUN-2025C,calm,18,0,0
+RUN-2025C,normal,0,25,1
+RUN-2025C,stressed,0,0,79

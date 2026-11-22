@@ -47,15 +47,16 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `output/storage_benchmark.csv`, `docs/storage_benchmark.md`, `docs/evidence/storage_plans.txt` | T11: files, size and median query times of every layout on two disks; the report and the chosen partition key; DuckDB's `EXPLAIN ANALYZE` of the one-run query on each Parquet layout. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) `test_analyses_df.py` (T18) and `test_analyses_sql.py` (T19), which need the analytics tables, `test_spark_plan.py` (T20) and `test_validate.py` (T21). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) `test_analyses_df.py` (T18) and `test_analyses_sql.py` (T19), which need the analytics tables, `test_spark_plan.py` (T20), `test_validate.py` (T21) and `test_metrics.py` (T22). |
 | `marketsim_m2/spark/` | T16: `session.py` reaches Spark Connect and reads the lake and the dimensions (over JDBC); `skew.py` measures where activity concentrates (rows and volume per run and security, rows per Spark partition) and times the response, an explicit broadcast of every dimension. |
 | `marketsim_m2/spark/analyses_df.py`, `marketsim_m2/spark/run.py` | T18: the five DataFrame-API analyses of Appendix C (A1 to A5), and the command that writes each to its PostgreSQL table in `analytics`, with its primary key and grain. |
 | `marketsim_m2/spark/analyses_sql.py` | T19: the five Spark SQL analyses (S1 to S5) on temporary views, ending with the certification scorecard, which `run.py` also copies into `dw.run_certification`. |
 | `marketsim_m2/spark/plan.py`, `docs/spark_plan.md`, `docs/evidence/explain_before.txt`, `explain_after.txt`, `output/spark_plan_effect.csv` | T20: S3's physical plan with and without the broadcast response, explained in a paragraph; both plans (before running, and what ran) and the measured effect. |
 | `marketsim_m2/validate.py`, `docs/spark_validation.md`, `output/spark_validation.csv`, `output/spark_validation_sample.csv` | T21: A1 and S4 validated against an independent calculation (M1's pandas daily bars; DuckDB over the pack and M1's files) on a fixed-seed sample, with stated tolerances. |
+| `marketsim_m2/metrics.py`, `docs/metrics.md`, `output/required_metrics.csv`, `output/required_metrics_vs_m1.csv`, `output/regime_score.csv`, `output/regime_confusion.csv`, `output/regime_score_record.json` | T22: the twelve required metrics in Spark with their policies (also `analytics.required_metrics`); metrics 1 to 4 beside M1's; metric 12, our regimes scored once against the held-out labels. |
 | `docs/certification.md` | T19: the scorecard explained: the rule, each run's verdict on each stylized fact, and why. |
 | `marketsim_m2/regime.py` | T17: our own regime classification. Spark computes each run-day's spread between the index's and its companies' volatility; a hidden Markov model per run, with the run's own transition matrix, decodes calm, normal or stressed. It never reads the held-out labels. |
-| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL; T19's SQL analyses and the scorecard; T20's plans; T21's validation. |
+| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL; T19's SQL analyses and the scorecard; T20's plans; T21's validation; T22's metrics. |
 | `output/regime_ours.csv`, `output/regime_checks.csv`, `docs/regime.md` | T17: every run-day's label with its evidence and probabilities (also in `dw.regime_ours` and `dw.run_daily_market.regime_ours`), the checks that need no labels, and the rule explained. |
 | `output/spark_skew_concentration.csv`, `output/spark_skew_partitions.csv`, `output/spark_skew_response.csv`, `docs/spark_skew.md`, `docs/evidence/spark_skew_plans.txt` | T16: the measurements, the report and our response, and Spark's initial and final plans of the join in each variant. |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
@@ -691,3 +692,33 @@ T21 verification on 22 November 2026:
 - **A caught mistake:** the first run failed for ISTK. `symbols.csv` lists SEC009 twice, and the independent query now
   keeps one row per security, as M1 does (decision M2-T21-5).
 - **Notebook:** notebook 04 runs top to bottom in the workbench with no error.
+
+## The twelve required metrics (T22)
+
+```sh
+docker compose exec workbench python -m marketsim_m2.metrics
+docker compose exec workbench python -m unittest tests.test_metrics -v
+```
+
+`metrics.py` (about 30 s) computes metrics 1 to 11 in Spark. It writes them to `analytics.required_metrics` and
+`output/required_metrics.csv`, and compares metrics 1 to 4 with M1's in `output/required_metrics_vs_m1.csv`.
+[`docs/metrics.md`](docs/metrics.md) gives every metric's value with its population, window, null policy and
+estimator; notebook 04, sections 25 and 26, shows them.
+
+Metric 12 was scored **once**, on 22 November 2026, after git confirmed the T17 rule and labels were as committed:
+
+```sh
+docker compose exec workbench python -m marketsim_m2.metrics --score-regimes
+```
+
+That command now refuses to run. Never delete `output/regime_score.csv` to run it again: the held-out labels are used
+once (DD §3.8).
+
+T22 verification on 22 November 2026:
+- **Metrics 1 to 4:** all 26 of M1's rows are equal in numerator, denominator and value, after one fix. Spark rounds
+  halves up, so it is told to round them to even, as M1 and the vendor do (decision M2-T22-4).
+- **Metric 12:** 368 of 369 run-days right. Precision and recall are 1.0 everywhere except RUN-2025C, where normal's
+  recall is 0.962 and stressed's precision is 0.988.
+- **Tests:** the eight tests in `tests/test_metrics.py` pass. They check the moments against numpy and pandas, that
+  the scorer refuses a second look, and that the rule still has the fingerprint that was scored.
+- **Notebook:** notebook 04 runs top to bottom with no error.
