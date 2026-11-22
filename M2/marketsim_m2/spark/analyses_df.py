@@ -98,6 +98,21 @@ def volatility_by_regime(daily, data):
 
 # --- A3 ----------------------------------------------------------------------------------------------
 
+def _daily_pairs(daily, data):
+    """Every pair of companies (a before b) on every day both have a daily return, with the trading-day number."""
+    from pyspark.sql import functions as F
+
+    numbers = F.broadcast(data["dim_date"].select(F.col("date").alias("trading_date"), "trading_day_number"))
+    returns = (daily.where((~F.col("is_index")) & F.col("log_return").isNotNull())
+               .join(numbers, "trading_date")
+               .select("run_id", "trading_date", "trading_day_number", "security_id", "log_return"))
+    a = returns.select("run_id", "trading_date", "trading_day_number",
+                       F.col("security_id").alias("security_a"), F.col("log_return").alias("return_a"))
+    b = returns.select("run_id", "trading_date", F.col("security_id").alias("security_b"),
+                       F.col("log_return").alias("return_b"))
+    return a.join(b, ["run_id", "trading_date"]).where(F.col("security_a") < F.col("security_b"))
+
+
 def rolling_correlation(daily, data):
     """A3. Per run, pair of companies (a before b) and day: the correlation of their daily log returns over the
     last 20 trading days, with a Window spec.
@@ -110,20 +125,34 @@ def rolling_correlation(daily, data):
     from pyspark.sql import Window
     from pyspark.sql import functions as F
 
-    numbers = F.broadcast(data["dim_date"].select(F.col("date").alias("trading_date"), "trading_day_number"))
-    returns = (daily.where((~F.col("is_index")) & F.col("log_return").isNotNull())
-               .join(numbers, "trading_date")
-               .select("run_id", "trading_date", "trading_day_number", "security_id", "log_return"))
-    a = returns.select("run_id", "trading_date", "trading_day_number",
-                       F.col("security_id").alias("security_a"), F.col("log_return").alias("return_a"))
-    b = returns.select("run_id", "trading_date", F.col("security_id").alias("security_b"),
-                       F.col("log_return").alias("return_b"))
-    pairs = a.join(b, ["run_id", "trading_date"]).where(F.col("security_a") < F.col("security_b"))
+    pairs = _daily_pairs(daily, data)
     last_20 = (Window.partitionBy("run_id", "security_a", "security_b").orderBy("trading_day_number")
                .rangeBetween(-(ROLLING_DAYS - 1), 0))
     days_in_frame = F.count("*").over(last_20)
     return (pairs.withColumn("days", days_in_frame)
             .withColumn("correlation", F.when(days_in_frame == ROLLING_DAYS, F.corr("return_a", "return_b").over(last_20)))
+            .select("run_id", "security_a", "security_b", "trading_date", "days", "correlation"))
+
+
+def rolling_correlation_without_window(daily, data):
+    """T23 (bonus): A3 computed again with no window function, to check the Window spec.
+
+    Each pair-day (the frame's last day) is joined with the same pair's days whose trading-day number is at most
+    19 before it: a self-join on run and pair with a range condition. Grouping by the last day then gives the
+    same frame as rangeBetween(-19, 0), and corr over the group the same correlation, kept only when the frame
+    holds all 20 days.
+    """
+    from pyspark.sql import functions as F
+
+    pairs = _daily_pairs(daily, data)
+    last = pairs.select("run_id", "security_a", "security_b", "trading_date", F.col("trading_day_number").alias("last_day"))
+    earlier = pairs.select("run_id", "security_a", "security_b", F.col("trading_day_number").alias("day"),
+                           "return_a", "return_b")
+    frames = last.join(earlier, ["run_id", "security_a", "security_b"]).where(
+        (F.col("day") <= F.col("last_day")) & (F.col("day") >= F.col("last_day") - (ROLLING_DAYS - 1)))
+    return (frames.groupBy("run_id", "security_a", "security_b", "trading_date")
+            .agg(F.count("*").alias("days"), F.corr("return_a", "return_b").alias("frame_correlation"))
+            .withColumn("correlation", F.when(F.col("days") == ROLLING_DAYS, F.col("frame_correlation")))
             .select("run_id", "security_a", "security_b", "trading_date", "days", "correlation"))
 
 

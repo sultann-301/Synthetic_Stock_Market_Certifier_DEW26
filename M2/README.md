@@ -47,16 +47,17 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 | `output/storage_benchmark.csv`, `docs/storage_benchmark.md`, `docs/evidence/storage_plans.txt` | T11: files, size and median query times of every layout on two disks; the report and the chosen partition key; DuckDB's `EXPLAIN ANALYZE` of the one-run query on each Parquet layout. |
 | `docs/evidence/failing_run.txt` | What the pipeline printed on the two broken copies of the pack (exit code 1 each). |
 | `docs/evidence/load_methods.csv`, `docs/evidence/key_costs.csv` | T9's measurements: five ways of loading the bars, timed; what the text keys cost against whole numbers. |
-| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) `test_analyses_df.py` (T18) and `test_analyses_sql.py` (T19), which need the analytics tables, `test_spark_plan.py` (T20), `test_validate.py` (T21) and `test_metrics.py` (T22). |
+| `tests/` | Unit tests: `test_setup.py` (T0), `test_services.py` (T1), `test_contracts.py` (T2), `test_readers.py` (T3), `test_schemas.py` (T4), `test_flatten.py` (T5), `test_catalog.py` (T6), `test_warehouse_schema.py` (T7), `test_dimensions.py` (T8), `test_idempotent_load.py` (T9, the run-twice test; it needs the pipeline's saved curated tables and takes about 4 minutes) `test_aggregates.py` (T10; it needs the facts in the warehouse), `test_storage.py` (T11), `test_spark_skew.py` (T16; it needs Spark and the pipeline's lake and warehouse) `test_regime_no_labels.py` (T17) `test_analyses_df.py` (T18) and `test_analyses_sql.py` (T19), which need the analytics tables, `test_spark_plan.py` (T20), `test_validate.py` (T21), `test_metrics.py` (T22) and `test_window_check.py` (T23). |
 | `marketsim_m2/spark/` | T16: `session.py` reaches Spark Connect and reads the lake and the dimensions (over JDBC); `skew.py` measures where activity concentrates (rows and volume per run and security, rows per Spark partition) and times the response, an explicit broadcast of every dimension. |
 | `marketsim_m2/spark/analyses_df.py`, `marketsim_m2/spark/run.py` | T18: the five DataFrame-API analyses of Appendix C (A1 to A5), and the command that writes each to its PostgreSQL table in `analytics`, with its primary key and grain. |
 | `marketsim_m2/spark/analyses_sql.py` | T19: the five Spark SQL analyses (S1 to S5) on temporary views, ending with the certification scorecard, which `run.py` also copies into `dw.run_certification`. |
 | `marketsim_m2/spark/plan.py`, `docs/spark_plan.md`, `docs/evidence/explain_before.txt`, `explain_after.txt`, `output/spark_plan_effect.csv` | T20: S3's physical plan with and without the broadcast response, explained in a paragraph; both plans (before running, and what ran) and the measured effect. |
 | `marketsim_m2/validate.py`, `docs/spark_validation.md`, `output/spark_validation.csv`, `output/spark_validation_sample.csv` | T21: A1 and S4 validated against an independent calculation (M1's pandas daily bars; DuckDB over the pack and M1's files) on a fixed-seed sample, with stated tolerances. |
 | `marketsim_m2/metrics.py`, `docs/metrics.md`, `output/required_metrics.csv`, `output/required_metrics_vs_m1.csv`, `output/regime_score.csv`, `output/regime_confusion.csv`, `output/regime_score_record.json` | T22: the twelve required metrics in Spark with their policies (also `analytics.required_metrics`); metrics 1 to 4 beside M1's; metric 12, our regimes scored once against the held-out labels. |
+| `marketsim_m2/spark/window_check.py`, `output/window_check.csv` | T23 (bonus): A3's rolling correlation with a Window spec against a version without one (`analyses_df.rolling_correlation_without_window`), compared on every pair and day; reported in `docs/spark_validation.md`. |
 | `docs/certification.md` | T19: the scorecard explained: the rule, each run's verdict on each stylized fact, and why. |
 | `marketsim_m2/regime.py` | T17: our own regime classification. Spark computes each run-day's spread between the index's and its companies' volatility; a hidden Markov model per run, with the run's own transition matrix, decodes calm, normal or stressed. It never reads the held-out labels. |
-| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL; T19's SQL analyses and the scorecard; T20's plans; T21's validation; T22's metrics. |
+| `notebooks/04_spark.ipynb` | Phase 4, shown: T16's reads, the concentration of rows and volume, the partitions, and the join three ways with Spark's plans; T17's evidence, predicted levels, decoding and label-free checks; T18's five analyses read back from PostgreSQL; T19's SQL analyses and the scorecard; T20's plans; T21's validation; T22's metrics; T23's window check. |
 | `output/regime_ours.csv`, `output/regime_checks.csv`, `docs/regime.md` | T17: every run-day's label with its evidence and probabilities (also in `dw.regime_ours` and `dw.run_daily_market.regime_ours`), the checks that need no labels, and the rule explained. |
 | `output/spark_skew_concentration.csv`, `output/spark_skew_partitions.csv`, `output/spark_skew_response.csv`, `docs/spark_skew.md`, `docs/evidence/spark_skew_plans.txt` | T16: the measurements, the report and our response, and Spark's initial and final plans of the join in each variant. |
 | `docs/data_dictionary.md` | Every M2 decision with its reason, tagged Given or Ours. |
@@ -721,4 +722,28 @@ T22 verification on 22 November 2026:
   recall is 0.962 and stressed's precision is 0.988.
 - **Tests:** the eight tests in `tests/test_metrics.py` pass. They check the moments against numpy and pandas, that
   the scorer refuses a second look, and that the rule still has the fingerprint that was scored.
+- **Notebook:** notebook 04 runs top to bottom with no error.
+
+## Bonus: the rolling correlation without a window (T23)
+
+```sh
+docker compose exec workbench python -m marketsim_m2.spark.window_check
+```
+
+`window_check.py` (about 25 s) computes A3's rolling 20-day pair correlation twice from the same daily returns:
+- with its Window spec;
+- without any window function: a self-join of each pair-day with the pair's previous 19 trading days, then a
+  `groupBy`.
+
+It compares the two on every pair and day and writes `output/window_check.csv`.
+[`docs/spark_validation.md`](docs/spark_validation.md) reports it; notebook 04, section 27, shows both plans and the
+result.
+
+T23 verification on 22 November 2026:
+- **Agreement:** all 144,480 pair-days agree, including 119,742 correlations and 24,738 empty ones in the same places.
+  Every frame has the same number of days, and the largest difference is 7.8e-16.
+- **Cost:** the window version shuffled 165,416 rows; the self-join shuffled 330,830 and built 2,642,220 frame rows.
+- **Refactor:** A3's pair-building moved into a shared helper. `analytics.rolling_correlation` was rewritten with it,
+  and T18's independent tests still pass.
+- **Tests:** the two tests in `tests/test_window_check.py` pass.
 - **Notebook:** notebook 04 runs top to bottom with no error.

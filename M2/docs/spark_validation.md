@@ -98,3 +98,46 @@ from the start, because it reads the dimension M1's rule built (T8).
 
 The other eight Spark analyses are each recomputed without Spark, on every row, in `tests/test_analyses_df.py`
 (T18) and `tests/test_analyses_sql.py` (T19).
+
+## Bonus (T23): A3's rolling correlation, with and without a window
+
+M2 brief, bonus: one Spark analysis done with a window function, checked against a non-window version.
+
+**A3** (`analytics.rolling_correlation`, T18) computes each pair's correlation over the last 20 trading days with a
+**Window spec**: partition by run and pair, order by the trading-day number, frame `rangeBetween(-19, 0)`. Then
+`corr` and `count` run over that frame, and the correlation is kept only when all 20 days are there.
+
+**Without a window**, `analyses_df.rolling_correlation_without_window` builds the same frames by hand:
+1. Each pair-day, the frame's last day, is joined with the same pair's days whose trading-day number lies 0 to 19
+   before it. This is a self-join on run and pair, with a range condition.
+2. A `groupBy` on the last day collects the frame's rows.
+3. `corr` and `count` run over each group.
+
+Both start from the same daily returns (A1, cached). [`marketsim_m2/spark/window_check.py`](../marketsim_m2/spark/window_check.py)
+compares them on **every** pair and day, not a sample, and writes [`../output/window_check.csv`](../output/window_check.csv):
+
+```sh
+docker compose exec workbench python -m marketsim_m2.spark.window_check
+```
+
+| | Window spec | Self-join, no window |
+|---|---:|---:|
+| Pair-days | 144,480 | 144,480 |
+| Pairs | 1,302 (434 per run) | 1,302 |
+| Correlations (frames with all 20 days) | 119,742 | 119,742 |
+| Empty correlations (fewer than 20 days in the frame) | 24,738 | 24,738, in the same places |
+| Days in a frame that differ | — | 0 |
+| Largest difference in a correlation | — | 7.8e-16 (tolerance 1e-9) |
+| Rows shuffled | 165,416 | 330,830 |
+| Time, one run each | 2.2 s | 2.6 s |
+
+**The two agree on every pair-day.** Every frame has the same number of days, the empty correlations are in the same
+places, and the largest difference is 7.8e-16, rounding in the order of additions.
+
+The window version is the better one:
+- It shuffles each pair's days once, to partition them by pair.
+- The self-join shuffles both of its sides and builds up to 20 rows per pair-day (2,642,220 in all) before grouping
+  them back.
+
+The first timing used `count()`, which let Spark's optimizer drop the window column nobody read. Both versions are now
+timed on summing their two columns, so each one really computes (decision M2-T23-3).
