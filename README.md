@@ -5,7 +5,7 @@ MarketSim: certifying a synthetic stock market. Data Engineering (CSEN 1095), Wi
 | Folder | Milestone | Status |
 |---|---|---|
 | [`M1/`](M1/) | Sources, containers, cleaning | Done, submitted 19 October 2026 |
-| [`M2/`](M2/) | Contracts, warehouse, storage, Kafka, Spark | T0–T25 implemented/documented; T26 final checks pending. Due 27 November 2026 |
+| [`M2/`](M2/) | Contracts, warehouse, storage, Kafka, Spark | T26 checked; sign-off blocked by startup/test issues. [Results](M2/docs/clean_clone.md). Due 27 November 2026 |
 | `M3/` | Dashboard and agent | Not started |
 
 Each milestone folder has its own README with setup and run instructions. M2 builds on M1 without

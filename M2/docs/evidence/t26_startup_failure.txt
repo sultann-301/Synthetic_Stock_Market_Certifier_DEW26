@@ -1,0 +1,36 @@
+            1
+workflow-1  |   container disk (/tmp)    parquet_by_run_month Parquet by run_id and trading_month, zstd       18     18     84.8 4240455                  True      8.9         0.095           0.019            0.026           0.101              6
+workflow-1  |   container disk (/tmp)      parquet_by_run_day  Parquet by run_id and trading_date, zstd      369    369     82.1 4240455                  True     14.8         0.127           0.050            0.112           0.127            123
+workflow-1  | written output/storage_benchmark.csv and docs/evidence/storage_plans.txt
+workflow-1  | 
+workflow-1  | === stream replay and both consumers ===
+workflow-1  | %4|1795470107.181|GETPID|rdkafka#producer-2| [thrd:main]: Failed to acquire idempotence PID from broker kafka:19092/1: Broker: Coordinator load in progress: retrying
+workflow-1  | {
+workflow-1  |   "topic": "marketsim.bars",
+workflow-1  |   "source_records": 1814,
+workflow-1  |   "data_messages": 1813,
+workflow-1  |   "end_markers": 3,
+workflow-1  |   "delivered": 1816,
+workflow-1  |   "by_partition": [
+workflow-1  |     782,
+workflow-1  |     481,
+workflow-1  |     553
+workflow-1  |   ]
+workflow-1  | }
+workflow-1  | Traceback (most recent call last):
+workflow-1  |   File "<frozen runpy>", line 198, in _run_module_as_main
+workflow-1  |   File "<frozen runpy>", line 88, in _run_code
+workflow-1  |   File "/work/M2/marketsim_m2/workflow.py", line 120, in <module>
+workflow-1  |     sys.exit(main())
+workflow-1  |              ^^^^^^
+workflow-1  |   File "/work/M2/marketsim_m2/workflow.py", line 116, in main
+workflow-1  |     return {"all": run_steps, "stream": stream, "score": score}[action]()
+workflow-1  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+workflow-1  |   File "/work/M2/marketsim_m2/workflow.py", line 64, in stream
+workflow-1  |     result = run(watermark=watermark, idle_timeout=2)
+workflow-1  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+workflow-1  |   File "/work/M2/marketsim_m2/stream/consumer.py", line 177, in run
+workflow-1  |     committed = consumer.committed([TopicPartition(topic, p) for p in range(PARTITIONS)], timeout=30)
+workflow-1  |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+workflow-1  | cimpl.KafkaException: KafkaError{code=NOT_COORDINATOR,val=16,str="Failed to get committed offsets: Broker: Not coordinator"}
+workflow-1  | STOPPED: stream replay and both consumers (exit 1); later steps were not run

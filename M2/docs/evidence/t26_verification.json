@@ -1,0 +1,574 @@
+{
+  "verified_at_utc": "2026-11-23T22:08:40.505858+00:00",
+  "status": "blocked",
+  "submission_signoff": false,
+  "preflight": {
+    "revision": "44f3f937a0151cb166502137e5a57b9182a9915d",
+    "clone_method": "git clone --no-local of committed repository; remote HEAD independently matched",
+    "remote_head_matches": true,
+    "project": "marketsim_t26_44f3f93",
+    "clean_worktree_before_start": true,
+    "generated_data_absent": true,
+    "local_env_absent": true,
+    "raw_checksums": {
+      "bars_1m.parquet": true,
+      "events.json": true,
+      "exchange_calendar.csv": true,
+      "regime_labels.csv": true,
+      "sim_runs.json": true,
+      "stream_bars.json": true,
+      "symbol_history.csv": true,
+      "symbols.csv": true,
+      "vendor_daily.csv": true
+    },
+    "project_containers_and_volumes_absent": true,
+    "image_cache_reused": true,
+    "verified_at_utc": "2026-11-23T21:31:08.818926+00:00"
+  },
+  "fresh_start": {
+    "started_at_utc": "2026-11-23T21:31:22.504340+00:00",
+    "status": "failed",
+    "steps": [
+      {
+        "name": "batch and warehouse",
+        "command": [
+          "-m",
+          "marketsim_m2.pipeline"
+        ],
+        "exit_code": 0,
+        "seconds": 253.1
+      },
+      {
+        "name": "broken-input evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.broken_pack",
+          "--evidence"
+        ],
+        "exit_code": 0,
+        "seconds": 87.7
+      },
+      {
+        "name": "storage benchmark",
+        "command": [
+          "-m",
+          "marketsim_m2.storage",
+          "--benchmark"
+        ],
+        "exit_code": 0,
+        "seconds": 281.4
+      },
+      {
+        "name": "stream replay and both consumers",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "stream"
+        ],
+        "exit_code": 1,
+        "seconds": 5.1
+      }
+    ],
+    "current_step": "stream replay and both consumers"
+  },
+  "manual_continuation": {
+    "started_at_utc": "2026-11-23T21:44:12.375382+00:00",
+    "status": "passed",
+    "steps": [
+      {
+        "name": "stream replay and both consumers",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "stream"
+        ],
+        "exit_code": 0,
+        "seconds": 166.7
+      },
+      {
+        "name": "late-start proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_late_start.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "seconds": 20.5
+      },
+      {
+        "name": "watermark proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_windows.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "seconds": 28.7
+      },
+      {
+        "name": "Spark skew",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.skew"
+        ],
+        "exit_code": 0,
+        "seconds": 63.7
+      },
+      {
+        "name": "regime classification",
+        "command": [
+          "-m",
+          "marketsim_m2.regime"
+        ],
+        "exit_code": 0,
+        "seconds": 12.1
+      },
+      {
+        "name": "ten Spark analyses",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.run"
+        ],
+        "exit_code": 0,
+        "seconds": 37.1
+      },
+      {
+        "name": "Spark plan evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.plan"
+        ],
+        "exit_code": 0,
+        "seconds": 28.2
+      },
+      {
+        "name": "independent validation",
+        "command": [
+          "-m",
+          "marketsim_m2.validate"
+        ],
+        "exit_code": 0,
+        "seconds": 1.7
+      },
+      {
+        "name": "reuse or create the one regime score",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "score"
+        ],
+        "exit_code": 0,
+        "seconds": 0.1
+      },
+      {
+        "name": "twelve metrics",
+        "command": [
+          "-m",
+          "marketsim_m2.metrics"
+        ],
+        "exit_code": 0,
+        "seconds": 23.7
+      },
+      {
+        "name": "window-function bonus proof",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.window_check"
+        ],
+        "exit_code": 0,
+        "seconds": 17.4
+      }
+    ],
+    "finished_at_utc": "2026-11-23T21:50:52.226022+00:00"
+  },
+  "results": {
+    "row_counts": {
+      "dw.fact_bar_1m": 4242126,
+      "dw.fact_rejected_record": 35865,
+      "dw.fact_bar_daily": 10926,
+      "dw.regime_ours": 369,
+      "dw.run_certification": 15,
+      "analytics.required_metrics": 385
+    },
+    "distinct_required_metrics": 12,
+    "counts_match": true
+  },
+  "tests": {
+    "method": "all committed test_*.py files, sequential fresh Python processes",
+    "expected_modules": 25,
+    "completed_modules": 25,
+    "tests_run": 204,
+    "failures": 1,
+    "errors": 1,
+    "skipped": 0,
+    "modules": [
+      {
+        "module": "test_aggregates.py",
+        "tests_run": 10,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 50.9
+      },
+      {
+        "module": "test_analyses_df.py",
+        "tests_run": 6,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 3.4
+      },
+      {
+        "module": "test_analyses_sql.py",
+        "tests_run": 8,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 10.6
+      },
+      {
+        "module": "test_catalog.py",
+        "tests_run": 10,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 1.5
+      },
+      {
+        "module": "test_consumer.py",
+        "tests_run": 8,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 25.6
+      },
+      {
+        "module": "test_contracts.py",
+        "tests_run": 12,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 1.7
+      },
+      {
+        "module": "test_dimensions.py",
+        "tests_run": 9,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 2.8
+      },
+      {
+        "module": "test_flatten.py",
+        "tests_run": 10,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 1.1
+      },
+      {
+        "module": "test_idempotent_load.py",
+        "tests_run": 8,
+        "failures": [
+          {
+            "test": "test_idempotent_load.TestRunTwice.test_loading_twice_changes_nothing",
+            "traceback": "Traceback (most recent call last):\n  File \"/work/M2/tests/test_idempotent_load.py\", line 98, in test_loading_twice_changes_nothing\n    self.assertEqual({table: after[table][0] for table in EXPECTED_ROWS}, EXPECTED_ROWS)\nAssertionError: {'fact_bar_1m': 4242126, 'fact_bar_daily': 10926, 'fact_vend[61 chars]5865} != {'fact_bar_1m': 4240455, 'fact_bar_daily': 10926, 'fact_vend[61 chars]5723}\n- {'fact_bar_1m': 4242126,\n?                    ^^^^\n\n+ {'fact_bar_1m': 4240455,\n?                    ^^^^\n\n   'fact_bar_daily': 10926,\n   'fact_event': 59,\n-  'fact_rejected_record': 35865,\n?                            ^^^\n\n+  'fact_rejected_record': 35723,\n?                            ^^^\n\n   'fact_vendor_daily': 10831}\n"
+          }
+        ],
+        "errors": [
+          {
+            "test": "test_idempotent_load.TestRunTwice.test_the_batch_replaces_only_its_own_slice",
+            "traceback": "Traceback (most recent call last):\n  File \"/work/M2/tests/test_idempotent_load.py\", line 142, in test_the_batch_replaces_only_its_own_slice\n    load.copy_frame(connection, \"fact_bar_1m\", stream_bar)\n  File \"/work/M2/marketsim_m2/warehouse/load.py\", line 414, in copy_frame\n    with raw.cursor() as cursor, cursor.copy(f\"COPY {into or SCHEMA + '.' + table} ({names}) FROM STDIN (FORMAT csv)\") as copy:\n  File \"/usr/local/lib/python3.11/contextlib.py\", line 144, in __exit__\n    next(self.gen)\n  File \"/usr/local/lib/python3.11/site-packages/psycopg/cursor.py\", line 330, in copy\n    raise ex.with_traceback(None)\npsycopg.errors.UniqueViolation: duplicate key value violates unique constraint \"fact_bar_1m_pkey\"\nDETAIL:  Key (bar_id)=(RUN-2025A|INDEX|2025-07-01T13:30:00Z) already exists.\nCONTEXT:  COPY fact_bar_1m, line 1\n"
+          }
+        ],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": false,
+        "exit_code": 1,
+        "seconds": 165.1
+      },
+      {
+        "module": "test_late_start.py",
+        "tests_run": 1,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 12.9
+      },
+      {
+        "module": "test_metrics.py",
+        "tests_run": 8,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 1.0
+      },
+      {
+        "module": "test_producer.py",
+        "tests_run": 11,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 1.2
+      },
+      {
+        "module": "test_readers.py",
+        "tests_run": 22,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 22.2
+      },
+      {
+        "module": "test_regime_no_labels.py",
+        "tests_run": 9,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 23.6,
+        "file_based_runner": true
+      },
+      {
+        "module": "test_schemas.py",
+        "tests_run": 14,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 1.3
+      },
+      {
+        "module": "test_services.py",
+        "tests_run": 3,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 7.5,
+        "file_based_runner": true
+      },
+      {
+        "module": "test_setup.py",
+        "tests_run": 6,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 0.6
+      },
+      {
+        "module": "test_spark_plan.py",
+        "tests_run": 6,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 3.3,
+        "file_based_runner": true
+      },
+      {
+        "module": "test_spark_skew.py",
+        "tests_run": 9,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 19.3,
+        "file_based_runner": true
+      },
+      {
+        "module": "test_storage.py",
+        "tests_run": 10,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 9.6,
+        "file_based_runner": true
+      },
+      {
+        "module": "test_validate.py",
+        "tests_run": 5,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 1.1
+      },
+      {
+        "module": "test_warehouse_schema.py",
+        "tests_run": 7,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 1.9
+      },
+      {
+        "module": "test_window_check.py",
+        "tests_run": 2,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 13.1,
+        "file_based_runner": true
+      },
+      {
+        "module": "test_windows.py",
+        "tests_run": 6,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 13.2
+      },
+      {
+        "module": "test_workflow.py",
+        "tests_run": 4,
+        "failures": [],
+        "errors": [],
+        "skipped": [],
+        "expected_failures": [],
+        "unexpected_successes": [],
+        "successful": true,
+        "exit_code": 0,
+        "seconds": 0.2
+      }
+    ],
+    "harness_note": "Six Spark-dependent modules rerun as a script: python -c triggered Spark doctest detection. No repository code changed."
+  },
+  "documentation": {
+    "local_links_checked": 153,
+    "link_errors": [],
+    "notebooks_parse": {
+      "01_contracts.ipynb": 24,
+      "04_spark.ipynb": 101,
+      "02_warehouse.ipynb": 84,
+      "00_setup.ipynb": 18,
+      "03_stream.ipynb": 20
+    }
+  },
+  "protected_clone_files_unchanged": true,
+  "blockers": [
+    {
+      "id": "T26-1",
+      "area": "T13 startup",
+      "observed": "Kafka NOT_COORDINATOR during consumer.committed on the first cold start; the one-command workflow stopped. The unchanged stream stage subsequently succeeded.",
+      "recommended_change": "Bounded retry of transient coordinator-readiness errors, preserving offsets and existing fatal-error handling."
+    },
+    {
+      "id": "T26-2",
+      "area": "T9 test fixtures",
+      "observed": "Two tests assume a batch-only warehouse: expected counts omit 1671 stream bars and 142 stream rejects, and an inserted INDEX stream bar conflicts with an existing primary key.",
+      "recommended_change": "Make fixtures and count assertions account for existing stream data, while keeping the rollback and preservation checks."
+    }
+  ],
+  "limitations": [
+    "Docker image cache reused; not a cache-free dependency download test.",
+    "Fresh local clone used; its exact revision matched remote HEAD.",
+    "Tests ran in separate processes for memory control, not one monolithic discover process.",
+    "Notebook JSON and links checked; notebooks were not rerun end to end.",
+    "The three previously documented T2-T11 audit findings remain unchanged."
+  ],
+  "cleanup": {
+    "test_stack_removed": true,
+    "original_services_restored": true,
+    "original_postgres_volume_retained": true,
+    "original_workbench_mount_verified": true,
+    "temporary_clone_removed": true
+  }
+}

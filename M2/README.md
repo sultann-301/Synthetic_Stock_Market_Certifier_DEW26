@@ -4,8 +4,9 @@ MarketSim Milestone 2: validated contracts at every door, a PostgreSQL warehouse
 session through Kafka, and the Spark analyses that certify each run against the stylized facts.
 Due Friday 27 November 2026, 23:59. Built task by task (T0 to T26); this README grows with each task.
 
-**Status, 23 November:** T0–T25 implemented/documented; T26's clean-clone and full-suite checks
-remain pending. Start with the [deliverables and review guide](docs/deliverables.md) for the
+**Status, 24 November:** T0–T25 implemented/documented. T26 verification was performed but
+sign-off is blocked: the first cold start failed and two T9 tests need correction. See the
+[clean-clone results](docs/clean_clone.md). Start with the [deliverables and review guide](docs/deliverables.md) for the
 requirements, notebooks, evidence, data totals and unresolved audit findings. The verification
 log below is historical; later entries supersede earlier pending checks and settings.
 
@@ -848,3 +849,23 @@ from interactive services; historical verification entries remain dated and are 
 T25 verification on 23 November 2026: documentation and local links checked against the current
 files and saved T24 results. No pipeline, database writes or live tests were run for this task.
 T26 remains pending; the audit findings listed in the guide were documented, not fixed.
+
+## Final verification attempt (T26)
+
+[Clean-clone report](docs/clean_clone.md), [structured evidence](docs/evidence/t26_verification.json),
+[initial failure](docs/evidence/t26_startup_failure.txt).
+
+On 23–24 November 2026, commit `44f3f937a0151cb166502137e5a57b9182a9915d` was tested in a fresh local
+clone matching remote HEAD, without generated M2 data or a local environment file, in a separate
+Docker project with empty database state. The first one-command run stopped at the consumer's
+initial offset request (`NOT_COORDINATOR`). Manual continuation with unchanged code passed the
+remaining eleven stages and produced the expected data and twelve metrics. That continuation is
+not counted as a successful first clean start.
+
+All 25 test files were exercised in separate Python processes: 204 tests, 202 passed, one failure,
+one error, zero skips. Both remaining test problems are T9's batch-only fixture/count assumptions
+when stream facts already exist. Six Spark-dependent files were rerun successfully after correcting
+a temporary harness entry-point problem; project tests/libraries were unchanged. All 153 local
+documentation links checked at the start passed, and five notebooks parsed without executing their
+kernels. See the report for exact failures, method and limitations. T26 sign-off remains blocked;
+the earlier three audit findings also remain open. No production logic or tests were changed.

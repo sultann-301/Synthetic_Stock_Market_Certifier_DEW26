@@ -458,3 +458,17 @@ partition counts, raw inputs or cleaning rules change.
 
 Documentation checked against the current code and saved results on 23 November 2026. T25 makes
 no production-code, database or service changes. T26's fresh-clone and full-suite work remains pending.
+
+### T26: clean-clone and full-suite verification
+
+| ID | Decision | Tag | Why | Option not taken |
+|---|---|---|---|---|
+| M2-T26-1 | Test committed revision 44f3f93 in a fresh local clone, independently matching remote HEAD, with no generated data/local environment file and a distinct Docker project/volume. Reuse cached images and state that limit. | Ours | Separates reproducibility of project/data initialization from a cold dependency-download test. | Reusing the working checkout's generated files or warehouse. |
+| M2-T26-2 | Run every committed test file in a fresh process, enable all four optional Kafka test flags, and record failures, errors and skips. | Ours | Limits memory buildup while retaining the actual test definitions and shared database state. | Skipping expensive/live tests or reporting only selected passing checks. |
+| M2-T26-3 | Preserve the first clean-start failure and separately record manual continuation; do not change implementation or T9 tests to turn this verification into a passing result. | Ours | The first command failed on Kafka coordinator readiness; continuation and the eventual data results do not erase that failure. T9 changes also remain outside the user's approved audit scope. | Claiming a clean first-run pass after a retry, or silently changing tests. |
+
+Result: [sign-off blocked](clean_clone.md). The full suite recorded 204 tests with one failure,
+one error and no skips; both test problems are batch-only assumptions in T9. The fresh startup
+also needs a transient Kafka coordinator-readiness retry. These findings are distinct from the
+three earlier audit findings, which remain unchanged. Structured evidence and cleanup status are
+in [t26_verification.json](evidence/t26_verification.json).
