@@ -69,6 +69,8 @@ T22   the twelve required metrics; metric 12    metrics.py, ../tests/test_metric
 T23   bonus: rolling correlation without        spark/analyses_df.py (rolling_correlation_without_window),
       a window                                    spark/window_check.py, ../tests/test_window_check.py,
                                                   ../output/window_check.csv, ../docs/spark_validation.md (section T23)
+T24   one-command sequential Docker workflow    workflow.py, ../docker-compose.yml, ../tests/test_workflow.py,
+                                                  ../output/workflow_status.json
 """
 from marketsim_m2 import config
 

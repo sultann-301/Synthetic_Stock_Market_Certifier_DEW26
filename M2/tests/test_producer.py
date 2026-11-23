@@ -10,7 +10,7 @@ import uuid
 
 from marketsim_m2.config import KAFKA_BOOTSTRAP, RAW_DIR
 from marketsim_m2.stream.producer import replay, replay_records
-from marketsim_m2.stream.topics import PARTITIONS, check_topics, ensure_topics
+from marketsim_m2.stream.topics import PARTITIONS, check_topics, ensure_topics, wait_for_topics
 
 
 class FakeProducer:
@@ -110,6 +110,23 @@ class ProducerTests(unittest.TestCase):
             check_topics(metadata, ("test",))
         with self.assertRaisesRegex(RuntimeError, "unavailable"):
             check_topics(metadata, ("missing",))
+
+    def test_new_topic_metadata_is_waited_for_but_wrong_layout_is_not_accepted(self):
+        from unittest.mock import Mock, patch
+        topic = SimpleNamespace(error=None, partitions={i: SimpleNamespace(replicas=[1]) for i in range(3)})
+        ready = SimpleNamespace(topics={"new": topic})
+        admin = Mock()
+        admin.list_topics.side_effect = [SimpleNamespace(topics={}), ready]
+        with patch("marketsim_m2.stream.topics.time.sleep"):
+            self.assertEqual(wait_for_topics(admin, ("new",)), {"new": 3})
+        admin.list_topics.side_effect = None
+        admin.list_topics.return_value = SimpleNamespace(topics={})
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            wait_for_topics(admin, ("new",), timeout=0)
+        topic.partitions.pop(2)
+        admin.list_topics.return_value = ready
+        with self.assertRaisesRegex(RuntimeError, "3 partitions"):
+            wait_for_topics(admin, ("new",))
 
 
 @unittest.skipUnless(os.environ.get("T12_KAFKA_TEST") == "1", "set T12_KAFKA_TEST=1 for the live Kafka test")

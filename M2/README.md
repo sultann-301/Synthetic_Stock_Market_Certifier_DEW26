@@ -16,7 +16,53 @@ M2 reuses Milestone 1 without changing anything inside `M1/`, which is already g
 - **M1's five policies** (nulls, time convention, symbol resolution, deduplication, reconciliation)
   still hold; [`docs/data_dictionary.md`](docs/data_dictionary.md) links to them.
 
-## Layout
+## Complete workflow (T24)
+
+From M2, with Docker Desktop running:
+
+```sh
+docker compose up --build
+```
+
+The `workflow` service waits for PostgreSQL, Kafka and Spark to be healthy, then calls the existing
+commands sequentially: batch/warehouse, broken-input evidence, storage benchmark, stream replay
+and both consumers, the live late-start/watermark proofs, Spark skew, regimes, ten analyses,
+plan evidence, independent validation, the saved regime score, all twelve metrics and the
+window-function bonus check. It stops on the first failing command. Each stage runs in its own
+Python process so its client memory is released before the next stage.
+
+Logs show each stage and finish with `COMPLETE` or `STOPPED`. The current stage, completed stages,
+exit codes and timings are saved to `output/workflow_status.json`. The supporting services remain
+running for notebooks and inspection after the workflow exits. To get an overall exit code and
+stop services after the job finishes, use `docker compose up --build --exit-code-from workflow`.
+
+```sh
+docker compose logs -f workflow
+docker compose ps -a workflow
+docker compose up workflow             # repeat the complete workflow
+```
+
+For services and notebooks without automatically running the workflow:
+
+```sh
+docker compose up -d --build workbench adminer
+```
+
+Do not run a second workflow or manual consumer alongside the workflow. A rerun sends a new replay
+and drains pending sessions for both consumer groups; database facts keep their stable source keys.
+Separate replays can add repeated logical records to Kafka outputs, as documented in T13. No topics,
+offsets, database volumes or raw files are reset. The existing regime score is reused only if its
+recorded fingerprints match; a partial or stale score stops the run rather than rescoring the labels.
+
+Allow about 8 GB for Docker; T24 defaults to the proven 1 GB Spark heap to leave room for batch work.
+With a 6 GB Docker allocation, a fresh full run passed but a repeat with Spark's heap still resident
+ran out of memory. On such a machine, run `docker compose restart spark` before repeating the workflow.
+This restarts the compute service without clearing PostgreSQL or Kafka. More Docker memory avoids
+needing this preparation; the runner cannot change Docker Desktop's memory allocation itself.
+First startup downloads/builds the pinned images and dependencies. Benchmarks are rerun, so timings
+and generated evidence may change. T26 is the separate clean-clone check.
+
+## File layout
 
 | Path | What it holds |
 |---|---|
@@ -747,3 +793,37 @@ T23 verification on 22 November 2026:
   and T18's independent tests still pass.
 - **Tests:** the two tests in `tests/test_window_check.py` pass.
 - **Notebook:** notebook 04 runs top to bottom with no error.
+
+## T24 verification
+
+Verified on 23 November 2026 with Docker at about 6 GB and the 1 GB Spark heap. The first complete
+run passed all fourteen stages in 502 seconds. A later complete run, after the integration fix
+below, passed all fourteen stages in 588 seconds. Both reused the original regime score without
+rescoring; all three score fingerprints matched after regime classification. The final warehouse
+has 385 metric rows covering all twelve required metrics. All 28 independent Spark checks passed.
+
+The repeat-run comparison covers fifteen warehouse tables: catalogue/dimensions, all five facts
+and the three SQL summary tables. Every row count and fingerprint is identical to the first
+successful run, including preservation of the stream's 1,671 accepted bars and 142 rejects.
+Kafka offsets advance for each newly appended replay; recovery-journal entries and benchmark
+measurements are expected to change. See [workflow_rerun.json](docs/evidence/workflow_rerun.json)
+for both successful runs, the intervening failures, and the table comparisons;
+[workflow_status.json](output/workflow_status.json) is the latest complete run.
+
+Two integration issues were caught during repeat testing:
+
+- A warm Spark server held about 1.5 GB after the first run. With Docker at 6 GB, the next batch
+  cleaning process was killed by an out-of-memory event (exit -9); the runner stopped immediately.
+  Restarting only Spark released its heap, preserving all database and Kafka state. The default
+  Spark heap is now the proven 1 GB, and about 8 GB Docker memory is recommended for repeated runs.
+- A newly created test topic was briefly absent from Kafka metadata after its creation was
+  acknowledged. The shared topic helper now waits up to 30 seconds for visibility, while still
+  refusing incompatible layouts. Its regression test and the live late-start test pass.
+
+Four runner tests pass inside the workbench; all eleven producer tests, including the real Kafka
+round trip and the new metadata-readiness test, pass. The workflow also runs the live T14 and T15
+proofs sequentially. Compose configuration validation and patch whitespace checks pass. Generated
+benchmarks/plans were refreshed; tiny differences in Spark correlation metrics are floating-point
+addition-order differences, within the existing validation tolerances. M1 and T2–T11 production
+code were not edited. The full unit-test suite and clean-clone proof remain for T26; this was a run
+in the existing checkout with the existing PostgreSQL/Kafka state.

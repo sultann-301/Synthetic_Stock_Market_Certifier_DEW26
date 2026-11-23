@@ -376,3 +376,30 @@ in `marketsim_m2/metrics.py` (`POLICY`).
 | M2-T23-1 | A3, the rolling 20-day pair correlation (the analysis Appendix C marks "(window)"), is computed again without a window function: a self-join of each pair-day with the same pair's days 0 to 19 trading days before it, then a `groupBy` and `corr` (`analyses_df.rolling_correlation_without_window`); both start from the same cached daily returns, and A3's pair-building is shared (`_daily_pairs`). | Given · M2 brief bonus | +1 bonus. | pandas `rolling(20).corr` on a sample, which T18's test already does for one run. |
 | M2-T23-2 | The two are compared on every pair and day (144,480), not a sample: the same rows, the same number of days in each frame, empty correlations in the same places, every correlation within 1e-9 (`output/window_check.csv`). | Ours | Same formula, so any difference beyond rounding is a bug; every row is cheap to compare in Spark. Measured: the largest difference is 7.8e-16. | Comparing only the non-empty correlations. |
 | M2-T23-3 | Both versions are timed on a sum of their columns, with what each shuffled read from the Spark UI's REST API. | Ours, from the measurement | A first timing with `count()` let the optimizer drop the unread window column. Measured: the window shuffles 165,416 rows, the self-join 330,830; 2.2 s against 2.6 s in one run each. | `count()`. |
+
+### T24: one-command workflow
+
+| ID | Decision | Tag | Why | Option not taken |
+|---|---|---|---|---|
+| M2-T24-1 | Add a default Compose workflow service, using the workbench image, mount and service addresses, gated on PostgreSQL/Kafka/Spark health checks. | Ours, implementing the roadmap's one-command Docker requirement | `docker compose up --build` starts both the services and the actual work. | Starting infrastructure alone and requiring a list of manual commands. |
+| M2-T24-2 | Run the existing modules in fourteen sequential stages, each in a fresh Python process. Include the broken-input evidence, storage benchmark, streaming proofs, Spark evidence and both bonuses. | Ours | Dependencies are explicit and Python memory is released between heavy stages. | Reimplementing the calculations in a new pipeline or launching all jobs concurrently. |
+| M2-T24-3 | On the first nonzero exit, stop dependent stages, preserve the exit code and write the current stage and timings to output/workflow_status.json. | Ours | An unfinished run must not report success; child logs remain visible in Compose. | Continuing with missing inputs or requiring the user to inspect every generated table manually. |
+| M2-T24-4 | Send one new replay, then drain pending sessions for both default and watermark consumer groups. Preserve database volumes, topic contents, offsets and source identities. | Ours | A restart after partial streaming work may leave more than one pending replay; the consumers already provide restart recovery. | Clearing Kafka or silently assuming there is exactly one unconsumed session. |
+| M2-T24-5 | Reuse the saved one-time regime score only when the truth-file, predicted-label-file and classifier-code fingerprints match. Score only when no score artifacts exist; partial or stale evidence stops the workflow. | Ours, preserving M2-T22-6 | The workflow must not tune against or repeatedly score held-out labels. | Forcing a rescore, or using a score that belongs to different predictions. |
+| M2-T24-6 | Supporting services remain available after the workflow exits. Document --exit-code-from workflow for an automated invocation that stops the stack and returns the workflow's result. | Ours | Interactive inspection and automated execution need different command lifetimes. | Hiding failures behind a permanently running notebook service. |
+
+T24 also changes the default Spark heap to 1 GB (M2-T24-7, Ours), already proven by T16–T23,
+to leave more memory for batch work. With Docker at about 6 GB, the first complete run passed,
+but a repeat with Spark's heap still resident was killed by Docker's memory limit. Restarting
+Spark releases that memory without clearing data; about 8 GB remains the recommended allocation.
+Jar downloads now use 30-second network timeouts and three attempts (M2-T24-8, Ours), after a
+Maven download stalled during the first build. Package and jar versions are unchanged.
+
+This task connects the existing implementations. It does not claim to resolve the earlier audit's
+quarantine/filter ordering or final-validation atomicity findings. T26 separately checks a clean clone.
+
+M2-T24-9 (Ours): wait up to 30 seconds for newly created Kafka topics to appear in broker metadata,
+while still rejecting an incompatible partition/replica layout. A complete-workflow rerun exposed
+the race between a successful creation acknowledgement and the following metadata read. The fix
+is in T12's shared topic helper, with a regression test and a passing live round trip; no topic names,
+partition counts, raw inputs or cleaning rules change.

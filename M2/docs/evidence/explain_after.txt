@@ -119,563 +119,563 @@ AdaptiveSparkPlan (113)
 
 
 (1) Scan parquet 
-Output [6]: [security_id#193957, trading_date#193961, minute_of_session#193962L, close#193966, adj_factor#193968, run_id#193973]
+Output [6]: [security_id#46853, trading_date#46857, minute_of_session#46858L, close#46862, adj_factor#46864, run_id#46869]
 Batched: true
 Location: InMemoryFileIndex [file:/opt/m2/data/lake/canonical_bars]
-PartitionFilters: [isnotnull(run_id#193973)]
+PartitionFilters: [isnotnull(run_id#46869)]
 PushedFilters: [IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,trading_date:date,minute_of_session:bigint,close:double,adj_factor:double>
 
 (2) Filter
-Input [6]: [security_id#193957, trading_date#193961, minute_of_session#193962L, close#193966, adj_factor#193968, run_id#193973]
-Condition : isnotnull(security_id#193957)
+Input [6]: [security_id#46853, trading_date#46857, minute_of_session#46858L, close#46862, adj_factor#46864, run_id#46869]
+Condition : isnotnull(security_id#46853)
 
 (3) HashAggregate
-Input [6]: [security_id#193957, trading_date#193961, minute_of_session#193962L, close#193966, adj_factor#193968, run_id#193973]
-Keys [3]: [run_id#193973, security_id#193957, trading_date#193961]
-Functions [2]: [partial_max_by(close#193966, minute_of_session#193962L), partial_min(adj_factor#193968)]
-Aggregate Attributes [3]: [valueWithExtremumOrdering#194210, extremumOrdering#194211L, min#194212]
-Results [6]: [run_id#193973, security_id#193957, trading_date#193961, valueWithExtremumOrdering#194213, extremumOrdering#194214L, min#194215]
+Input [6]: [security_id#46853, trading_date#46857, minute_of_session#46858L, close#46862, adj_factor#46864, run_id#46869]
+Keys [3]: [run_id#46869, security_id#46853, trading_date#46857]
+Functions [2]: [partial_max_by(close#46862, minute_of_session#46858L), partial_min(adj_factor#46864)]
+Aggregate Attributes [3]: [valueWithExtremumOrdering#47106, extremumOrdering#47107L, min#47108]
+Results [6]: [run_id#46869, security_id#46853, trading_date#46857, valueWithExtremumOrdering#47109, extremumOrdering#47110L, min#47111]
 
 (4) Exchange
-Input [6]: [run_id#193973, security_id#193957, trading_date#193961, valueWithExtremumOrdering#194213, extremumOrdering#194214L, min#194215]
-Arguments: hashpartitioning(run_id#193973, security_id#193957, trading_date#193961, 4), ENSURE_REQUIREMENTS, [plan_id=247820]
+Input [6]: [run_id#46869, security_id#46853, trading_date#46857, valueWithExtremumOrdering#47109, extremumOrdering#47110L, min#47111]
+Arguments: hashpartitioning(run_id#46869, security_id#46853, trading_date#46857, 4), ENSURE_REQUIREMENTS, [plan_id=45263]
 
 (5) HashAggregate
-Input [6]: [run_id#193973, security_id#193957, trading_date#193961, valueWithExtremumOrdering#194213, extremumOrdering#194214L, min#194215]
-Keys [3]: [run_id#193973, security_id#193957, trading_date#193961]
-Functions [2]: [max_by(close#193966, minute_of_session#193962L), min(adj_factor#193968)]
-Aggregate Attributes [2]: [max_by(close#193966, minute_of_session#193962L)#192124, min(adj_factor#193968)#192126]
-Results [4]: [run_id#193973, security_id#193957, trading_date#193961, (max_by(close#193966, minute_of_session#193962L)#192124 * min(adj_factor#193968)#192126) AS adj_close#193983]
+Input [6]: [run_id#46869, security_id#46853, trading_date#46857, valueWithExtremumOrdering#47109, extremumOrdering#47110L, min#47111]
+Keys [3]: [run_id#46869, security_id#46853, trading_date#46857]
+Functions [2]: [max_by(close#46862, minute_of_session#46858L), min(adj_factor#46864)]
+Aggregate Attributes [2]: [max_by(close#46862, minute_of_session#46858L)#45068, min(adj_factor#46864)#45070]
+Results [4]: [run_id#46869, security_id#46853, trading_date#46857, (max_by(close#46862, minute_of_session#46858L)#45068 * min(adj_factor#46864)#45070) AS adj_close#46879]
 
 (6) Exchange
-Input [4]: [run_id#193973, security_id#193957, trading_date#193961, adj_close#193983]
-Arguments: hashpartitioning(run_id#193973, security_id#193957, 4), ENSURE_REQUIREMENTS, [plan_id=247823]
+Input [4]: [run_id#46869, security_id#46853, trading_date#46857, adj_close#46879]
+Arguments: hashpartitioning(run_id#46869, security_id#46853, 4), ENSURE_REQUIREMENTS, [plan_id=45266]
 
 (7) Sort
-Input [4]: [run_id#193973, security_id#193957, trading_date#193961, adj_close#193983]
-Arguments: [run_id#193973 ASC NULLS FIRST, security_id#193957 ASC NULLS FIRST, trading_date#193961 ASC NULLS FIRST], false, 0
+Input [4]: [run_id#46869, security_id#46853, trading_date#46857, adj_close#46879]
+Arguments: [run_id#46869 ASC NULLS FIRST, security_id#46853 ASC NULLS FIRST, trading_date#46857 ASC NULLS FIRST], false, 0
 
 (8) Window
-Input [4]: [run_id#193973, security_id#193957, trading_date#193961, adj_close#193983]
-Arguments: [lag(adj_close#193983, -1, null) windowspecdefinition(run_id#193973, security_id#193957, trading_date#193961 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#193984], [run_id#193973, security_id#193957], [trading_date#193961 ASC NULLS FIRST]
+Input [4]: [run_id#46869, security_id#46853, trading_date#46857, adj_close#46879]
+Arguments: [lag(adj_close#46879, -1, null) windowspecdefinition(run_id#46869, security_id#46853, trading_date#46857 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#46880], [run_id#46869, security_id#46853], [trading_date#46857 ASC NULLS FIRST]
 
 (9) Filter
-Input [5]: [run_id#193973, security_id#193957, trading_date#193961, adj_close#193983, _we0#193984]
-Condition : (((isnotnull(adj_close#193983) AND isnotnull(_we0#193984)) AND isnotnull(ln((adj_close#193983 / _we0#193984)))) AND isnotnull(trading_date#193961))
+Input [5]: [run_id#46869, security_id#46853, trading_date#46857, adj_close#46879, _we0#46880]
+Condition : (((isnotnull(adj_close#46879) AND isnotnull(_we0#46880)) AND isnotnull(ln((adj_close#46879 / _we0#46880)))) AND isnotnull(trading_date#46857))
 
 (10) Project
-Output [4]: [run_id#193973, security_id#193957, trading_date#193961, ln((adj_close#193983 / _we0#193984)) AS log_return#193985]
-Input [5]: [run_id#193973, security_id#193957, trading_date#193961, adj_close#193983, _we0#193984]
+Output [4]: [run_id#46869, security_id#46853, trading_date#46857, ln((adj_close#46879 / _we0#46880)) AS log_return#46881]
+Input [5]: [run_id#46869, security_id#46853, trading_date#46857, adj_close#46879, _we0#46880]
 
 (11) Scan JDBCRelation((SELECT * FROM dw.dim_symbol) AS q) [numPartitions=1] 
-Output [1]: [security_id#193988]
+Output [1]: [security_id#46884]
 PushedFilters: [*IsNotNull(is_index), *Not(EqualTo(is_index,true)), *IsNotNull(security_id)]
 ReadSchema: struct<security_id:string>
 External engine query: SELECT "security_id" FROM (SELECT * FROM dw.dim_symbol) AS q  WHERE ("is_index" IS NOT NULL) AND (NOT ("is_index" = true)) AND ("security_id" IS NOT NULL)    
 
 (12) BroadcastExchange
-Input [1]: [security_id#193988]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=247829]
+Input [1]: [security_id#46884]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=45272]
 
 (13) BroadcastHashJoin
-Left keys [1]: [security_id#193957]
-Right keys [1]: [security_id#193988]
+Left keys [1]: [security_id#46853]
+Right keys [1]: [security_id#46884]
 Join type: Inner
 Join condition: None
 
 (14) Project
-Output [4]: [run_id#193973, security_id#193957, trading_date#193961, log_return#193985]
-Input [5]: [run_id#193973, security_id#193957, trading_date#193961, log_return#193985, security_id#193988]
+Output [4]: [run_id#46869, security_id#46853, trading_date#46857, log_return#46881]
+Input [5]: [run_id#46869, security_id#46853, trading_date#46857, log_return#46881, security_id#46884]
 
 (15) Scan JDBCRelation((SELECT * FROM dw.symbol_version) AS q) [numPartitions=1] 
-Output [4]: [security_id#193998, valid_from#193999, valid_to#194000, sector#194003]
+Output [4]: [security_id#46894, valid_from#46895, valid_to#46896, sector#46899]
 PushedFilters: [*IsNotNull(security_id), *IsNotNull(valid_from)]
 ReadSchema: struct<security_id:string,valid_from:date,valid_to:date,sector:string>
 External engine query: SELECT "security_id","valid_from","valid_to","sector" FROM (SELECT * FROM dw.symbol_version) AS q  WHERE ("security_id" IS NOT NULL) AND ("valid_from" IS NOT NULL)    
 
 (16) BroadcastExchange
-Input [4]: [security_id#193998, valid_from#193999, valid_to#194000, sector#194003]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=247833]
+Input [4]: [security_id#46894, valid_from#46895, valid_to#46896, sector#46899]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=45276]
 
 (17) BroadcastHashJoin
-Left keys [1]: [security_id#193957]
-Right keys [1]: [security_id#193998]
+Left keys [1]: [security_id#46853]
+Right keys [1]: [security_id#46894]
 Join type: Inner
-Join condition: ((trading_date#193961 >= valid_from#193999) AND (isnull(valid_to#194000) OR (trading_date#193961 <= valid_to#194000)))
+Join condition: ((trading_date#46857 >= valid_from#46895) AND (isnull(valid_to#46896) OR (trading_date#46857 <= valid_to#46896)))
 
 (18) Project
-Output [5]: [run_id#193973, security_id#193957, trading_date#193961, log_return#193985, sector#194003]
-Input [8]: [run_id#193973, security_id#193957, trading_date#193961, log_return#193985, security_id#193998, valid_from#193999, valid_to#194000, sector#194003]
+Output [5]: [run_id#46869, security_id#46853, trading_date#46857, log_return#46881, sector#46899]
+Input [8]: [run_id#46869, security_id#46853, trading_date#46857, log_return#46881, security_id#46894, valid_from#46895, valid_to#46896, sector#46899]
 
 (19) Scan JDBCRelation((SELECT run_id, trading_date, regime FROM dw.regime_ours) AS q) [numPartitions=1] 
-Output [3]: [run_id#194006, trading_date#194007, regime#194008]
+Output [3]: [run_id#46902, trading_date#46903, regime#46904]
 PushedFilters: [*IsNotNull(run_id), *IsNotNull(trading_date)]
 ReadSchema: struct<run_id:string,trading_date:date,regime:string>
 External engine query: SELECT "run_id","trading_date","regime" FROM (SELECT run_id, trading_date, regime FROM dw.regime_ours) AS q  WHERE ("run_id" IS NOT NULL) AND ("trading_date" IS NOT NULL)    
 
 (20) BroadcastExchange
-Input [3]: [run_id#194006, trading_date#194007, regime#194008]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true], input[1, date, true]),false), [plan_id=247837]
+Input [3]: [run_id#46902, trading_date#46903, regime#46904]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true], input[1, date, true]),false), [plan_id=45280]
 
 (21) BroadcastHashJoin
-Left keys [2]: [run_id#193973, trading_date#193961]
-Right keys [2]: [run_id#194006, trading_date#194007]
+Left keys [2]: [run_id#46869, trading_date#46857]
+Right keys [2]: [run_id#46902, trading_date#46903]
 Join type: Inner
 Join condition: None
 
 (22) Project
-Output [6]: [run_id#193973, trading_date#193961, security_id#193957, log_return#193985, sector#194003, regime#194008]
-Input [8]: [run_id#193973, security_id#193957, trading_date#193961, log_return#193985, sector#194003, run_id#194006, trading_date#194007, regime#194008]
+Output [6]: [run_id#46869, trading_date#46857, security_id#46853, log_return#46881, sector#46899, regime#46904]
+Input [8]: [run_id#46869, security_id#46853, trading_date#46857, log_return#46881, sector#46899, run_id#46902, trading_date#46903, regime#46904]
 
 (23) Exchange
-Input [6]: [run_id#193973, trading_date#193961, security_id#193957, log_return#193985, sector#194003, regime#194008]
-Arguments: hashpartitioning(run_id#193973, trading_date#193961, 4), ENSURE_REQUIREMENTS, [plan_id=247862]
+Input [6]: [run_id#46869, trading_date#46857, security_id#46853, log_return#46881, sector#46899, regime#46904]
+Arguments: hashpartitioning(run_id#46869, trading_date#46857, 4), ENSURE_REQUIREMENTS, [plan_id=45305]
 
 (24) Sort
-Input [6]: [run_id#193973, trading_date#193961, security_id#193957, log_return#193985, sector#194003, regime#194008]
-Arguments: [run_id#193973 ASC NULLS FIRST, trading_date#193961 ASC NULLS FIRST], false, 0
+Input [6]: [run_id#46869, trading_date#46857, security_id#46853, log_return#46881, sector#46899, regime#46904]
+Arguments: [run_id#46869 ASC NULLS FIRST, trading_date#46857 ASC NULLS FIRST], false, 0
 
 (25) Scan parquet 
-Output [6]: [security_id#194012, trading_date#194016, minute_of_session#194017L, close#194021, adj_factor#194023, run_id#194028]
+Output [6]: [security_id#46908, trading_date#46912, minute_of_session#46913L, close#46917, adj_factor#46919, run_id#46924]
 Batched: true
 Location: InMemoryFileIndex [file:/opt/m2/data/lake/canonical_bars]
-PartitionFilters: [isnotnull(run_id#194028)]
+PartitionFilters: [isnotnull(run_id#46924)]
 PushedFilters: [IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,trading_date:date,minute_of_session:bigint,close:double,adj_factor:double>
 
 (26) Filter
-Input [6]: [security_id#194012, trading_date#194016, minute_of_session#194017L, close#194021, adj_factor#194023, run_id#194028]
-Condition : isnotnull(security_id#194012)
+Input [6]: [security_id#46908, trading_date#46912, minute_of_session#46913L, close#46917, adj_factor#46919, run_id#46924]
+Condition : isnotnull(security_id#46908)
 
 (27) HashAggregate
-Input [6]: [security_id#194012, trading_date#194016, minute_of_session#194017L, close#194021, adj_factor#194023, run_id#194028]
-Keys [3]: [run_id#194028, security_id#194012, trading_date#194016]
-Functions [2]: [partial_max_by(close#194021, minute_of_session#194017L), partial_min(adj_factor#194023)]
-Aggregate Attributes [3]: [valueWithExtremumOrdering#194216, extremumOrdering#194217L, min#194218]
-Results [6]: [run_id#194028, security_id#194012, trading_date#194016, valueWithExtremumOrdering#194219, extremumOrdering#194220L, min#194221]
+Input [6]: [security_id#46908, trading_date#46912, minute_of_session#46913L, close#46917, adj_factor#46919, run_id#46924]
+Keys [3]: [run_id#46924, security_id#46908, trading_date#46912]
+Functions [2]: [partial_max_by(close#46917, minute_of_session#46913L), partial_min(adj_factor#46919)]
+Aggregate Attributes [3]: [valueWithExtremumOrdering#47112, extremumOrdering#47113L, min#47114]
+Results [6]: [run_id#46924, security_id#46908, trading_date#46912, valueWithExtremumOrdering#47115, extremumOrdering#47116L, min#47117]
 
 (28) Exchange
-Input [6]: [run_id#194028, security_id#194012, trading_date#194016, valueWithExtremumOrdering#194219, extremumOrdering#194220L, min#194221]
-Arguments: hashpartitioning(run_id#194028, security_id#194012, trading_date#194016, 4), ENSURE_REQUIREMENTS, [plan_id=247840]
+Input [6]: [run_id#46924, security_id#46908, trading_date#46912, valueWithExtremumOrdering#47115, extremumOrdering#47116L, min#47117]
+Arguments: hashpartitioning(run_id#46924, security_id#46908, trading_date#46912, 4), ENSURE_REQUIREMENTS, [plan_id=45283]
 
 (29) HashAggregate
-Input [6]: [run_id#194028, security_id#194012, trading_date#194016, valueWithExtremumOrdering#194219, extremumOrdering#194220L, min#194221]
-Keys [3]: [run_id#194028, security_id#194012, trading_date#194016]
-Functions [2]: [max_by(close#194021, minute_of_session#194017L), min(adj_factor#194023)]
-Aggregate Attributes [2]: [max_by(close#194021, minute_of_session#194017L)#192124, min(adj_factor#194023)#192126]
-Results [4]: [run_id#194028, security_id#194012, trading_date#194016, (max_by(close#194021, minute_of_session#194017L)#192124 * min(adj_factor#194023)#192126) AS adj_close#194038]
+Input [6]: [run_id#46924, security_id#46908, trading_date#46912, valueWithExtremumOrdering#47115, extremumOrdering#47116L, min#47117]
+Keys [3]: [run_id#46924, security_id#46908, trading_date#46912]
+Functions [2]: [max_by(close#46917, minute_of_session#46913L), min(adj_factor#46919)]
+Aggregate Attributes [2]: [max_by(close#46917, minute_of_session#46913L)#45068, min(adj_factor#46919)#45070]
+Results [4]: [run_id#46924, security_id#46908, trading_date#46912, (max_by(close#46917, minute_of_session#46913L)#45068 * min(adj_factor#46919)#45070) AS adj_close#46934]
 
 (30) Exchange
-Input [4]: [run_id#194028, security_id#194012, trading_date#194016, adj_close#194038]
-Arguments: hashpartitioning(run_id#194028, security_id#194012, 4), ENSURE_REQUIREMENTS, [plan_id=247843]
+Input [4]: [run_id#46924, security_id#46908, trading_date#46912, adj_close#46934]
+Arguments: hashpartitioning(run_id#46924, security_id#46908, 4), ENSURE_REQUIREMENTS, [plan_id=45286]
 
 (31) Sort
-Input [4]: [run_id#194028, security_id#194012, trading_date#194016, adj_close#194038]
-Arguments: [run_id#194028 ASC NULLS FIRST, security_id#194012 ASC NULLS FIRST, trading_date#194016 ASC NULLS FIRST], false, 0
+Input [4]: [run_id#46924, security_id#46908, trading_date#46912, adj_close#46934]
+Arguments: [run_id#46924 ASC NULLS FIRST, security_id#46908 ASC NULLS FIRST, trading_date#46912 ASC NULLS FIRST], false, 0
 
 (32) Window
-Input [4]: [run_id#194028, security_id#194012, trading_date#194016, adj_close#194038]
-Arguments: [lag(adj_close#194038, -1, null) windowspecdefinition(run_id#194028, security_id#194012, trading_date#194016 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#194039], [run_id#194028, security_id#194012], [trading_date#194016 ASC NULLS FIRST]
+Input [4]: [run_id#46924, security_id#46908, trading_date#46912, adj_close#46934]
+Arguments: [lag(adj_close#46934, -1, null) windowspecdefinition(run_id#46924, security_id#46908, trading_date#46912 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#46935], [run_id#46924, security_id#46908], [trading_date#46912 ASC NULLS FIRST]
 
 (33) Filter
-Input [5]: [run_id#194028, security_id#194012, trading_date#194016, adj_close#194038, _we0#194039]
-Condition : (((isnotnull(adj_close#194038) AND isnotnull(_we0#194039)) AND isnotnull(ln((adj_close#194038 / _we0#194039)))) AND isnotnull(trading_date#194016))
+Input [5]: [run_id#46924, security_id#46908, trading_date#46912, adj_close#46934, _we0#46935]
+Condition : (((isnotnull(adj_close#46934) AND isnotnull(_we0#46935)) AND isnotnull(ln((adj_close#46934 / _we0#46935)))) AND isnotnull(trading_date#46912))
 
 (34) Project
-Output [4]: [run_id#194028, security_id#194012, trading_date#194016, ln((adj_close#194038 / _we0#194039)) AS log_return#194040]
-Input [5]: [run_id#194028, security_id#194012, trading_date#194016, adj_close#194038, _we0#194039]
+Output [4]: [run_id#46924, security_id#46908, trading_date#46912, ln((adj_close#46934 / _we0#46935)) AS log_return#46936]
+Input [5]: [run_id#46924, security_id#46908, trading_date#46912, adj_close#46934, _we0#46935]
 
 (35) Scan JDBCRelation((SELECT * FROM dw.dim_symbol) AS q) [numPartitions=1] 
-Output [1]: [security_id#194043]
+Output [1]: [security_id#46939]
 PushedFilters: [*IsNotNull(is_index), *Not(EqualTo(is_index,true)), *IsNotNull(security_id)]
 ReadSchema: struct<security_id:string>
 External engine query: SELECT "security_id" FROM (SELECT * FROM dw.dim_symbol) AS q  WHERE ("is_index" IS NOT NULL) AND (NOT ("is_index" = true)) AND ("security_id" IS NOT NULL)    
 
 (36) BroadcastExchange
-Input [1]: [security_id#194043]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=247849]
+Input [1]: [security_id#46939]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=45292]
 
 (37) BroadcastHashJoin
-Left keys [1]: [security_id#194012]
-Right keys [1]: [security_id#194043]
+Left keys [1]: [security_id#46908]
+Right keys [1]: [security_id#46939]
 Join type: Inner
 Join condition: None
 
 (38) Project
-Output [4]: [run_id#194028, security_id#194012, trading_date#194016, log_return#194040]
-Input [5]: [run_id#194028, security_id#194012, trading_date#194016, log_return#194040, security_id#194043]
+Output [4]: [run_id#46924, security_id#46908, trading_date#46912, log_return#46936]
+Input [5]: [run_id#46924, security_id#46908, trading_date#46912, log_return#46936, security_id#46939]
 
 (39) Scan JDBCRelation((SELECT * FROM dw.symbol_version) AS q) [numPartitions=1] 
-Output [4]: [security_id#194053, valid_from#194054, valid_to#194055, sector#194058]
+Output [4]: [security_id#46949, valid_from#46950, valid_to#46951, sector#46954]
 PushedFilters: [*IsNotNull(security_id), *IsNotNull(valid_from)]
 ReadSchema: struct<security_id:string,valid_from:date,valid_to:date,sector:string>
 External engine query: SELECT "security_id","valid_from","valid_to","sector" FROM (SELECT * FROM dw.symbol_version) AS q  WHERE ("security_id" IS NOT NULL) AND ("valid_from" IS NOT NULL)    
 
 (40) BroadcastExchange
-Input [4]: [security_id#194053, valid_from#194054, valid_to#194055, sector#194058]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=247853]
+Input [4]: [security_id#46949, valid_from#46950, valid_to#46951, sector#46954]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=45296]
 
 (41) BroadcastHashJoin
-Left keys [1]: [security_id#194012]
-Right keys [1]: [security_id#194053]
+Left keys [1]: [security_id#46908]
+Right keys [1]: [security_id#46949]
 Join type: Inner
-Join condition: ((trading_date#194016 >= valid_from#194054) AND (isnull(valid_to#194055) OR (trading_date#194016 <= valid_to#194055)))
+Join condition: ((trading_date#46912 >= valid_from#46950) AND (isnull(valid_to#46951) OR (trading_date#46912 <= valid_to#46951)))
 
 (42) Project
-Output [5]: [run_id#194028, security_id#194012, trading_date#194016, log_return#194040, sector#194058]
-Input [8]: [run_id#194028, security_id#194012, trading_date#194016, log_return#194040, security_id#194053, valid_from#194054, valid_to#194055, sector#194058]
+Output [5]: [run_id#46924, security_id#46908, trading_date#46912, log_return#46936, sector#46954]
+Input [8]: [run_id#46924, security_id#46908, trading_date#46912, log_return#46936, security_id#46949, valid_from#46950, valid_to#46951, sector#46954]
 
 (43) Scan JDBCRelation((SELECT run_id, trading_date, regime FROM dw.regime_ours) AS q) [numPartitions=1] 
-Output [2]: [run_id#194061, trading_date#194062]
+Output [2]: [run_id#46957, trading_date#46958]
 PushedFilters: [*IsNotNull(run_id), *IsNotNull(trading_date)]
 ReadSchema: struct<run_id:string,trading_date:date>
 External engine query: SELECT "run_id","trading_date" FROM (SELECT run_id, trading_date, regime FROM dw.regime_ours) AS q  WHERE ("run_id" IS NOT NULL) AND ("trading_date" IS NOT NULL)    
 
 (44) BroadcastExchange
-Input [2]: [run_id#194061, trading_date#194062]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true], input[1, date, true]),false), [plan_id=247857]
+Input [2]: [run_id#46957, trading_date#46958]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true], input[1, date, true]),false), [plan_id=45300]
 
 (45) BroadcastHashJoin
-Left keys [2]: [run_id#194028, trading_date#194016]
-Right keys [2]: [run_id#194061, trading_date#194062]
+Left keys [2]: [run_id#46924, trading_date#46912]
+Right keys [2]: [run_id#46957, trading_date#46958]
 Join type: Inner
 Join condition: None
 
 (46) Project
-Output [5]: [run_id#194028, trading_date#194016, security_id#194012, log_return#194040, sector#194058]
-Input [7]: [run_id#194028, security_id#194012, trading_date#194016, log_return#194040, sector#194058, run_id#194061, trading_date#194062]
+Output [5]: [run_id#46924, trading_date#46912, security_id#46908, log_return#46936, sector#46954]
+Input [7]: [run_id#46924, security_id#46908, trading_date#46912, log_return#46936, sector#46954, run_id#46957, trading_date#46958]
 
 (47) Exchange
-Input [5]: [run_id#194028, trading_date#194016, security_id#194012, log_return#194040, sector#194058]
-Arguments: hashpartitioning(run_id#194028, trading_date#194016, 4), ENSURE_REQUIREMENTS, [plan_id=247863]
+Input [5]: [run_id#46924, trading_date#46912, security_id#46908, log_return#46936, sector#46954]
+Arguments: hashpartitioning(run_id#46924, trading_date#46912, 4), ENSURE_REQUIREMENTS, [plan_id=45306]
 
 (48) Sort
-Input [5]: [run_id#194028, trading_date#194016, security_id#194012, log_return#194040, sector#194058]
-Arguments: [run_id#194028 ASC NULLS FIRST, trading_date#194016 ASC NULLS FIRST], false, 0
+Input [5]: [run_id#46924, trading_date#46912, security_id#46908, log_return#46936, sector#46954]
+Arguments: [run_id#46924 ASC NULLS FIRST, trading_date#46912 ASC NULLS FIRST], false, 0
 
 (49) SortMergeJoin
-Left keys [2]: [run_id#193973, trading_date#193961]
-Right keys [2]: [run_id#194028, trading_date#194016]
+Left keys [2]: [run_id#46869, trading_date#46857]
+Right keys [2]: [run_id#46924, trading_date#46912]
 Join type: Inner
-Join condition: (security_id#193957 < security_id#194012)
+Join condition: (security_id#46853 < security_id#46908)
 
 (50) Project
-Output [7]: [run_id#193973 AS run_id#192765, regime#194008 AS regime#192766, security_id#193957 AS security_a#192767, security_id#194012 AS security_b#192768, CASE WHEN (sector#194003 = sector#194058) THEN within ELSE across END AS relation#192769, log_return#193985 AS return_a#192770, log_return#194040 AS return_b#192771]
-Input [11]: [run_id#193973, trading_date#193961, security_id#193957, log_return#193985, sector#194003, regime#194008, run_id#194028, trading_date#194016, security_id#194012, log_return#194040, sector#194058]
+Output [7]: [run_id#46869 AS run_id#45709, regime#46904 AS regime#45710, security_id#46853 AS security_a#45711, security_id#46908 AS security_b#45712, CASE WHEN (sector#46899 = sector#46954) THEN within ELSE across END AS relation#45713, log_return#46881 AS return_a#45714, log_return#46936 AS return_b#45715]
+Input [11]: [run_id#46869, trading_date#46857, security_id#46853, log_return#46881, sector#46899, regime#46904, run_id#46924, trading_date#46912, security_id#46908, log_return#46936, sector#46954]
 
 (51) HashAggregate
-Input [7]: [run_id#192765, regime#192766, security_a#192767, security_b#192768, relation#192769, return_a#192770, return_b#192771]
-Keys [5]: [run_id#192765, regime#192766, security_a#192767, security_b#192768, relation#192769]
-Functions [2]: [partial_count(1), partial_corr(return_a#192770, return_b#192771)]
-Aggregate Attributes [7]: [count#194208L, n#192779, xAvg#192780, yAvg#192781, ck#192782, xMk#192783, yMk#192784]
-Results [12]: [run_id#192765, regime#192766, security_a#192767, security_b#192768, relation#192769, count#194209L, n#192785, xAvg#192786, yAvg#192787, ck#192788, xMk#192789, yMk#192790]
+Input [7]: [run_id#45709, regime#45710, security_a#45711, security_b#45712, relation#45713, return_a#45714, return_b#45715]
+Keys [5]: [run_id#45709, regime#45710, security_a#45711, security_b#45712, relation#45713]
+Functions [2]: [partial_count(1), partial_corr(return_a#45714, return_b#45715)]
+Aggregate Attributes [7]: [count#47104L, n#45723, xAvg#45724, yAvg#45725, ck#45726, xMk#45727, yMk#45728]
+Results [12]: [run_id#45709, regime#45710, security_a#45711, security_b#45712, relation#45713, count#47105L, n#45729, xAvg#45730, yAvg#45731, ck#45732, xMk#45733, yMk#45734]
 
 (52) Exchange
-Input [12]: [run_id#192765, regime#192766, security_a#192767, security_b#192768, relation#192769, count#194209L, n#192785, xAvg#192786, yAvg#192787, ck#192788, xMk#192789, yMk#192790]
-Arguments: hashpartitioning(run_id#192765, regime#192766, security_a#192767, security_b#192768, relation#192769, 4), ENSURE_REQUIREMENTS, [plan_id=247870]
+Input [12]: [run_id#45709, regime#45710, security_a#45711, security_b#45712, relation#45713, count#47105L, n#45729, xAvg#45730, yAvg#45731, ck#45732, xMk#45733, yMk#45734]
+Arguments: hashpartitioning(run_id#45709, regime#45710, security_a#45711, security_b#45712, relation#45713, 4), ENSURE_REQUIREMENTS, [plan_id=45313]
 
 (53) HashAggregate
-Input [12]: [run_id#192765, regime#192766, security_a#192767, security_b#192768, relation#192769, count#194209L, n#192785, xAvg#192786, yAvg#192787, ck#192788, xMk#192789, yMk#192790]
-Keys [5]: [run_id#192765, regime#192766, security_a#192767, security_b#192768, relation#192769]
-Functions [2]: [count(1), corr(return_a#192770, return_b#192771)]
-Aggregate Attributes [2]: [count(1)#192755L, corr(return_a#192770, return_b#192771)#192791]
-Results [5]: [run_id#192765, regime#192766, relation#192769, count(1)#192755L AS days#192746L, corr(return_a#192770, return_b#192771)#192791 AS correlation#192747]
+Input [12]: [run_id#45709, regime#45710, security_a#45711, security_b#45712, relation#45713, count#47105L, n#45729, xAvg#45730, yAvg#45731, ck#45732, xMk#45733, yMk#45734]
+Keys [5]: [run_id#45709, regime#45710, security_a#45711, security_b#45712, relation#45713]
+Functions [2]: [count(1), corr(return_a#45714, return_b#45715)]
+Aggregate Attributes [2]: [count(1)#45699L, corr(return_a#45714, return_b#45715)#45735]
+Results [5]: [run_id#45709, regime#45710, relation#45713, count(1)#45699L AS days#45690L, corr(return_a#45714, return_b#45715)#45735 AS correlation#45691]
 
 (54) Filter
-Input [5]: [run_id#192765, regime#192766, relation#192769, days#192746L, correlation#192747]
-Condition : (days#192746L >= 10)
+Input [5]: [run_id#45709, regime#45710, relation#45713, days#45690L, correlation#45691]
+Condition : (days#45690L >= 10)
 
 (55) Scan parquet 
-Output [6]: [security_id#194078, trading_date#194082, minute_of_session#194083L, close#194087, adj_factor#194089, run_id#194094]
+Output [6]: [security_id#46974, trading_date#46978, minute_of_session#46979L, close#46983, adj_factor#46985, run_id#46990]
 Batched: true
 Location: InMemoryFileIndex [file:/opt/m2/data/lake/canonical_bars]
-PartitionFilters: [isnotnull(run_id#194094)]
+PartitionFilters: [isnotnull(run_id#46990)]
 PushedFilters: [IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,trading_date:date,minute_of_session:bigint,close:double,adj_factor:double>
 
 (56) Filter
-Input [6]: [security_id#194078, trading_date#194082, minute_of_session#194083L, close#194087, adj_factor#194089, run_id#194094]
-Condition : isnotnull(security_id#194078)
+Input [6]: [security_id#46974, trading_date#46978, minute_of_session#46979L, close#46983, adj_factor#46985, run_id#46990]
+Condition : isnotnull(security_id#46974)
 
 (57) HashAggregate
-Input [6]: [security_id#194078, trading_date#194082, minute_of_session#194083L, close#194087, adj_factor#194089, run_id#194094]
-Keys [3]: [run_id#194094, security_id#194078, trading_date#194082]
-Functions [2]: [partial_max_by(close#194087, minute_of_session#194083L), partial_min(adj_factor#194089)]
-Aggregate Attributes [3]: [valueWithExtremumOrdering#194224, extremumOrdering#194225L, min#194226]
-Results [6]: [run_id#194094, security_id#194078, trading_date#194082, valueWithExtremumOrdering#194227, extremumOrdering#194228L, min#194229]
+Input [6]: [security_id#46974, trading_date#46978, minute_of_session#46979L, close#46983, adj_factor#46985, run_id#46990]
+Keys [3]: [run_id#46990, security_id#46974, trading_date#46978]
+Functions [2]: [partial_max_by(close#46983, minute_of_session#46979L), partial_min(adj_factor#46985)]
+Aggregate Attributes [3]: [valueWithExtremumOrdering#47120, extremumOrdering#47121L, min#47122]
+Results [6]: [run_id#46990, security_id#46974, trading_date#46978, valueWithExtremumOrdering#47123, extremumOrdering#47124L, min#47125]
 
 (58) Exchange
-Input [6]: [run_id#194094, security_id#194078, trading_date#194082, valueWithExtremumOrdering#194227, extremumOrdering#194228L, min#194229]
-Arguments: hashpartitioning(run_id#194094, security_id#194078, trading_date#194082, 4), ENSURE_REQUIREMENTS, [plan_id=247873]
+Input [6]: [run_id#46990, security_id#46974, trading_date#46978, valueWithExtremumOrdering#47123, extremumOrdering#47124L, min#47125]
+Arguments: hashpartitioning(run_id#46990, security_id#46974, trading_date#46978, 4), ENSURE_REQUIREMENTS, [plan_id=45316]
 
 (59) HashAggregate
-Input [6]: [run_id#194094, security_id#194078, trading_date#194082, valueWithExtremumOrdering#194227, extremumOrdering#194228L, min#194229]
-Keys [3]: [run_id#194094, security_id#194078, trading_date#194082]
-Functions [2]: [max_by(close#194087, minute_of_session#194083L), min(adj_factor#194089)]
-Aggregate Attributes [2]: [max_by(close#194087, minute_of_session#194083L)#192124, min(adj_factor#194089)#192126]
-Results [4]: [run_id#194094, security_id#194078, trading_date#194082, (max_by(close#194087, minute_of_session#194083L)#192124 * min(adj_factor#194089)#192126) AS adj_close#194104]
+Input [6]: [run_id#46990, security_id#46974, trading_date#46978, valueWithExtremumOrdering#47123, extremumOrdering#47124L, min#47125]
+Keys [3]: [run_id#46990, security_id#46974, trading_date#46978]
+Functions [2]: [max_by(close#46983, minute_of_session#46979L), min(adj_factor#46985)]
+Aggregate Attributes [2]: [max_by(close#46983, minute_of_session#46979L)#45068, min(adj_factor#46985)#45070]
+Results [4]: [run_id#46990, security_id#46974, trading_date#46978, (max_by(close#46983, minute_of_session#46979L)#45068 * min(adj_factor#46985)#45070) AS adj_close#47000]
 
 (60) Exchange
-Input [4]: [run_id#194094, security_id#194078, trading_date#194082, adj_close#194104]
-Arguments: hashpartitioning(run_id#194094, security_id#194078, 4), ENSURE_REQUIREMENTS, [plan_id=247876]
+Input [4]: [run_id#46990, security_id#46974, trading_date#46978, adj_close#47000]
+Arguments: hashpartitioning(run_id#46990, security_id#46974, 4), ENSURE_REQUIREMENTS, [plan_id=45319]
 
 (61) Sort
-Input [4]: [run_id#194094, security_id#194078, trading_date#194082, adj_close#194104]
-Arguments: [run_id#194094 ASC NULLS FIRST, security_id#194078 ASC NULLS FIRST, trading_date#194082 ASC NULLS FIRST], false, 0
+Input [4]: [run_id#46990, security_id#46974, trading_date#46978, adj_close#47000]
+Arguments: [run_id#46990 ASC NULLS FIRST, security_id#46974 ASC NULLS FIRST, trading_date#46978 ASC NULLS FIRST], false, 0
 
 (62) Window
-Input [4]: [run_id#194094, security_id#194078, trading_date#194082, adj_close#194104]
-Arguments: [lag(adj_close#194104, -1, null) windowspecdefinition(run_id#194094, security_id#194078, trading_date#194082 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#194105], [run_id#194094, security_id#194078], [trading_date#194082 ASC NULLS FIRST]
+Input [4]: [run_id#46990, security_id#46974, trading_date#46978, adj_close#47000]
+Arguments: [lag(adj_close#47000, -1, null) windowspecdefinition(run_id#46990, security_id#46974, trading_date#46978 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#47001], [run_id#46990, security_id#46974], [trading_date#46978 ASC NULLS FIRST]
 
 (63) Filter
-Input [5]: [run_id#194094, security_id#194078, trading_date#194082, adj_close#194104, _we0#194105]
-Condition : (((isnotnull(adj_close#194104) AND isnotnull(_we0#194105)) AND isnotnull(ln((adj_close#194104 / _we0#194105)))) AND isnotnull(trading_date#194082))
+Input [5]: [run_id#46990, security_id#46974, trading_date#46978, adj_close#47000, _we0#47001]
+Condition : (((isnotnull(adj_close#47000) AND isnotnull(_we0#47001)) AND isnotnull(ln((adj_close#47000 / _we0#47001)))) AND isnotnull(trading_date#46978))
 
 (64) Project
-Output [4]: [run_id#194094, security_id#194078, trading_date#194082, ln((adj_close#194104 / _we0#194105)) AS log_return#194106]
-Input [5]: [run_id#194094, security_id#194078, trading_date#194082, adj_close#194104, _we0#194105]
+Output [4]: [run_id#46990, security_id#46974, trading_date#46978, ln((adj_close#47000 / _we0#47001)) AS log_return#47002]
+Input [5]: [run_id#46990, security_id#46974, trading_date#46978, adj_close#47000, _we0#47001]
 
 (65) Scan JDBCRelation((SELECT * FROM dw.dim_symbol) AS q) [numPartitions=1] 
-Output [1]: [security_id#194109]
+Output [1]: [security_id#47005]
 PushedFilters: [*IsNotNull(is_index), *Not(EqualTo(is_index,true)), *IsNotNull(security_id)]
 ReadSchema: struct<security_id:string>
 External engine query: SELECT "security_id" FROM (SELECT * FROM dw.dim_symbol) AS q  WHERE ("is_index" IS NOT NULL) AND (NOT ("is_index" = true)) AND ("security_id" IS NOT NULL)    
 
 (66) BroadcastExchange
-Input [1]: [security_id#194109]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=247882]
+Input [1]: [security_id#47005]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=45325]
 
 (67) BroadcastHashJoin
-Left keys [1]: [security_id#194078]
-Right keys [1]: [security_id#194109]
+Left keys [1]: [security_id#46974]
+Right keys [1]: [security_id#47005]
 Join type: Inner
 Join condition: None
 
 (68) Project
-Output [4]: [run_id#194094, security_id#194078, trading_date#194082, log_return#194106]
-Input [5]: [run_id#194094, security_id#194078, trading_date#194082, log_return#194106, security_id#194109]
+Output [4]: [run_id#46990, security_id#46974, trading_date#46978, log_return#47002]
+Input [5]: [run_id#46990, security_id#46974, trading_date#46978, log_return#47002, security_id#47005]
 
 (69) Scan JDBCRelation((SELECT * FROM dw.symbol_version) AS q) [numPartitions=1] 
-Output [3]: [security_id#194119, valid_from#194120, valid_to#194121]
+Output [3]: [security_id#47015, valid_from#47016, valid_to#47017]
 PushedFilters: [*IsNotNull(security_id), *IsNotNull(valid_from)]
 ReadSchema: struct<security_id:string,valid_from:date,valid_to:date>
 External engine query: SELECT "security_id","valid_from","valid_to" FROM (SELECT * FROM dw.symbol_version) AS q  WHERE ("security_id" IS NOT NULL) AND ("valid_from" IS NOT NULL)    
 
 (70) BroadcastExchange
-Input [3]: [security_id#194119, valid_from#194120, valid_to#194121]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=247886]
+Input [3]: [security_id#47015, valid_from#47016, valid_to#47017]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=45329]
 
 (71) BroadcastHashJoin
-Left keys [1]: [security_id#194078]
-Right keys [1]: [security_id#194119]
+Left keys [1]: [security_id#46974]
+Right keys [1]: [security_id#47015]
 Join type: Inner
-Join condition: ((trading_date#194082 >= valid_from#194120) AND (isnull(valid_to#194121) OR (trading_date#194082 <= valid_to#194121)))
+Join condition: ((trading_date#46978 >= valid_from#47016) AND (isnull(valid_to#47017) OR (trading_date#46978 <= valid_to#47017)))
 
 (72) Project
-Output [4]: [run_id#194094, security_id#194078, trading_date#194082, log_return#194106]
-Input [7]: [run_id#194094, security_id#194078, trading_date#194082, log_return#194106, security_id#194119, valid_from#194120, valid_to#194121]
+Output [4]: [run_id#46990, security_id#46974, trading_date#46978, log_return#47002]
+Input [7]: [run_id#46990, security_id#46974, trading_date#46978, log_return#47002, security_id#47015, valid_from#47016, valid_to#47017]
 
 (73) Scan JDBCRelation((SELECT run_id, trading_date, regime FROM dw.regime_ours) AS q) [numPartitions=1] 
-Output [3]: [run_id#194127, trading_date#194128, regime#194129]
+Output [3]: [run_id#47023, trading_date#47024, regime#47025]
 PushedFilters: [*IsNotNull(run_id), *IsNotNull(trading_date)]
 ReadSchema: struct<run_id:string,trading_date:date,regime:string>
 External engine query: SELECT "run_id","trading_date","regime" FROM (SELECT run_id, trading_date, regime FROM dw.regime_ours) AS q  WHERE ("run_id" IS NOT NULL) AND ("trading_date" IS NOT NULL)    
 
 (74) BroadcastExchange
-Input [3]: [run_id#194127, trading_date#194128, regime#194129]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true], input[1, date, true]),false), [plan_id=247890]
+Input [3]: [run_id#47023, trading_date#47024, regime#47025]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true], input[1, date, true]),false), [plan_id=45333]
 
 (75) BroadcastHashJoin
-Left keys [2]: [run_id#194094, trading_date#194082]
-Right keys [2]: [run_id#194127, trading_date#194128]
+Left keys [2]: [run_id#46990, trading_date#46978]
+Right keys [2]: [run_id#47023, trading_date#47024]
 Join type: Inner
 Join condition: None
 
 (76) Project
-Output [5]: [run_id#194094, trading_date#194082, security_id#194078, log_return#194106, regime#194129]
-Input [7]: [run_id#194094, security_id#194078, trading_date#194082, log_return#194106, run_id#194127, trading_date#194128, regime#194129]
+Output [5]: [run_id#46990, trading_date#46978, security_id#46974, log_return#47002, regime#47025]
+Input [7]: [run_id#46990, security_id#46974, trading_date#46978, log_return#47002, run_id#47023, trading_date#47024, regime#47025]
 
 (77) Exchange
-Input [5]: [run_id#194094, trading_date#194082, security_id#194078, log_return#194106, regime#194129]
-Arguments: hashpartitioning(run_id#194094, trading_date#194082, 4), ENSURE_REQUIREMENTS, [plan_id=247915]
+Input [5]: [run_id#46990, trading_date#46978, security_id#46974, log_return#47002, regime#47025]
+Arguments: hashpartitioning(run_id#46990, trading_date#46978, 4), ENSURE_REQUIREMENTS, [plan_id=45358]
 
 (78) Sort
-Input [5]: [run_id#194094, trading_date#194082, security_id#194078, log_return#194106, regime#194129]
-Arguments: [run_id#194094 ASC NULLS FIRST, trading_date#194082 ASC NULLS FIRST], false, 0
+Input [5]: [run_id#46990, trading_date#46978, security_id#46974, log_return#47002, regime#47025]
+Arguments: [run_id#46990 ASC NULLS FIRST, trading_date#46978 ASC NULLS FIRST], false, 0
 
 (79) Scan parquet 
-Output [6]: [security_id#194133, trading_date#194137, minute_of_session#194138L, close#194142, adj_factor#194144, run_id#194149]
+Output [6]: [security_id#47029, trading_date#47033, minute_of_session#47034L, close#47038, adj_factor#47040, run_id#47045]
 Batched: true
 Location: InMemoryFileIndex [file:/opt/m2/data/lake/canonical_bars]
-PartitionFilters: [isnotnull(run_id#194149)]
+PartitionFilters: [isnotnull(run_id#47045)]
 PushedFilters: [IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,trading_date:date,minute_of_session:bigint,close:double,adj_factor:double>
 
 (80) Filter
-Input [6]: [security_id#194133, trading_date#194137, minute_of_session#194138L, close#194142, adj_factor#194144, run_id#194149]
-Condition : isnotnull(security_id#194133)
+Input [6]: [security_id#47029, trading_date#47033, minute_of_session#47034L, close#47038, adj_factor#47040, run_id#47045]
+Condition : isnotnull(security_id#47029)
 
 (81) HashAggregate
-Input [6]: [security_id#194133, trading_date#194137, minute_of_session#194138L, close#194142, adj_factor#194144, run_id#194149]
-Keys [3]: [run_id#194149, security_id#194133, trading_date#194137]
-Functions [2]: [partial_max_by(close#194142, minute_of_session#194138L), partial_min(adj_factor#194144)]
-Aggregate Attributes [3]: [valueWithExtremumOrdering#194230, extremumOrdering#194231L, min#194232]
-Results [6]: [run_id#194149, security_id#194133, trading_date#194137, valueWithExtremumOrdering#194233, extremumOrdering#194234L, min#194235]
+Input [6]: [security_id#47029, trading_date#47033, minute_of_session#47034L, close#47038, adj_factor#47040, run_id#47045]
+Keys [3]: [run_id#47045, security_id#47029, trading_date#47033]
+Functions [2]: [partial_max_by(close#47038, minute_of_session#47034L), partial_min(adj_factor#47040)]
+Aggregate Attributes [3]: [valueWithExtremumOrdering#47126, extremumOrdering#47127L, min#47128]
+Results [6]: [run_id#47045, security_id#47029, trading_date#47033, valueWithExtremumOrdering#47129, extremumOrdering#47130L, min#47131]
 
 (82) Exchange
-Input [6]: [run_id#194149, security_id#194133, trading_date#194137, valueWithExtremumOrdering#194233, extremumOrdering#194234L, min#194235]
-Arguments: hashpartitioning(run_id#194149, security_id#194133, trading_date#194137, 4), ENSURE_REQUIREMENTS, [plan_id=247893]
+Input [6]: [run_id#47045, security_id#47029, trading_date#47033, valueWithExtremumOrdering#47129, extremumOrdering#47130L, min#47131]
+Arguments: hashpartitioning(run_id#47045, security_id#47029, trading_date#47033, 4), ENSURE_REQUIREMENTS, [plan_id=45336]
 
 (83) HashAggregate
-Input [6]: [run_id#194149, security_id#194133, trading_date#194137, valueWithExtremumOrdering#194233, extremumOrdering#194234L, min#194235]
-Keys [3]: [run_id#194149, security_id#194133, trading_date#194137]
-Functions [2]: [max_by(close#194142, minute_of_session#194138L), min(adj_factor#194144)]
-Aggregate Attributes [2]: [max_by(close#194142, minute_of_session#194138L)#192124, min(adj_factor#194144)#192126]
-Results [4]: [run_id#194149, security_id#194133, trading_date#194137, (max_by(close#194142, minute_of_session#194138L)#192124 * min(adj_factor#194144)#192126) AS adj_close#194159]
+Input [6]: [run_id#47045, security_id#47029, trading_date#47033, valueWithExtremumOrdering#47129, extremumOrdering#47130L, min#47131]
+Keys [3]: [run_id#47045, security_id#47029, trading_date#47033]
+Functions [2]: [max_by(close#47038, minute_of_session#47034L), min(adj_factor#47040)]
+Aggregate Attributes [2]: [max_by(close#47038, minute_of_session#47034L)#45068, min(adj_factor#47040)#45070]
+Results [4]: [run_id#47045, security_id#47029, trading_date#47033, (max_by(close#47038, minute_of_session#47034L)#45068 * min(adj_factor#47040)#45070) AS adj_close#47055]
 
 (84) Exchange
-Input [4]: [run_id#194149, security_id#194133, trading_date#194137, adj_close#194159]
-Arguments: hashpartitioning(run_id#194149, security_id#194133, 4), ENSURE_REQUIREMENTS, [plan_id=247896]
+Input [4]: [run_id#47045, security_id#47029, trading_date#47033, adj_close#47055]
+Arguments: hashpartitioning(run_id#47045, security_id#47029, 4), ENSURE_REQUIREMENTS, [plan_id=45339]
 
 (85) Sort
-Input [4]: [run_id#194149, security_id#194133, trading_date#194137, adj_close#194159]
-Arguments: [run_id#194149 ASC NULLS FIRST, security_id#194133 ASC NULLS FIRST, trading_date#194137 ASC NULLS FIRST], false, 0
+Input [4]: [run_id#47045, security_id#47029, trading_date#47033, adj_close#47055]
+Arguments: [run_id#47045 ASC NULLS FIRST, security_id#47029 ASC NULLS FIRST, trading_date#47033 ASC NULLS FIRST], false, 0
 
 (86) Window
-Input [4]: [run_id#194149, security_id#194133, trading_date#194137, adj_close#194159]
-Arguments: [lag(adj_close#194159, -1, null) windowspecdefinition(run_id#194149, security_id#194133, trading_date#194137 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#194160], [run_id#194149, security_id#194133], [trading_date#194137 ASC NULLS FIRST]
+Input [4]: [run_id#47045, security_id#47029, trading_date#47033, adj_close#47055]
+Arguments: [lag(adj_close#47055, -1, null) windowspecdefinition(run_id#47045, security_id#47029, trading_date#47033 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#47056], [run_id#47045, security_id#47029], [trading_date#47033 ASC NULLS FIRST]
 
 (87) Filter
-Input [5]: [run_id#194149, security_id#194133, trading_date#194137, adj_close#194159, _we0#194160]
-Condition : (((isnotnull(adj_close#194159) AND isnotnull(_we0#194160)) AND isnotnull(ln((adj_close#194159 / _we0#194160)))) AND isnotnull(trading_date#194137))
+Input [5]: [run_id#47045, security_id#47029, trading_date#47033, adj_close#47055, _we0#47056]
+Condition : (((isnotnull(adj_close#47055) AND isnotnull(_we0#47056)) AND isnotnull(ln((adj_close#47055 / _we0#47056)))) AND isnotnull(trading_date#47033))
 
 (88) Project
-Output [4]: [run_id#194149, security_id#194133, trading_date#194137, ln((adj_close#194159 / _we0#194160)) AS log_return#194161]
-Input [5]: [run_id#194149, security_id#194133, trading_date#194137, adj_close#194159, _we0#194160]
+Output [4]: [run_id#47045, security_id#47029, trading_date#47033, ln((adj_close#47055 / _we0#47056)) AS log_return#47057]
+Input [5]: [run_id#47045, security_id#47029, trading_date#47033, adj_close#47055, _we0#47056]
 
 (89) Scan JDBCRelation((SELECT * FROM dw.dim_symbol) AS q) [numPartitions=1] 
-Output [1]: [security_id#194164]
+Output [1]: [security_id#47060]
 PushedFilters: [*IsNotNull(is_index), *Not(EqualTo(is_index,true)), *IsNotNull(security_id)]
 ReadSchema: struct<security_id:string>
 External engine query: SELECT "security_id" FROM (SELECT * FROM dw.dim_symbol) AS q  WHERE ("is_index" IS NOT NULL) AND (NOT ("is_index" = true)) AND ("security_id" IS NOT NULL)    
 
 (90) BroadcastExchange
-Input [1]: [security_id#194164]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=247902]
+Input [1]: [security_id#47060]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=45345]
 
 (91) BroadcastHashJoin
-Left keys [1]: [security_id#194133]
-Right keys [1]: [security_id#194164]
+Left keys [1]: [security_id#47029]
+Right keys [1]: [security_id#47060]
 Join type: Inner
 Join condition: None
 
 (92) Project
-Output [4]: [run_id#194149, security_id#194133, trading_date#194137, log_return#194161]
-Input [5]: [run_id#194149, security_id#194133, trading_date#194137, log_return#194161, security_id#194164]
+Output [4]: [run_id#47045, security_id#47029, trading_date#47033, log_return#47057]
+Input [5]: [run_id#47045, security_id#47029, trading_date#47033, log_return#47057, security_id#47060]
 
 (93) Scan JDBCRelation((SELECT * FROM dw.symbol_version) AS q) [numPartitions=1] 
-Output [3]: [security_id#194174, valid_from#194175, valid_to#194176]
+Output [3]: [security_id#47070, valid_from#47071, valid_to#47072]
 PushedFilters: [*IsNotNull(security_id), *IsNotNull(valid_from)]
 ReadSchema: struct<security_id:string,valid_from:date,valid_to:date>
 External engine query: SELECT "security_id","valid_from","valid_to" FROM (SELECT * FROM dw.symbol_version) AS q  WHERE ("security_id" IS NOT NULL) AND ("valid_from" IS NOT NULL)    
 
 (94) BroadcastExchange
-Input [3]: [security_id#194174, valid_from#194175, valid_to#194176]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=247906]
+Input [3]: [security_id#47070, valid_from#47071, valid_to#47072]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=45349]
 
 (95) BroadcastHashJoin
-Left keys [1]: [security_id#194133]
-Right keys [1]: [security_id#194174]
+Left keys [1]: [security_id#47029]
+Right keys [1]: [security_id#47070]
 Join type: Inner
-Join condition: ((trading_date#194137 >= valid_from#194175) AND (isnull(valid_to#194176) OR (trading_date#194137 <= valid_to#194176)))
+Join condition: ((trading_date#47033 >= valid_from#47071) AND (isnull(valid_to#47072) OR (trading_date#47033 <= valid_to#47072)))
 
 (96) Project
-Output [4]: [run_id#194149, security_id#194133, trading_date#194137, log_return#194161]
-Input [7]: [run_id#194149, security_id#194133, trading_date#194137, log_return#194161, security_id#194174, valid_from#194175, valid_to#194176]
+Output [4]: [run_id#47045, security_id#47029, trading_date#47033, log_return#47057]
+Input [7]: [run_id#47045, security_id#47029, trading_date#47033, log_return#47057, security_id#47070, valid_from#47071, valid_to#47072]
 
 (97) Scan JDBCRelation((SELECT run_id, trading_date, regime FROM dw.regime_ours) AS q) [numPartitions=1] 
-Output [2]: [run_id#194182, trading_date#194183]
+Output [2]: [run_id#47078, trading_date#47079]
 PushedFilters: [*IsNotNull(run_id), *IsNotNull(trading_date)]
 ReadSchema: struct<run_id:string,trading_date:date>
 External engine query: SELECT "run_id","trading_date" FROM (SELECT run_id, trading_date, regime FROM dw.regime_ours) AS q  WHERE ("run_id" IS NOT NULL) AND ("trading_date" IS NOT NULL)    
 
 (98) BroadcastExchange
-Input [2]: [run_id#194182, trading_date#194183]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true], input[1, date, true]),false), [plan_id=247910]
+Input [2]: [run_id#47078, trading_date#47079]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true], input[1, date, true]),false), [plan_id=45353]
 
 (99) BroadcastHashJoin
-Left keys [2]: [run_id#194149, trading_date#194137]
-Right keys [2]: [run_id#194182, trading_date#194183]
+Left keys [2]: [run_id#47045, trading_date#47033]
+Right keys [2]: [run_id#47078, trading_date#47079]
 Join type: Inner
 Join condition: None
 
 (100) Project
-Output [4]: [run_id#194149, trading_date#194137, security_id#194133, log_return#194161]
-Input [6]: [run_id#194149, security_id#194133, trading_date#194137, log_return#194161, run_id#194182, trading_date#194183]
+Output [4]: [run_id#47045, trading_date#47033, security_id#47029, log_return#47057]
+Input [6]: [run_id#47045, security_id#47029, trading_date#47033, log_return#47057, run_id#47078, trading_date#47079]
 
 (101) Exchange
-Input [4]: [run_id#194149, trading_date#194137, security_id#194133, log_return#194161]
-Arguments: hashpartitioning(run_id#194149, trading_date#194137, 4), ENSURE_REQUIREMENTS, [plan_id=247916]
+Input [4]: [run_id#47045, trading_date#47033, security_id#47029, log_return#47057]
+Arguments: hashpartitioning(run_id#47045, trading_date#47033, 4), ENSURE_REQUIREMENTS, [plan_id=45359]
 
 (102) Sort
-Input [4]: [run_id#194149, trading_date#194137, security_id#194133, log_return#194161]
-Arguments: [run_id#194149 ASC NULLS FIRST, trading_date#194137 ASC NULLS FIRST], false, 0
+Input [4]: [run_id#47045, trading_date#47033, security_id#47029, log_return#47057]
+Arguments: [run_id#47045 ASC NULLS FIRST, trading_date#47033 ASC NULLS FIRST], false, 0
 
 (103) SortMergeJoin
-Left keys [2]: [run_id#194094, trading_date#194082]
-Right keys [2]: [run_id#194149, trading_date#194137]
+Left keys [2]: [run_id#46990, trading_date#46978]
+Right keys [2]: [run_id#47045, trading_date#47033]
 Join type: Inner
-Join condition: (security_id#194078 < security_id#194133)
+Join condition: (security_id#46974 < security_id#47029)
 
 (104) Project
-Output [6]: [run_id#194094, regime#194129, security_id#194078 AS security_a#192774, security_id#194133 AS security_b#192775, log_return#194106 AS return_a#192777, log_return#194161 AS return_b#192778]
-Input [9]: [run_id#194094, trading_date#194082, security_id#194078, log_return#194106, regime#194129, run_id#194149, trading_date#194137, security_id#194133, log_return#194161]
+Output [6]: [run_id#46990, regime#47025, security_id#46974 AS security_a#45718, security_id#47029 AS security_b#45719, log_return#47002 AS return_a#45721, log_return#47057 AS return_b#45722]
+Input [9]: [run_id#46990, trading_date#46978, security_id#46974, log_return#47002, regime#47025, run_id#47045, trading_date#47033, security_id#47029, log_return#47057]
 
 (105) HashAggregate
-Input [6]: [run_id#194094, regime#194129, security_a#192774, security_b#192775, return_a#192777, return_b#192778]
-Keys [4]: [run_id#194094, regime#194129, security_a#192774, security_b#192775]
-Functions [2]: [partial_count(1), partial_corr(return_a#192777, return_b#192778)]
-Aggregate Attributes [7]: [count#194222L, n#192792, xAvg#192793, yAvg#192794, ck#192795, xMk#192796, yMk#192797]
-Results [11]: [run_id#194094, regime#194129, security_a#192774, security_b#192775, count#194223L, n#192798, xAvg#192799, yAvg#192800, ck#192801, xMk#192802, yMk#192803]
+Input [6]: [run_id#46990, regime#47025, security_a#45718, security_b#45719, return_a#45721, return_b#45722]
+Keys [4]: [run_id#46990, regime#47025, security_a#45718, security_b#45719]
+Functions [2]: [partial_count(1), partial_corr(return_a#45721, return_b#45722)]
+Aggregate Attributes [7]: [count#47118L, n#45736, xAvg#45737, yAvg#45738, ck#45739, xMk#45740, yMk#45741]
+Results [11]: [run_id#46990, regime#47025, security_a#45718, security_b#45719, count#47119L, n#45742, xAvg#45743, yAvg#45744, ck#45745, xMk#45746, yMk#45747]
 
 (106) Exchange
-Input [11]: [run_id#194094, regime#194129, security_a#192774, security_b#192775, count#194223L, n#192798, xAvg#192799, yAvg#192800, ck#192801, xMk#192802, yMk#192803]
-Arguments: hashpartitioning(run_id#194094, regime#194129, security_a#192774, security_b#192775, 4), ENSURE_REQUIREMENTS, [plan_id=247923]
+Input [11]: [run_id#46990, regime#47025, security_a#45718, security_b#45719, count#47119L, n#45742, xAvg#45743, yAvg#45744, ck#45745, xMk#45746, yMk#45747]
+Arguments: hashpartitioning(run_id#46990, regime#47025, security_a#45718, security_b#45719, 4), ENSURE_REQUIREMENTS, [plan_id=45366]
 
 (107) HashAggregate
-Input [11]: [run_id#194094, regime#194129, security_a#192774, security_b#192775, count#194223L, n#192798, xAvg#192799, yAvg#192800, ck#192801, xMk#192802, yMk#192803]
-Keys [4]: [run_id#194094, regime#194129, security_a#192774, security_b#192775]
-Functions [2]: [count(1), corr(return_a#192777, return_b#192778)]
-Aggregate Attributes [2]: [count(1)#192757L, corr(return_a#192777, return_b#192778)#192804]
-Results [5]: [run_id#194094, regime#194129, all AS relation#192748, count(1)#192757L AS days#192749L, corr(return_a#192777, return_b#192778)#192804 AS corr(return_a, return_b)#192817]
+Input [11]: [run_id#46990, regime#47025, security_a#45718, security_b#45719, count#47119L, n#45742, xAvg#45743, yAvg#45744, ck#45745, xMk#45746, yMk#45747]
+Keys [4]: [run_id#46990, regime#47025, security_a#45718, security_b#45719]
+Functions [2]: [count(1), corr(return_a#45721, return_b#45722)]
+Aggregate Attributes [2]: [count(1)#45701L, corr(return_a#45721, return_b#45722)#45748]
+Results [5]: [run_id#46990, regime#47025, all AS relation#45692, count(1)#45701L AS days#45693L, corr(return_a#45721, return_b#45722)#45748 AS corr(return_a, return_b)#45761]
 
 (108) Filter
-Input [5]: [run_id#194094, regime#194129, relation#192748, days#192749L, corr(return_a, return_b)#192817]
-Condition : (days#192749L >= 10)
+Input [5]: [run_id#46990, regime#47025, relation#45692, days#45693L, corr(return_a, return_b)#45761]
+Condition : (days#45693L >= 10)
 
 (109) Union
 
 (110) ObjectHashAggregate
-Input [5]: [run_id#192765, regime#192766, relation#192769, days#192746L, correlation#192747]
-Keys [3]: [run_id#192765, regime#192766, relation#192769]
-Functions [5]: [partial_count(1), partial_min(days#192746L), partial_max(days#192746L), partial_avg(correlation#192747), partial_percentile_approx(correlation#192747, 0.5, 10000, 0, 0)]
-Aggregate Attributes [6]: [count#194196L, min#194197L, max#194198L, sum#194199, count#194200L, buf#194201]
-Results [9]: [run_id#192765, regime#192766, relation#192769, count#194202L, min#194203L, max#194204L, sum#194205, count#194206L, buf#194207]
+Input [5]: [run_id#45709, regime#45710, relation#45713, days#45690L, correlation#45691]
+Keys [3]: [run_id#45709, regime#45710, relation#45713]
+Functions [5]: [partial_count(1), partial_min(days#45690L), partial_max(days#45690L), partial_avg(correlation#45691), partial_percentile_approx(correlation#45691, 0.5, 10000, 0, 0)]
+Aggregate Attributes [6]: [count#47092L, min#47093L, max#47094L, sum#47095, count#47096L, buf#47097]
+Results [9]: [run_id#45709, regime#45710, relation#45713, count#47098L, min#47099L, max#47100L, sum#47101, count#47102L, buf#47103]
 
 (111) Exchange
-Input [9]: [run_id#192765, regime#192766, relation#192769, count#194202L, min#194203L, max#194204L, sum#194205, count#194206L, buf#194207]
-Arguments: hashpartitioning(run_id#192765, regime#192766, relation#192769, 4), ENSURE_REQUIREMENTS, [plan_id=247929]
+Input [9]: [run_id#45709, regime#45710, relation#45713, count#47098L, min#47099L, max#47100L, sum#47101, count#47102L, buf#47103]
+Arguments: hashpartitioning(run_id#45709, regime#45710, relation#45713, 4), ENSURE_REQUIREMENTS, [plan_id=45372]
 
 (112) ObjectHashAggregate
-Input [9]: [run_id#192765, regime#192766, relation#192769, count#194202L, min#194203L, max#194204L, sum#194205, count#194206L, buf#194207]
-Keys [3]: [run_id#192765, regime#192766, relation#192769]
-Functions [5]: [count(1), min(days#192746L), max(days#192746L), avg(correlation#192747), percentile_approx(correlation#192747, 0.5, 10000, 0, 0)]
-Aggregate Attributes [5]: [count(1)#193549L, min(days#192746L)#193550L, max(days#192746L)#193551L, avg(correlation#192747)#193552, percentile_approx(correlation#192747, 0.5, 10000, 0, 0)#193553]
-Results [8]: [run_id#192765, regime#192766, relation#192769, count(1)#193549L AS pairs#193544L, min(days#192746L)#193550L AS min_days#193545L, max(days#192746L)#193551L AS max_days#193546L, avg(correlation#192747)#193552 AS mean_correlation#193547, percentile_approx(correlation#192747, 0.5, 10000, 0, 0)#193553 AS median_correlation#193548]
+Input [9]: [run_id#45709, regime#45710, relation#45713, count#47098L, min#47099L, max#47100L, sum#47101, count#47102L, buf#47103]
+Keys [3]: [run_id#45709, regime#45710, relation#45713]
+Functions [5]: [count(1), min(days#45690L), max(days#45690L), avg(correlation#45691), percentile_approx(correlation#45691, 0.5, 10000, 0, 0)]
+Aggregate Attributes [5]: [count(1)#46493L, min(days#45690L)#46494L, max(days#45690L)#46495L, avg(correlation#45691)#46496, percentile_approx(correlation#45691, 0.5, 10000, 0, 0)#46497]
+Results [8]: [run_id#45709, regime#45710, relation#45713, count(1)#46493L AS pairs#46488L, min(days#45690L)#46494L AS min_days#46489L, max(days#45690L)#46495L AS max_days#46490L, avg(correlation#45691)#46496 AS mean_correlation#46491, percentile_approx(correlation#45691, 0.5, 10000, 0, 0)#46497 AS median_correlation#46492]
 
 (113) AdaptiveSparkPlan
-Output [8]: [run_id#192765, regime#192766, relation#192769, pairs#193544L, min_days#193545L, max_days#193546L, mean_correlation#193547, median_correlation#193548]
+Output [8]: [run_id#45709, regime#45710, relation#45713, pairs#46488L, min_days#46489L, max_days#46490L, mean_correlation#46491, median_correlation#46492]
 Arguments: isFinalPlan=false
 
 

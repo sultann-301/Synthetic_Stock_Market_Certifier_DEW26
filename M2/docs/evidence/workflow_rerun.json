@@ -1,0 +1,526 @@
+{
+  "first_run": {
+    "started_at_utc": "2026-11-23T17:09:19.872695+00:00",
+    "status": "passed",
+    "steps": [
+      {
+        "name": "batch and warehouse",
+        "command": [
+          "-m",
+          "marketsim_m2.pipeline"
+        ],
+        "exit_code": 0,
+        "seconds": 178.2
+      },
+      {
+        "name": "broken-input evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.broken_pack",
+          "--evidence"
+        ],
+        "exit_code": 0,
+        "seconds": 45.2
+      },
+      {
+        "name": "storage benchmark",
+        "command": [
+          "-m",
+          "marketsim_m2.storage",
+          "--benchmark"
+        ],
+        "exit_code": 0,
+        "seconds": 113.3
+      },
+      {
+        "name": "stream replay and both consumers",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "stream"
+        ],
+        "exit_code": 0,
+        "seconds": 42.6
+      },
+      {
+        "name": "late-start proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_late_start.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "seconds": 11.9
+      },
+      {
+        "name": "watermark proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_windows.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "seconds": 12.7
+      },
+      {
+        "name": "Spark skew",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.skew"
+        ],
+        "exit_code": 0,
+        "seconds": 31.9
+      },
+      {
+        "name": "regime classification",
+        "command": [
+          "-m",
+          "marketsim_m2.regime"
+        ],
+        "exit_code": 0,
+        "seconds": 6.0
+      },
+      {
+        "name": "ten Spark analyses",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.run"
+        ],
+        "exit_code": 0,
+        "seconds": 18.3
+      },
+      {
+        "name": "Spark plan evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.plan"
+        ],
+        "exit_code": 0,
+        "seconds": 17.7
+      },
+      {
+        "name": "independent validation",
+        "command": [
+          "-m",
+          "marketsim_m2.validate"
+        ],
+        "exit_code": 0,
+        "seconds": 0.8
+      },
+      {
+        "name": "reuse or create the one regime score",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "score"
+        ],
+        "exit_code": 0,
+        "seconds": 0.0
+      },
+      {
+        "name": "twelve metrics",
+        "command": [
+          "-m",
+          "marketsim_m2.metrics"
+        ],
+        "exit_code": 0,
+        "seconds": 12.8
+      },
+      {
+        "name": "window-function bonus proof",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.window_check"
+        ],
+        "exit_code": 0,
+        "seconds": 10.8
+      }
+    ],
+    "finished_at_utc": "2026-11-23T17:17:42.013487+00:00"
+  },
+  "before_rerun": {
+    "source_file_catalog": [
+      9,
+      -18909005163477336451
+    ],
+    "dim_run": [
+      3,
+      -2223527875258018907
+    ],
+    "dim_symbol": [
+      31,
+      17593002613725447031
+    ],
+    "symbol_history": [
+      3,
+      6445318811544944389
+    ],
+    "symbol_version": [
+      34,
+      5920861798399847006
+    ],
+    "dim_date": [
+      129,
+      58252083044724539931
+    ],
+    "dim_time": [
+      390,
+      -19333364475672471102
+    ],
+    "fact_bar_1m": [
+      4242126,
+      8855702226554290724882
+    ],
+    "fact_bar_daily": [
+      10926,
+      -743463694393854985702
+    ],
+    "fact_vendor_daily": [
+      10831,
+      -578994643651743538648
+    ],
+    "fact_event": [
+      59,
+      21145082429531908072
+    ],
+    "fact_rejected_record": [
+      35865,
+      664541082131563779425
+    ],
+    "symbol_daily_stats": [
+      10926,
+      226846488571730484428
+    ],
+    "run_daily_market": [
+      369,
+      -15363052876690100726
+    ],
+    "data_quality_metrics": [
+      34,
+      -60353149740385056377
+    ]
+  },
+  "memory_limited_attempt": {
+    "started_at_utc": "2026-11-23T17:18:35.911676+00:00",
+    "status": "failed",
+    "steps": [
+      {
+        "name": "batch and warehouse",
+        "command": [
+          "-m",
+          "marketsim_m2.pipeline"
+        ],
+        "exit_code": -9,
+        "seconds": 35.7
+      }
+    ],
+    "current_step": "batch and warehouse"
+  },
+  "environment": {
+    "docker_memory_bytes": 6213177344,
+    "spark_driver_memory": "1g",
+    "repeat_preparation": "Spark restarted after Docker OOM; database and Kafka state retained"
+  },
+  "metadata_visibility_attempt": {
+    "started_at_utc": "2026-11-23T17:21:40.900246+00:00",
+    "status": "failed",
+    "steps": [
+      {
+        "name": "batch and warehouse",
+        "command": [
+          "-m",
+          "marketsim_m2.pipeline"
+        ],
+        "exit_code": 0,
+        "seconds": 188.0
+      },
+      {
+        "name": "broken-input evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.broken_pack",
+          "--evidence"
+        ],
+        "exit_code": 0,
+        "seconds": 42.3
+      },
+      {
+        "name": "storage benchmark",
+        "command": [
+          "-m",
+          "marketsim_m2.storage",
+          "--benchmark"
+        ],
+        "exit_code": 0,
+        "seconds": 117.2
+      },
+      {
+        "name": "stream replay and both consumers",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "stream"
+        ],
+        "exit_code": 0,
+        "seconds": 42.9
+      },
+      {
+        "name": "late-start proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_late_start.py",
+          "-v"
+        ],
+        "exit_code": 1,
+        "seconds": 0.8
+      }
+    ],
+    "current_step": "late-start proof"
+  },
+  "final_run": {
+    "started_at_utc": "2026-11-23T17:31:27.314315+00:00",
+    "status": "passed",
+    "steps": [
+      {
+        "name": "batch and warehouse",
+        "command": [
+          "-m",
+          "marketsim_m2.pipeline"
+        ],
+        "exit_code": 0,
+        "seconds": 182.7
+      },
+      {
+        "name": "broken-input evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.broken_pack",
+          "--evidence"
+        ],
+        "exit_code": 0,
+        "seconds": 59.1
+      },
+      {
+        "name": "storage benchmark",
+        "command": [
+          "-m",
+          "marketsim_m2.storage",
+          "--benchmark"
+        ],
+        "exit_code": 0,
+        "seconds": 131.8
+      },
+      {
+        "name": "stream replay and both consumers",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "stream"
+        ],
+        "exit_code": 0,
+        "seconds": 43.5
+      },
+      {
+        "name": "late-start proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_late_start.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "seconds": 13.0
+      },
+      {
+        "name": "watermark proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_windows.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "seconds": 14.9
+      },
+      {
+        "name": "Spark skew",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.skew"
+        ],
+        "exit_code": 0,
+        "seconds": 42.5
+      },
+      {
+        "name": "regime classification",
+        "command": [
+          "-m",
+          "marketsim_m2.regime"
+        ],
+        "exit_code": 0,
+        "seconds": 8.5
+      },
+      {
+        "name": "ten Spark analyses",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.run"
+        ],
+        "exit_code": 0,
+        "seconds": 27.2
+      },
+      {
+        "name": "Spark plan evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.plan"
+        ],
+        "exit_code": 0,
+        "seconds": 20.2
+      },
+      {
+        "name": "independent validation",
+        "command": [
+          "-m",
+          "marketsim_m2.validate"
+        ],
+        "exit_code": 0,
+        "seconds": 1.0
+      },
+      {
+        "name": "reuse or create the one regime score",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "score"
+        ],
+        "exit_code": 0,
+        "seconds": 0.0
+      },
+      {
+        "name": "twelve metrics",
+        "command": [
+          "-m",
+          "marketsim_m2.metrics"
+        ],
+        "exit_code": 0,
+        "seconds": 27.2
+      },
+      {
+        "name": "window-function bonus proof",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.window_check"
+        ],
+        "exit_code": 0,
+        "seconds": 16.1
+      }
+    ],
+    "finished_at_utc": "2026-11-23T17:46:28.629324+00:00"
+  },
+  "after_rerun": {
+    "source_file_catalog": [
+      9,
+      -18909005163477336451
+    ],
+    "dim_run": [
+      3,
+      -2223527875258018907
+    ],
+    "dim_symbol": [
+      31,
+      17593002613725447031
+    ],
+    "symbol_history": [
+      3,
+      6445318811544944389
+    ],
+    "symbol_version": [
+      34,
+      5920861798399847006
+    ],
+    "dim_date": [
+      129,
+      58252083044724539931
+    ],
+    "dim_time": [
+      390,
+      -19333364475672471102
+    ],
+    "fact_bar_1m": [
+      4242126,
+      8855702226554290724882
+    ],
+    "fact_bar_daily": [
+      10926,
+      -743463694393854985702
+    ],
+    "fact_vendor_daily": [
+      10831,
+      -578994643651743538648
+    ],
+    "fact_event": [
+      59,
+      21145082429531908072
+    ],
+    "fact_rejected_record": [
+      35865,
+      664541082131563779425
+    ],
+    "symbol_daily_stats": [
+      10926,
+      226846488571730484428
+    ],
+    "run_daily_market": [
+      369,
+      -15363052876690100726
+    ],
+    "data_quality_metrics": [
+      34,
+      -60353149740385056377
+    ]
+  },
+  "warehouse_unchanged": {
+    "source_file_catalog": true,
+    "dim_run": true,
+    "dim_symbol": true,
+    "symbol_history": true,
+    "symbol_version": true,
+    "dim_date": true,
+    "dim_time": true,
+    "fact_bar_1m": true,
+    "fact_bar_daily": true,
+    "fact_vendor_daily": true,
+    "fact_event": true,
+    "fact_rejected_record": true,
+    "symbol_daily_stats": true,
+    "run_daily_market": true,
+    "data_quality_metrics": true
+  },
+  "metrics_rows": 385,
+  "distinct_required_metrics": 12,
+  "integration_fix": "Wait for Kafka topic metadata after creation acknowledgement"
+}

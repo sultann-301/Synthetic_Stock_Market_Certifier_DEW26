@@ -1,6 +1,7 @@
 # MarketSim Milestone 2 stack: PostgreSQL and Adminer as in M1, plus Kafka and Spark as in Lab 7.
 #
-#   docker compose up -d --build              build the Spark image (first time only) and start all four
+#   docker compose up --build                 start services and run the complete T24 workflow
+#   docker compose up -d --build workbench adminer  services only, for interactive development
 #   docker compose ps                         postgres, kafka and spark should say "healthy"
 #   http://localhost:8082                     Adminer: system PostgreSQL, server postgres,
 #                                             user, password and database from .env.example
@@ -16,7 +17,7 @@
 # .env.example to .env and edit it; docker compose and marketsim_m2/config.py both read it.
 # The project name and ports differ from M1's (marketsim_m1, 5434, 8081) and the labs'
 # (5433, 8080, 9092, 15002, 4040), so any of those stacks can run beside this one.
-# Give Docker at least 8 GB of memory: Kafka is capped at 512 MB and Spark at 2 GB.
+# Give Docker about 8 GB of memory: Kafka is capped at 512 MB and Spark defaults to 1 GB (T24).
 
 name: marketsim_m2
 
@@ -84,7 +85,7 @@ services:
     image: marketsim_m2-spark:4.2.1
     command: >
       /opt/spark/sbin/start-connect-server.sh
-      --driver-memory ${SPARK_DRIVER_MEMORY:-2g}
+      --driver-memory ${SPARK_DRIVER_MEMORY:-1g}
       --conf spark.log.level=WARN
       --conf spark.sql.shuffle.partitions=4
       --conf spark.sql.session.timeZone=UTC
@@ -103,7 +104,7 @@ services:
       retries: 40
       start_period: 20s
 
-  workbench:
+  workbench: &python-service
     # Where all of M2's Python runs: Python 3.11, the pinned packages and JupyterLab (Dockerfile).
     # Notebooks: http://localhost:8888/lab?token=marketsim · scripts and tests:
     #   docker compose exec workbench python -m unittest discover -s tests
@@ -130,6 +131,13 @@ services:
         condition: service_healthy
       spark:
         condition: service_healthy
+
+  workflow:
+    # T24: same environment as the workbench, one sequential run after services are ready.
+    <<: *python-service
+    command: python -m marketsim_m2.workflow
+    ports: []
+    restart: 'no'
 
 volumes:
   pgdata:

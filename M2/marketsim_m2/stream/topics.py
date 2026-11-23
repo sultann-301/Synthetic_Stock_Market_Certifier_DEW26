@@ -1,5 +1,6 @@
 """Create missing topics and refuse incompatible existing ones; never delete data."""
 import json
+import time
 
 from marketsim_m2.config import KAFKA_BOOTSTRAP
 
@@ -22,6 +23,17 @@ def check_topics(metadata, names=TOPICS):
     return {name: len(metadata.topics[name].partitions) for name in names}
 
 
+def wait_for_topics(admin, names=TOPICS, timeout=30):
+    """A creation acknowledgement can precede the broker's metadata visibility."""
+    deadline = time.monotonic() + timeout
+    while True:
+        metadata = admin.list_topics(timeout=max(0.1, min(5, deadline - time.monotonic())))
+        pending = [name for name in names if name not in metadata.topics or metadata.topics[name].error]
+        if not pending or time.monotonic() >= deadline:
+            return check_topics(metadata, names)
+        time.sleep(0.2)
+
+
 def ensure_topics(names=TOPICS):
     from confluent_kafka import KafkaError, KafkaException
     from confluent_kafka.admin import AdminClient, NewTopic
@@ -39,7 +51,7 @@ def ensure_topics(names=TOPICS):
             except KafkaException as error:
                 if error.args[0].code() != KafkaError.TOPIC_ALREADY_EXISTS:
                     raise
-    return check_topics(admin.list_topics(timeout=30), names)
+    return wait_for_topics(admin, names)
 
 
 if __name__ == "__main__":

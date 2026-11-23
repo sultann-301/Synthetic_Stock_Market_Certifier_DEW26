@@ -7,7 +7,7 @@
 EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_one_file_snappy/canonical_bars.parquet') WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
 ┌────────────────────────────────────────────────┐
 │┌──────────────────────────────────────────────┐│
-││              Total Time: 0.320s              ││
+││              Total Time: 0.0532s             ││
 │└──────────────────────────────────────────────┘│
 └────────────────────────────────────────────────┘
 ┌───────────────────────────┐
@@ -53,7 +53,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │         3,642 rows        │
-│           0.10s           │
+│           0.09s           │
 └─────────────┬─────────────┘
 ┌─────────────┴─────────────┐
 │         PROJECTION        │
@@ -102,7 +102,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │       1,413,467 rows      │
-│           3.49s           │
+│           0.21s           │
 └───────────────────────────┘
 
 
@@ -115,7 +115,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_one_file_zstd/canonical_bars.parquet') WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
 ┌────────────────────────────────────────────────┐
 │┌──────────────────────────────────────────────┐│
-││              Total Time: 0.365s              ││
+││              Total Time: 0.0357s             ││
 │└──────────────────────────────────────────────┘│
 └────────────────────────────────────────────────┘
 ┌───────────────────────────┐
@@ -210,7 +210,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │       1,413,467 rows      │
-│           4.13s           │
+│           0.13s           │
 └───────────────────────────┘
 
 
@@ -223,7 +223,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
 ┌────────────────────────────────────────────────┐
 │┌──────────────────────────────────────────────┐│
-││              Total Time: 0.195s              ││
+││              Total Time: 0.0694s             ││
 │└──────────────────────────────────────────────┘│
 └────────────────────────────────────────────────┘
 ┌───────────────────────────┐
@@ -250,7 +250,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │         3,642 rows        │
-│           0.01s           │
+│           0.00s           │
 └─────────────┬─────────────┘
 ┌─────────────┴─────────────┐
 │       HASH_GROUP_BY       │
@@ -269,7 +269,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │         3,642 rows        │
-│           0.15s           │
+│           0.14s           │
 └─────────────┬─────────────┘
 ┌─────────────┴─────────────┐
 │         PROJECTION        │
@@ -319,7 +319,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │       1,413,467 rows      │
-│           0.93s           │
+│           0.18s           │
 └───────────────────────────┘
 
 
@@ -332,7 +332,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run_month/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
 ┌────────────────────────────────────────────────┐
 │┌──────────────────────────────────────────────┐│
-││              Total Time: 0.431s              ││
+││              Total Time: 0.0479s             ││
 │└──────────────────────────────────────────────┘│
 └────────────────────────────────────────────────┘
 ┌───────────────────────────┐
@@ -378,7 +378,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │         3,642 rows        │
-│           0.09s           │
+│           0.08s           │
 └─────────────┬─────────────┘
 ┌─────────────┴─────────────┐
 │         PROJECTION        │
@@ -450,7 +450,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │       1,413,467 rows      │
-│           0.66s           │
+│           0.11s           │
 └───────────────────────────┘
 
 
@@ -463,7 +463,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run_day/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
 ┌────────────────────────────────────────────────┐
 │┌──────────────────────────────────────────────┐│
-││               Total Time: 6.30s              ││
+││              Total Time: 0.306s              ││
 │└──────────────────────────────────────────────┘│
 └────────────────────────────────────────────────┘
 ┌───────────────────────────┐
@@ -509,7 +509,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │         3,642 rows        │
-│           0.10s           │
+│           0.11s           │
 └─────────────┬─────────────┘
 ┌─────────────┴─────────────┐
 │         PROJECTION        │
@@ -579,6 +579,6 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │       1,413,467 rows      │
-│           6.75s           │
+│           0.62s           │
 └───────────────────────────┘
 

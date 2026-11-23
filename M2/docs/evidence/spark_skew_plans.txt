@@ -16,68 +16,68 @@
 
 
 (1) Scan parquet 
-Output [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
+Output [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
 Batched: true
 Location: InMemoryFileIndex [file:/opt/m2/data/lake/canonical_bars]
 PushedFilters: [IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,trading_date:date,volume:bigint>
 
 (2) ColumnarToRow [codegen id : 1]
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
 
 (3) Filter [codegen id : 1]
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Condition : isnotnull(security_id#2034)
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Condition : isnotnull(security_id#4)
 
 (4) Exchange
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Arguments: hashpartitioning(security_id#2034, 4), ENSURE_REQUIREMENTS, [plan_id=11187]
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Arguments: hashpartitioning(security_id#4, 4), ENSURE_REQUIREMENTS, [plan_id=1562]
 
 (5) Sort [codegen id : 2]
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Arguments: [security_id#2034 ASC NULLS FIRST], false, 0
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Arguments: [security_id#4 ASC NULLS FIRST], false, 0
 
 (6) Scan JDBCRelation((SELECT * FROM dw.dim_symbol) AS q) [numPartitions=1]  [codegen id : 3]
-Output [2]: [security_id#2100, sector#2103]
+Output [2]: [security_id#70, sector#73]
 PushedFilters: [*IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,sector:string>
 External engine query: SELECT "security_id","sector" FROM (SELECT * FROM dw.dim_symbol) AS q  WHERE ("security_id" IS NOT NULL)    
 
 (7) Exchange
-Input [2]: [security_id#2100, sector#2103]
-Arguments: hashpartitioning(security_id#2100, 4), ENSURE_REQUIREMENTS, [plan_id=11193]
+Input [2]: [security_id#70, sector#73]
+Arguments: hashpartitioning(security_id#70, 4), ENSURE_REQUIREMENTS, [plan_id=1568]
 
 (8) Sort [codegen id : 4]
-Input [2]: [security_id#2100, sector#2103]
-Arguments: [security_id#2100 ASC NULLS FIRST], false, 0
+Input [2]: [security_id#70, sector#73]
+Arguments: [security_id#70 ASC NULLS FIRST], false, 0
 
 (9) SortMergeJoin [codegen id : 5]
-Left keys [1]: [security_id#2034]
-Right keys [1]: [security_id#2100]
+Left keys [1]: [security_id#4]
+Right keys [1]: [security_id#70]
 Join type: Inner
 Join condition: None
 
 (10) Project [codegen id : 5]
-Output [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Input [6]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050, security_id#2100, sector#2103]
+Output [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Input [6]: [security_id#4, trading_date#8, volume#14L, run_id#20, security_id#70, sector#73]
 
 (11) HashAggregate [codegen id : 5]
-Input [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [partial_sum(volume#2044L)]
-Aggregate Attributes [1]: [sum#2342L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2343L]
+Input [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [partial_sum(volume#14L)]
+Aggregate Attributes [1]: [sum#312L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum#313L]
 
 (12) Exchange
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2343L]
-Arguments: hashpartitioning(run_id#2050, sector#2103, trading_date#2038, 4), ENSURE_REQUIREMENTS, [plan_id=11202]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#313L]
+Arguments: hashpartitioning(run_id#20, sector#73, trading_date#8, 4), ENSURE_REQUIREMENTS, [plan_id=1577]
 
 (13) HashAggregate [codegen id : 6]
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2343L]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [sum(volume#2044L)]
-Aggregate Attributes [1]: [sum(volume#2044L)#2341L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum(volume#2044L)#2341L AS volume#2315L]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#313L]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [sum(volume#14L)]
+Aggregate Attributes [1]: [sum(volume#14L)#311L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum(volume#14L)#311L AS volume#285L]
 
 
 
@@ -99,7 +99,7 @@ AdaptiveSparkPlan (31)
                         :        +- * Filter (3)
                         :           +- * ColumnarToRow (2)
                         :              +- Scan parquet  (1)
-                        +- BroadcastQueryStage (12), Statistics(sizeInBytes=8.0 MiB, rowCount=31)
+                        +- BroadcastQueryStage (12), Statistics(sizeInBytes=2.0 MiB, rowCount=31)
                            +- BroadcastExchange (11)
                               +- AQEShuffleRead (10), local
                                  +- ShuffleQueryStage (9), Statistics(sizeInBytes=1400.0 B, rowCount=31)
@@ -121,147 +121,147 @@ AdaptiveSparkPlan (31)
 
 
 (1) Scan parquet 
-Output [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
+Output [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
 Batched: true
 Location: InMemoryFileIndex [file:/opt/m2/data/lake/canonical_bars]
 PushedFilters: [IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,trading_date:date,volume:bigint>
 
 (2) ColumnarToRow [codegen id : 1]
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
 
 (3) Filter [codegen id : 1]
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Condition : isnotnull(security_id#2034)
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Condition : isnotnull(security_id#4)
 
 (4) Exchange
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Arguments: hashpartitioning(security_id#2034, 4), ENSURE_REQUIREMENTS, [plan_id=12331]
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Arguments: hashpartitioning(security_id#4, 4), ENSURE_REQUIREMENTS, [plan_id=2706]
 
 (5) ShuffleQueryStage
-Output [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
+Output [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
 Arguments: 0
 
 (6) AQEShuffleRead
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
 Arguments: local
 
 (7) Scan JDBCRelation((SELECT * FROM dw.dim_symbol) AS q) [numPartitions=1]  [codegen id : 2]
-Output [2]: [security_id#2100, sector#2103]
+Output [2]: [security_id#70, sector#73]
 PushedFilters: [*IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,sector:string>
 External engine query: SELECT "security_id","sector" FROM (SELECT * FROM dw.dim_symbol) AS q  WHERE ("security_id" IS NOT NULL)    
 
 (8) Exchange
-Input [2]: [security_id#2100, sector#2103]
-Arguments: hashpartitioning(security_id#2100, 4), ENSURE_REQUIREMENTS, [plan_id=12342]
+Input [2]: [security_id#70, sector#73]
+Arguments: hashpartitioning(security_id#70, 4), ENSURE_REQUIREMENTS, [plan_id=2717]
 
 (9) ShuffleQueryStage
-Output [2]: [security_id#2100, sector#2103]
+Output [2]: [security_id#70, sector#73]
 Arguments: 1
 
 (10) AQEShuffleRead
-Input [2]: [security_id#2100, sector#2103]
+Input [2]: [security_id#70, sector#73]
 Arguments: local
 
 (11) BroadcastExchange
-Input [2]: [security_id#2100, sector#2103]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=12385]
+Input [2]: [security_id#70, sector#73]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=2760]
 
 (12) BroadcastQueryStage
-Output [2]: [security_id#2100, sector#2103]
+Output [2]: [security_id#70, sector#73]
 Arguments: 2
 
 (13) BroadcastHashJoin [codegen id : 3]
-Left keys [1]: [security_id#2034]
-Right keys [1]: [security_id#2100]
+Left keys [1]: [security_id#4]
+Right keys [1]: [security_id#70]
 Join type: Inner
 Join condition: None
 
 (14) Project [codegen id : 3]
-Output [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Input [6]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050, security_id#2100, sector#2103]
+Output [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Input [6]: [security_id#4, trading_date#8, volume#14L, run_id#20, security_id#70, sector#73]
 
 (15) HashAggregate [codegen id : 3]
-Input [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [partial_sum(volume#2044L)]
-Aggregate Attributes [1]: [sum#2388L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2389L]
+Input [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [partial_sum(volume#14L)]
+Aggregate Attributes [1]: [sum#358L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum#359L]
 
 (16) Exchange
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2389L]
-Arguments: hashpartitioning(run_id#2050, sector#2103, trading_date#2038, 4), ENSURE_REQUIREMENTS, [plan_id=12445]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#359L]
+Arguments: hashpartitioning(run_id#20, sector#73, trading_date#8, 4), ENSURE_REQUIREMENTS, [plan_id=2820]
 
 (17) ShuffleQueryStage
-Output [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2389L]
+Output [4]: [run_id#20, sector#73, trading_date#8, sum#359L]
 Arguments: 3
 
 (18) AQEShuffleRead
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2389L]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#359L]
 Arguments: coalesced
 
 (19) HashAggregate [codegen id : 4]
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2389L]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [sum(volume#2044L)]
-Aggregate Attributes [1]: [sum(volume#2044L)#2387L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum(volume#2044L)#2387L AS volume#2346L]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#359L]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [sum(volume#14L)]
+Aggregate Attributes [1]: [sum(volume#14L)#357L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum(volume#14L)#357L AS volume#316L]
 
 (20) ResultQueryStage
-Output [4]: [run_id#2050, sector#2103, trading_date#2038, volume#2346L]
+Output [4]: [run_id#20, sector#73, trading_date#8, volume#316L]
 Arguments: 4
 
 (21) Filter
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Condition : isnotnull(security_id#2034)
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Condition : isnotnull(security_id#4)
 
 (22) Exchange
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Arguments: hashpartitioning(security_id#2034, 4), ENSURE_REQUIREMENTS, [plan_id=12294]
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Arguments: hashpartitioning(security_id#4, 4), ENSURE_REQUIREMENTS, [plan_id=2669]
 
 (23) Sort
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Arguments: [security_id#2034 ASC NULLS FIRST], false, 0
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Arguments: [security_id#4 ASC NULLS FIRST], false, 0
 
 (24) Exchange
-Input [2]: [security_id#2100, sector#2103]
-Arguments: hashpartitioning(security_id#2100, 4), ENSURE_REQUIREMENTS, [plan_id=12295]
+Input [2]: [security_id#70, sector#73]
+Arguments: hashpartitioning(security_id#70, 4), ENSURE_REQUIREMENTS, [plan_id=2670]
 
 (25) Sort
-Input [2]: [security_id#2100, sector#2103]
-Arguments: [security_id#2100 ASC NULLS FIRST], false, 0
+Input [2]: [security_id#70, sector#73]
+Arguments: [security_id#70 ASC NULLS FIRST], false, 0
 
 (26) SortMergeJoin
-Left keys [1]: [security_id#2034]
-Right keys [1]: [security_id#2100]
+Left keys [1]: [security_id#4]
+Right keys [1]: [security_id#70]
 Join type: Inner
 Join condition: None
 
 (27) Project
-Output [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Input [6]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050, security_id#2100, sector#2103]
+Output [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Input [6]: [security_id#4, trading_date#8, volume#14L, run_id#20, security_id#70, sector#73]
 
 (28) HashAggregate
-Input [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [partial_sum(volume#2044L)]
-Aggregate Attributes [1]: [sum#2388L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2389L]
+Input [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [partial_sum(volume#14L)]
+Aggregate Attributes [1]: [sum#358L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum#359L]
 
 (29) Exchange
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2389L]
-Arguments: hashpartitioning(run_id#2050, sector#2103, trading_date#2038, 4), ENSURE_REQUIREMENTS, [plan_id=12302]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#359L]
+Arguments: hashpartitioning(run_id#20, sector#73, trading_date#8, 4), ENSURE_REQUIREMENTS, [plan_id=2677]
 
 (30) HashAggregate
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2389L]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [sum(volume#2044L)]
-Aggregate Attributes [1]: [sum(volume#2044L)#2387L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum(volume#2044L)#2387L AS volume#2346L]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#359L]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [sum(volume#14L)]
+Aggregate Attributes [1]: [sum(volume#14L)#357L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum(volume#14L)#357L AS volume#316L]
 
 (31) AdaptiveSparkPlan
-Output [4]: [run_id#2050, sector#2103, trading_date#2038, volume#2346L]
+Output [4]: [run_id#20, sector#73, trading_date#8, volume#316L]
 Arguments: isFinalPlan=true
 
 
@@ -281,7 +281,7 @@ AdaptiveSparkPlan (22)
                         :- * Filter (3)
                         :  +- * ColumnarToRow (2)
                         :     +- Scan parquet  (1)
-                        +- BroadcastQueryStage (6), Statistics(sizeInBytes=8.0 MiB, rowCount=31)
+                        +- BroadcastQueryStage (6), Statistics(sizeInBytes=2.0 MiB, rowCount=31)
                            +- BroadcastExchange (5)
                               +- * Scan JDBCRelation((SELECT * FROM dw.dim_symbol) AS q) [numPartitions=1]  (4)
 +- == Initial Plan ==
@@ -297,111 +297,111 @@ AdaptiveSparkPlan (22)
 
 
 (1) Scan parquet 
-Output [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
+Output [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
 Batched: true
 Location: InMemoryFileIndex [file:/opt/m2/data/lake/canonical_bars]
 PushedFilters: [IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,trading_date:date,volume:bigint>
 
 (2) ColumnarToRow [codegen id : 2]
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
 
 (3) Filter [codegen id : 2]
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Condition : isnotnull(security_id#2034)
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Condition : isnotnull(security_id#4)
 
 (4) Scan JDBCRelation((SELECT * FROM dw.dim_symbol) AS q) [numPartitions=1]  [codegen id : 1]
-Output [2]: [security_id#2100, sector#2103]
+Output [2]: [security_id#70, sector#73]
 PushedFilters: [*IsNotNull(security_id)]
 ReadSchema: struct<security_id:string,sector:string>
 External engine query: SELECT "security_id","sector" FROM (SELECT * FROM dw.dim_symbol) AS q  WHERE ("security_id" IS NOT NULL)    
 
 (5) BroadcastExchange
-Input [2]: [security_id#2100, sector#2103]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=13169]
+Input [2]: [security_id#70, sector#73]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=3544]
 
 (6) BroadcastQueryStage
-Output [2]: [security_id#2100, sector#2103]
+Output [2]: [security_id#70, sector#73]
 Arguments: 0
 
 (7) BroadcastHashJoin [codegen id : 2]
-Left keys [1]: [security_id#2034]
-Right keys [1]: [security_id#2100]
+Left keys [1]: [security_id#4]
+Right keys [1]: [security_id#70]
 Join type: Inner
 Join condition: None
 
 (8) Project [codegen id : 2]
-Output [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Input [6]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050, security_id#2100, sector#2103]
+Output [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Input [6]: [security_id#4, trading_date#8, volume#14L, run_id#20, security_id#70, sector#73]
 
 (9) HashAggregate [codegen id : 2]
-Input [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [partial_sum(volume#2044L)]
-Aggregate Attributes [1]: [sum#2432L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2433L]
+Input [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [partial_sum(volume#14L)]
+Aggregate Attributes [1]: [sum#402L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum#403L]
 
 (10) Exchange
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2433L]
-Arguments: hashpartitioning(run_id#2050, sector#2103, trading_date#2038, 4), ENSURE_REQUIREMENTS, [plan_id=13223]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#403L]
+Arguments: hashpartitioning(run_id#20, sector#73, trading_date#8, 4), ENSURE_REQUIREMENTS, [plan_id=3598]
 
 (11) ShuffleQueryStage
-Output [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2433L]
+Output [4]: [run_id#20, sector#73, trading_date#8, sum#403L]
 Arguments: 1
 
 (12) AQEShuffleRead
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2433L]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#403L]
 Arguments: coalesced
 
 (13) HashAggregate [codegen id : 3]
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2433L]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [sum(volume#2044L)]
-Aggregate Attributes [1]: [sum(volume#2044L)#2431L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum(volume#2044L)#2431L AS volume#2395L]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#403L]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [sum(volume#14L)]
+Aggregate Attributes [1]: [sum(volume#14L)#401L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum(volume#14L)#401L AS volume#365L]
 
 (14) ResultQueryStage
-Output [4]: [run_id#2050, sector#2103, trading_date#2038, volume#2395L]
+Output [4]: [run_id#20, sector#73, trading_date#8, volume#365L]
 Arguments: 2
 
 (15) Filter
-Input [4]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050]
-Condition : isnotnull(security_id#2034)
+Input [4]: [security_id#4, trading_date#8, volume#14L, run_id#20]
+Condition : isnotnull(security_id#4)
 
 (16) BroadcastExchange
-Input [2]: [security_id#2100, sector#2103]
-Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=13148]
+Input [2]: [security_id#70, sector#73]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=3523]
 
 (17) BroadcastHashJoin
-Left keys [1]: [security_id#2034]
-Right keys [1]: [security_id#2100]
+Left keys [1]: [security_id#4]
+Right keys [1]: [security_id#70]
 Join type: Inner
 Join condition: None
 
 (18) Project
-Output [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Input [6]: [security_id#2034, trading_date#2038, volume#2044L, run_id#2050, security_id#2100, sector#2103]
+Output [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Input [6]: [security_id#4, trading_date#8, volume#14L, run_id#20, security_id#70, sector#73]
 
 (19) HashAggregate
-Input [4]: [trading_date#2038, volume#2044L, run_id#2050, sector#2103]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [partial_sum(volume#2044L)]
-Aggregate Attributes [1]: [sum#2432L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2433L]
+Input [4]: [trading_date#8, volume#14L, run_id#20, sector#73]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [partial_sum(volume#14L)]
+Aggregate Attributes [1]: [sum#402L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum#403L]
 
 (20) Exchange
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2433L]
-Arguments: hashpartitioning(run_id#2050, sector#2103, trading_date#2038, 4), ENSURE_REQUIREMENTS, [plan_id=13153]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#403L]
+Arguments: hashpartitioning(run_id#20, sector#73, trading_date#8, 4), ENSURE_REQUIREMENTS, [plan_id=3528]
 
 (21) HashAggregate
-Input [4]: [run_id#2050, sector#2103, trading_date#2038, sum#2433L]
-Keys [3]: [run_id#2050, sector#2103, trading_date#2038]
-Functions [1]: [sum(volume#2044L)]
-Aggregate Attributes [1]: [sum(volume#2044L)#2431L]
-Results [4]: [run_id#2050, sector#2103, trading_date#2038, sum(volume#2044L)#2431L AS volume#2395L]
+Input [4]: [run_id#20, sector#73, trading_date#8, sum#403L]
+Keys [3]: [run_id#20, sector#73, trading_date#8]
+Functions [1]: [sum(volume#14L)]
+Aggregate Attributes [1]: [sum(volume#14L)#401L]
+Results [4]: [run_id#20, sector#73, trading_date#8, sum(volume#14L)#401L AS volume#365L]
 
 (22) AdaptiveSparkPlan
-Output [4]: [run_id#2050, sector#2103, trading_date#2038, volume#2395L]
+Output [4]: [run_id#20, sector#73, trading_date#8, volume#365L]
 Arguments: isFinalPlan=true
 
 
