@@ -11,6 +11,50 @@ Decision IDs are `M2-T<task>-<n>`, after the task of the M2 roadmap that made th
 keeps them apart from Milestone 1's IDs (`D-T5-3` and so on), which stay in
 [M1's data dictionary](../../M1/docs/data_dictionary.md).
 
+## How to use this dictionary
+
+For table grain (what one row represents), keys, sources and loading behavior, use the
+[warehouse model](warehouse_model.md). Exact warehouse column types, required/nullable fields
+and relationships are defined in [schema.sql](../marketsim_m2/warehouse/schema.sql), with comments
+beside domain-specific fields. The T18/T19 tables below describe all ten analytics outputs;
+[metrics.md](metrics.md) defines each required metric's population, units, time window and null policy.
+The [deliverables guide](deliverables.md) links each requirement to its implementation and evidence.
+Historical decisions remain in task order; T24 supersedes T1's default Spark heap with 1 GB.
+
+### Shared field meanings
+
+| Field or family | Meaning and convention |
+|---|---|
+| `run_id`, `security_id` | Simulation run and stable instrument identity. Ticker spelling is not the company key. `INDEX` is the synthetic index. |
+| `ticker_as_traded` | Ticker on the source record's date, retained across renames. Current attributes live in `dim_symbol`; dated ones in `symbol_version`. |
+| `source_file`, `source_row` | Source filename and zero-based record position (CSV header excluded). End markers do not become market facts. |
+| `bar_id` | Run, stable security and UTC minute joined with `|`; unique accepted minute identity. |
+| `_utc`, `_local`, `trading_date` | UTC instant, New York wall-clock time, and exchange-local date respectively. PostgreSQL local timestamps have no timezone; UTC timestamps are `timestamptz`. |
+| `minute_of_session` | Zero-based position from that date's session opening. The closing boundary is excluded. |
+| `open`, `high`, `low`, `close`, `volume` | Unadjusted supplied prices and share volume. They are not overwritten to match vendor conventions. |
+| `adj_factor`, `adj_close` | Backward split adjustment and close multiplied by that factor. Return calculations use adjusted prices. |
+| `lateness_s`, `quality_flags` | Seconds since the bar's end until receipt; pipe-separated nonfatal flags. Empty text means checked with no flag, not null. |
+| `reject_reason`, `reject_detail`, `raw_payload` | One of the eleven enum reasons, its explanation and the source evidence retained for the rejected record. |
+| Returns and correlations | Returns are natural-log ratios, not percentages. Annualisation, sample eligibility, approximations and empty-result rules are stated per analysis/metric. |
+| `regime`, `regime_ours`, `p_*` | Our market-state label and probabilities. Held-out truth is used only for the recorded metric-12 score, never for fitting the classifier. |
+| `numerator`, `denominator`, `value` | Counts and ratio for rate metrics; not every non-rate metric has these counts. `ALL` means the documented pooled population, not a simple average of runs. |
+
+### Stream and workflow outputs
+
+Exact stream SQL types are in [stream/schema.sql](../marketsim_m2/stream/schema.sql).
+
+| Table/output | Grain and fields | Meaning/null rules |
+|---|---|---|
+| `stream.completed_session` | Key `session_id`; `input_hash`, `results` (JSON), `saved_at` (UTC instant) | All fields required. Recovery identity hashes group/topic/ending offsets, with a mode version for T15. Results preserve the decisions for retry; this is not a table of market observations. |
+| `stream.watermarked_record` | Key (`source_file`, `source_row`); `kind`, `reason`, `record` (JSON) | Latest optional replay. `kind` is accepted/rejected. `reason` is null exactly for accepted records; rejected records require one enum reason. `record` holds the canonical-bar or reject fields above. |
+| `stream.window_5m` | Key (`run_id`, `security_id`, `window_start`); `record` (JSON) | Latest optional replay. JSON contains run/security, ticker, UTC window start/end, OHLC, summed volume and bar count. Start included, end excluded; absent minutes are not filled. |
+| `analytics.required_metrics` | Key (`number`, `metric`, `run_id`, `subject`); `value`, `numerator`, `denominator`, `n` | 385 rows cover twelve metric numbers. Metric-specific unused/undefined values may be null; see [metrics.md](metrics.md). |
+| [workflow_status.json](../output/workflow_status.json) | One latest execution: start time, status, current step when unfinished, completed command/exit-code/duration entries, finish time on success | Operational status, not a data-quality score. A failed stage stops dependent stages; it does not roll back all previously completed stages. |
+
+All three stream tables are separate from baseline `dw` facts. See [streaming.md](streaming.md)
+for Kafka topic names, keyed watermark boundaries, source identities, repeat behavior and restart
+guarantees. A new replay can add Kafka messages while leaving warehouse facts unchanged.
+
 ## Policies kept from Milestone 1
 
 M2 builds on M1's cleaning module, so M1's five required policies still hold unchanged: null (1),
@@ -403,3 +447,14 @@ while still rejecting an incompatible partition/replica layout. A complete-workf
 the race between a successful creation acknowledgement and the following metadata read. The fix
 is in T12's shared topic helper, with a regression test and a passing live round trip; no topic names,
 partition counts, raw inputs or cleaning rules change.
+
+### T25: final documentation and navigation
+
+| ID | Decision | Tag | Why | Option not taken |
+|---|---|---|---|---|
+| M2-T25-1 | Link inherited policies, schema definitions and analysis-specific definitions rather than copying them into competing documents. Add a shared field guide and the newer stream/metric outputs here. | Ours | One authoritative definition per rule, with an entry point that explains how to read it. | Duplicating all SQL definitions and every M1 policy. |
+| M2-T25-2 | Map each roadmap deliverable to its explanation, implementation and saved proof; distinguish batch, normal stream and optional bonus populations. | Ours | Reviewers can find the evidence without confusing different row counts or modes. | A completion claim without traceable artifacts. |
+| M2-T25-3 | Keep dated verification history, identify the latest generated evidence, and explicitly record untested limits and unresolved audit findings. | Ours | A successful supplied-pack run does not prove every broken-input case, unlimited streaming or a clean clone. | Erasing earlier failures or treating documentation as a code fix. |
+
+Documentation checked against the current code and saved results on 23 November 2026. T25 makes
+no production-code, database or service changes. T26's fresh-clone and full-suite work remains pending.

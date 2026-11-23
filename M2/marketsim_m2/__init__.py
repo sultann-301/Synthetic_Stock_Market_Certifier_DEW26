@@ -71,6 +71,8 @@ T23   bonus: rolling correlation without        spark/analyses_df.py (rolling_co
                                                   ../output/window_check.csv, ../docs/spark_validation.md (section T23)
 T24   one-command sequential Docker workflow    workflow.py, ../docker-compose.yml, ../tests/test_workflow.py,
                                                   ../output/workflow_status.json
+T25   documentation and deliverables index      ../docs/deliverables.md, ../docs/data_dictionary.md,
+                                                  ../docs/warehouse_model.md, ../README.md
 """
 from marketsim_m2 import config
 

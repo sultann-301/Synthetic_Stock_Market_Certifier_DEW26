@@ -1,5 +1,9 @@
 # Spark's physical plan for S3, explained (T20)
 
+Evidence note (T25): this explanation retains the original T20 experiment. T24 regenerated the
+linked before/after plans and measurements; execution identifiers and timings can differ from
+examples below. See [workflow verification](../README.md#t24-verification) for the latest run context.
+
 M2 brief, task 5: print the physical plan with `explain()` for one analysis and explain it in a short paragraph:
 what is scanned, how the join is executed, where the shuffles are, and what the skew response changed.
 

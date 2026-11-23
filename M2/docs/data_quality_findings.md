@@ -22,12 +22,13 @@ file or step, then a number) and:
 |---|---|---|---|
 | DOOR-1 | None: the seven batch files have exactly the structure their contracts describe | Nothing quarantined at the door; M1's rules decide every reject | 0 of 4,287,235 records |
 | ZONE-1 | None: every curated table keeps every guarantee of its zone contract, and equals M1's output | Nothing quarantined between zones | 0 of 4,240,455 curated bars |
-| STR-1 | 13 stream elements are cut-off JSON text | `UNPARSEABLE_RECORD` at the door | 13 at the door; final count in T13 |
-| STR-2 | 13 stream bars have the text `"N/A"` as their close | `SCHEMA_VIOLATION` at the door | 13 at the door; final count in T13 |
+| STR-1 | 13 stream elements are cut-off JSON text | `UNPARSEABLE_RECORD` at the door | 13 final rejects in T13 |
+| STR-2 | 13 stream bars have the text `"N/A"` as their close | `SCHEMA_VIOLATION` at the door | 13 final rejects in T13 |
 
-The stream findings are counted by the door's rule on the file itself. Their final counts come in T13,
-when the consumer applies the same rule to each Kafka message, before deduplication, runs, symbols,
-sessions and lateness are checked.
+The original door inspection is retained below as historical evidence. T13 confirmed both counts
+while processing Kafka messages; the complete 142-reject breakdown and T15's separate demonstration
+appear later in this document. Known implementation issues are listed in the
+[review guide](deliverables.md#open-audit-findings--recorded-not-fixed-by-t25).
 
 ## The door (T3)
 

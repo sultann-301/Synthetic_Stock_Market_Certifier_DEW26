@@ -1,5 +1,9 @@
 # Where activity concentrates, and our response in Spark (T16)
 
+Evidence note (T25): this narrative describes the original dated T16 experiment. T24 regenerated
+the linked measurements and plans; execution times and operator identifiers can differ. The latest
+run context is in [workflow verification](../README.md#t24-verification).
+
 Project overview, §3: activity is not evenly spread across symbols and runs; find out where it concentrates
 and respond to it explicitly in Spark. The M2 brief (task 5) asks for "one explicit response to the documented
 skew" in the analyses, and its effect in the plan of one of them (T20).

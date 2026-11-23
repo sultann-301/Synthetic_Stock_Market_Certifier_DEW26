@@ -149,10 +149,19 @@ Rows are those expected from the real pack; the stream (T13) adds to `fact_bar_1
 |---|---|---|---|---|
 | `symbol_daily_stats` | one run, security and trading day: returns and range terms | (`run_id`, `security_id`, `trading_date`) | 10,926 | SQL over `fact_bar_daily` (T10) |
 | `run_daily_market` | one run and trading day: the market as a whole | (`run_id`, `trading_date`) | 369 | SQL over the daily stats and the index's minute bars (T10); `regime_ours` from T17 |
-| `run_certification` | one run and stylized fact: value, threshold, verdict | (`run_id`, `stylized_fact`) | | Spark SQL (T19) |
+| `run_certification` | one run and stylized fact: value, threshold, verdict | (`run_id`, `stylized_fact`) | 15 | Spark SQL (T19) |
 | `data_quality_metrics` | one metric (1 to 4) for one run or for all runs (`ALL`) | (`metric`, `run_id`) | 34 | SQL over the facts (T10); equal to M1's metrics |
 
-The aggregates are rebuilt from the facts on every run (`warehouse/aggregates.sql`), in one transaction.
+T10 rebuilds `symbol_daily_stats`, `run_daily_market` and `data_quality_metrics` in one transaction.
+T19 separately fills `run_certification`; it is not rebuilt by T10.
+
+T17 additionally creates `dw.regime_ours`: 369 rows keyed by (`run_id`, `trading_date`). Its columns
+are `index_log_vol`, `stock_log_vol`, `spread`, `companies`, `herfindahl`, `p_calm`, `p_normal`,
+`p_stressed` and `regime`. The probabilities lie between zero and one; the three regime names are
+`calm`, `normal`, `stressed`. See [the classifier](regime.md) for the evidence and estimation policy.
+The current schema therefore has **17 dw tables**, rather than the original T7 count of 16.
+Spark output tables and their keys are documented in the [data dictionary](data_dictionary.md);
+stream recovery and bonus tables use the separate `stream` schema.
 
 ### Views
 

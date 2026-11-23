@@ -4,6 +4,11 @@ MarketSim Milestone 2: validated contracts at every door, a PostgreSQL warehouse
 session through Kafka, and the Spark analyses that certify each run against the stylized facts.
 Due Friday 27 November 2026, 23:59. Built task by task (T0 to T26); this README grows with each task.
 
+**Status, 23 November:** T0–T25 implemented/documented; T26's clean-clone and full-suite checks
+remain pending. Start with the [deliverables and review guide](docs/deliverables.md) for the
+requirements, notebooks, evidence, data totals and unresolved audit findings. The verification
+log below is historical; later entries supersede earlier pending checks and settings.
+
 ## How M2 builds on M1
 
 M2 reuses Milestone 1 without changing anything inside `M1/`, which is already graded:
@@ -110,19 +115,21 @@ and generated evidence may change. T26 is the separate clean-clone check.
 | `docs/data_quality_findings.md` | What the contracts and the stream find that M1 did not cover. |
 | `data/` | Large tables the pipeline rebuilds, seen by Spark as `/opt/m2/data`. Not committed. |
 
-## Start the stack
+## Start interactive services only
 
 You need Docker Desktop, running, with about 8 GB of memory for Docker. From this `M2` folder:
 
 ```sh
-docker compose up -d --build
+docker compose up -d --build workbench adminer
 docker compose ps
 ```
 
 The first start downloads and builds about 5 GB of images (Spark is the largest) and takes a few
 minutes; later starts take seconds. `postgres`, `kafka` and `spark` should say `healthy`, and
-`adminer` and `workbench` `Up`. `docker compose down` stops everything and keeps the database;
-`docker compose down -v` deletes the database too.
+`adminer` and `workbench` `Up`. This command does not launch the workflow. `docker compose down`
+removes containers and keeps the named PostgreSQL volume; Kafka has no named data volume, so
+removing its container loses its messages and offsets. `docker compose stop`/`start` retain the
+existing containers. `docker compose down -v` deletes the PostgreSQL volume too.
 
 | What | From the laptop | Login |
 |---|---|---|
@@ -227,12 +234,12 @@ using tickers as keys. After delivery is confirmed, it sends the supplied end ma
 partition: **1,816 Kafka messages from 1,814 source entries**. The original source position travels
 in the `source_row` header. A consumer must finish all three partitions, not stop at the first EOS.
 Replay is accelerated without sleeps; timestamps remain unchanged. Re-running appends another
-session, and retry protection does not deduplicate separate executions. T13 adds the processing
-consumer and its deduplication; the curated/rejected topics remain empty until then.
+session, and retry protection does not deduplicate separate executions. The T13 consumer performs
+the cleaning and deduplication and fills the curated/rejected topics when it runs.
 
 [Notebook 03](notebooks/03_stream.ipynb) demonstrates the producer. The optional live test uses
 and deletes a separate temporary topic, never the real stream. Without `T12_KAFKA_TEST=1`, only
-the nine unit tests run and the live test is explicitly skipped.
+the ten producer unit tests run and the live test is explicitly skipped.
 
 ## Check the setup (T0–T1)
 
@@ -827,3 +834,17 @@ benchmarks/plans were refreshed; tiny differences in Spark correlation metrics a
 addition-order differences, within the existing validation tolerances. M1 and T2–T11 production
 code were not edited. The full unit-test suite and clean-clone proof remain for T26; this was a run
 in the existing checkout with the existing PostgreSQL/Kafka state.
+
+## Documentation handoff (T25)
+
+The [deliverables guide](docs/deliverables.md) is the entry point for review: task/requirement links,
+notebook order, evidence, distinct data populations, known limits and the three unresolved audit
+findings. The [data dictionary](docs/data_dictionary.md) now includes a field guide and stream/
+workflow outputs, alongside every task's decision log and the existing analysis/metric definitions.
+The [warehouse model](docs/warehouse_model.md) includes T17's regime table and distinguishes T10's
+summary rebuild from T19's scorecard load. Current run instructions distinguish the full workflow
+from interactive services; historical verification entries remain dated and are not new test claims.
+
+T25 verification on 23 November 2026: documentation and local links checked against the current
+files and saved T24 results. No pipeline, database writes or live tests were run for this task.
+T26 remains pending; the audit findings listed in the guide were documented, not fixed.

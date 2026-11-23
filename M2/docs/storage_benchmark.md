@@ -1,5 +1,10 @@
 # Storage benchmark: the bars as CSV and as partitioned Parquet (T11)
 
+Evidence note (T25): the narrative and tables below retain the original 21 November experiment.
+T24 regenerated the linked CSV and plans on 23 November on macOS/Docker; current timings differ
+from that original Windows/shared-folder measurement. Use the CSV for the latest measurements
+and the [workflow verification](../README.md#t24-verification) for their execution context.
+
 M2 brief, task 2: "Write the curated bar table as partitioned Parquet, benchmark against CSV, query it directly
 from DuckDB, and report size, query time, and what your partition key did to file count."
 
