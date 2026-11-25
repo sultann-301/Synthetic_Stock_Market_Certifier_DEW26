@@ -165,6 +165,7 @@ class TestRunTwice(unittest.TestCase):
                                ("fact_bar_1m", f"source_file = '{load.STREAM_FILE}' AND source_row = {planted_row}"),
                                ("fact_rejected_record", f"source_file = '{load.STREAM_FILE}' AND source_row = {planted_row}")):
                 self.assertEqual(self.count(connection, table, key), 0, f"the planted key is already taken: {key}")
+            connection.rollback()  # the counts above began a read-only transaction (autobegin); end it first (T26)
             transaction = connection.begin()
             try:
                 load.copy_frame(connection, "fact_bar_1m", stream_bar)

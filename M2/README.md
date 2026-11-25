@@ -4,13 +4,12 @@ MarketSim Milestone 2: validated contracts at every door, a PostgreSQL warehouse
 session through Kafka, and the Spark analyses that certify each run against the stylized facts.
 Due Friday 27 November 2026, 23:59. Built task by task (T0 to T26); this README grows with each task.
 
-**Status, 24 November:** T0–T25 implemented/documented. T26 verification was performed but
-sign-off is blocked: the first cold start failed and two T9 tests need correction. **25 November:** both are
-fixed in code (Kafka start-up retry, stream-aware T9 tests; see the fixes section of the report); the cold start must
-be repeated before sign-off. See the
-[clean-clone results](docs/clean_clone.md). Start with the [deliverables and review guide](docs/deliverables.md) for the
-requirements, notebooks, evidence, data totals and unresolved audit findings. The verification
-log below is historical; later entries supersede earlier pending checks and settings.
+**Status, 25 November:** T0–T26 done. A fresh clone runs end to end with `docker compose up --build`, the full
+test suite passes and every notebook runs top to bottom; all ten deliverables are ticked in the
+[final checklist](#final-checks-and-deliverables-t26), with the [clean-clone report](docs/clean_clone.md). Start with the
+[deliverables and review guide](docs/deliverables.md) for the requirements, notebooks, evidence, data totals and the
+three audit findings still open. The verification log below is historical; later entries supersede earlier pending
+checks and settings.
 
 ## How M2 builds on M1
 
@@ -871,3 +870,57 @@ a temporary harness entry-point problem; project tests/libraries were unchanged.
 documentation links checked at the start passed, and five notebooks parsed without executing their
 kernels. See the report for exact failures, method and limitations. T26 sign-off remains blocked;
 the earlier three audit findings also remain open. No production logic or tests were changed.
+
+## Final checks and deliverables (T26)
+
+[Clean-clone report](docs/clean_clone.md) · [structured evidence](docs/evidence/t26_signoff.json)
+
+On 25 November 2026 a fresh clone, on a Docker with no M2 images, containers or volumes, ran
+`docker compose up --build` to `COMPLETE: all 14 workflow stages passed` in 23 min 12 s. All fifteen warehouse tables
+match T24's counts and fingerprints. Every test file ran in a fresh process with the live Kafka tests on: 210 tests,
+all pass, none skipped. All five notebooks ran top to bottom with no error (118 code cells).
+
+The check found three problems a cached, Linux-style setup had hidden, all fixed here:
+
+- **The first build on a new machine failed** (`image ... already exists`): `workbench` and `workflow` built the same
+  image in parallel. Now only `workbench` builds it (M2-T26-6, [docker-compose.yml](docker-compose.yml)).
+- **A Windows clone stopped at stage 12**: Git for Windows checked `regime.py` out with CRLF, so it no longer matched
+  the regime score's recorded fingerprint. `.gitattributes` now checks M2 out with LF on every OS (M2-T26-7).
+- **One rewritten T9 test errored** on a SQLAlchemy transaction it opened by accident; it now ends it first (M2-T26-8).
+
+One run also lost its PostgreSQL connection under memory pressure on a 7.7 GiB Docker. It did not happen again, and
+the 8 GB guidance stands (M2-T26-9).
+
+The ten deliverables of the brief, each checked in this run:
+
+- [x] **Contracts.** Pydantic record checks, Pandera zone checks, one-reason quarantine and a deliberately broken
+  input failing: [contracts](marketsim_m2/contracts/), [failing run](docs/evidence/failing_run.txt),
+  [zone checks](output/zone_checks.csv).
+- [x] **Star schema.** `dim_symbol` with its history table, facts carrying `security_id` and `ticker_as_traded`, and
+  the run-twice test passing: [warehouse model](docs/warehouse_model.md), [schema](marketsim_m2/warehouse/schema.sql),
+  [run-twice test](tests/test_idempotent_load.py).
+- [x] **Spark plan.** `explain()` with scans, join strategy and shuffles, before and after the skew response:
+  [plan explanation](docs/spark_plan.md), [before](docs/evidence/explain_before.txt),
+  [after](docs/evidence/explain_after.txt).
+- [x] **Parquet and DuckDB.** Partitioned Parquet benchmarked against CSV, with DuckDB queries over the files:
+  [storage report](docs/storage_benchmark.md), [benchmark](output/storage_benchmark.csv).
+- [x] **Catalogue.** Every source file catalogued, and the nested runs and events flattened in DuckDB:
+  [catalogue](marketsim_m2/catalog.py), [source catalogue](output/source_catalog.csv),
+  [flattening SQL](marketsim_m2/flatten/).
+- [x] **Streaming.** Producer and consumer, with validation, deduplication, one-reason rejects, offsets committed after
+  the write, and the late-start test: [streaming guide](docs/streaming.md), [stream code](marketsim_m2/stream/),
+  [late start](docs/evidence/late_start.json).
+- [x] **Bonus.** The 60 s watermark with five-minute windows, and a window-function analysis checked without a window:
+  [watermark](docs/streaming.md#t15-optional-watermark-and-five-minute-windows),
+  [delayed record](docs/evidence/watermark.json), [window check](output/window_check.csv).
+- [x] **Ten Spark analyses.** All ten persisted as tables, with a join and a skew response, two validated
+  independently: [runner](marketsim_m2/spark/run.py), [skew](docs/spark_skew.md),
+  [validation](docs/spark_validation.md), [scorecard](docs/certification.md).
+- [x] **Twelve metrics.** All twelve computed, 385 rows: [definitions](docs/metrics.md),
+  [results](output/required_metrics.csv).
+- [x] **Data dictionary.** Every decision of T0 to T26 with its reason: [data dictionary](docs/data_dictionary.md).
+
+Also checked: one command from a clean clone (above), and every member has commits in `M2/`
+(`git shortlog -sn -- M2/`: Daniel 11, Mohamed Albahaey 9, sultann-301 8). Still open: the three
+[audit findings](docs/deliverables.md#open-audit-findings--recorded-not-fixed-by-t25) recorded by T25.
+Left to the team: submit as the course asks, before Friday 27 November, 23:59.

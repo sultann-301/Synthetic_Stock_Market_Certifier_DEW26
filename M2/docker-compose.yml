@@ -21,6 +21,29 @@
 
 name: marketsim_m2
 
+# Shared by the workbench and workflow services: one image, the repository mounted live, and the
+# other services reached by name. Only the workbench builds the image (T26).
+x-python-service: &python-service
+  image: marketsim_m2-workbench:py3.11
+  working_dir: /work/M2
+  environment:
+    # Inside the stack, every service is reached by its name (marketsim_m2/config.py reads these).
+    MARKETSIM_POSTGRES_URL: postgresql+psycopg://${POSTGRES_USER:-marketsim}:${POSTGRES_PASSWORD:-marketsim}@postgres:5432/${POSTGRES_DB:-marketsim}
+    MARKETSIM_KAFKA_BOOTSTRAP: kafka:19092
+    MARKETSIM_SPARK_REMOTE: sc://spark:15002
+    JUPYTER_TOKEN: ${JUPYTER_TOKEN:-marketsim} # a local development default, like the database password
+    PYTHONDONTWRITEBYTECODE: '1'
+  volumes:
+    # The whole repository, live: M2's code, and M1's raw data and module where M2 expects them.
+    - ..:/work
+  depends_on:
+    postgres:
+      condition: service_healthy
+    kafka:
+      condition: service_healthy
+    spark:
+      condition: service_healthy
+
 services:
   postgres:
     image: postgres:17.11
@@ -104,39 +127,24 @@ services:
       retries: 40
       start_period: 20s
 
-  workbench: &python-service
+  workbench:
     # Where all of M2's Python runs: Python 3.11, the pinned packages and JupyterLab (Dockerfile).
     # Notebooks: http://localhost:8888/lab?token=marketsim · scripts and tests:
     #   docker compose exec workbench python -m unittest discover -s tests
-    build: .
-    image: marketsim_m2-workbench:py3.11
-    working_dir: /work/M2
+    <<: *python-service
+    build: . # the only service that builds this image (T26)
     command: jupyter lab --ip=0.0.0.0 --port=8888 --no-browser --allow-root --ServerApp.root_dir=/work
-    environment:
-      # Inside the stack, every service is reached by its name (marketsim_m2/config.py reads these).
-      MARKETSIM_POSTGRES_URL: postgresql+psycopg://${POSTGRES_USER:-marketsim}:${POSTGRES_PASSWORD:-marketsim}@postgres:5432/${POSTGRES_DB:-marketsim}
-      MARKETSIM_KAFKA_BOOTSTRAP: kafka:19092
-      MARKETSIM_SPARK_REMOTE: sc://spark:15002
-      JUPYTER_TOKEN: ${JUPYTER_TOKEN:-marketsim} # a local development default, like the database password
-      PYTHONDONTWRITEBYTECODE: '1'
     ports:
       - '127.0.0.1:${JUPYTER_PORT:-8888}:8888'
-    volumes:
-      # The whole repository, live: M2's code, and M1's raw data and module where M2 expects them.
-      - ..:/work
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-      spark:
-        condition: service_healthy
 
   workflow:
-    # T24: same environment as the workbench, one sequential run after services are ready.
+    # T24: same image and environment as the workbench, one sequential run after services are ready.
+    # T26: it reuses the workbench's image instead of building its own. If both built it, the first
+    # build on a machine without the image exports the same tag twice in parallel and fails
+    # ("image ... already exists").
     <<: *python-service
+    pull_policy: never # built locally by the workbench service, never downloaded
     command: python -m marketsim_m2.workflow
-    ports: []
     restart: 'no'
 
 volumes:

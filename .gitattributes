@@ -9,3 +9,8 @@ M1/data/raw/** -text
 # The pipeline writes the curated CSV outputs with LF line endings on every OS; check them
 # out the same way, so a rerun leaves them unchanged in git.
 M1/output/*.csv text eol=lf
+
+# M2 runs in Linux containers, which write LF. Check M2's text files out with LF on every OS, so
+# a Windows clone holds the same bytes as the recorded regime score's code fingerprint
+# (marketsim_m2/regime.py, T22) and a rerun leaves the generated outputs unchanged (T26).
+M2/** text=auto eol=lf

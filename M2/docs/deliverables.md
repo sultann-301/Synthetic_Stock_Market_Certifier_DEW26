@@ -1,7 +1,8 @@
 # M2 deliverables and review guide (T25)
 
-Status on 24 November 2026: T0–T25 implemented/documented. T26 checks ran, but sign-off is blocked
-by a fresh-start Kafka error and two T9 test issues; see [the results](clean_clone.md).
+Status on 25 November 2026: T0–T26 done. The final clean-clone check passed: one command from a fresh
+clone, the full test suite and every notebook; see [the results](clean_clone.md) and the
+[ticked deliverables](../README.md#final-checks-and-deliverables-t26).
 This index follows the deliverables and grading map in the supplied roadmap;
 it is not a fresh verification of the original course brief, whose detailed task sections were
 missing from that roadmap copy.
@@ -39,7 +40,7 @@ rewrite results. Read their instructions and avoid running them alongside the wo
 | All twelve required metrics, with populations and policies | T22 | [Metric definitions](metrics.md), [implementation](../marketsim_m2/metrics.py) | [385 metric rows](../output/required_metrics.csv), [M1 comparison](../output/required_metrics_vs_m1.csv), [one-time score record](../output/regime_score_record.json) |
 | Updated data dictionary and decisions with reasons | T25 | [Data dictionary](data_dictionary.md), [warehouse model](warehouse_model.md), this index | [Current workflow status](../output/workflow_status.json) and the task-specific evidence above |
 | Optional window-function analysis checked without a window function | T23 | [Window comparison](spark_validation.md), [implementation](../marketsim_m2/spark/window_check.py) | [Comparison result](../output/window_check.csv) |
-| One-command execution; final clean-clone proof | T24, T26 | [Workflow runner](../marketsim_m2/workflow.py), [Docker configuration](../docker-compose.yml) | T24: [two passing runs and failure records](evidence/workflow_rerun.json). T26: [verification performed; sign-off blocked](clean_clone.md). |
+| One-command execution; final clean-clone proof | T24, T26 | [Workflow runner](../marketsim_m2/workflow.py), [Docker configuration](../docker-compose.yml) | T24: [two passing runs and failure records](evidence/workflow_rerun.json). T26: [fresh clone passed, 25 November](clean_clone.md), [evidence](evidence/t26_signoff.json). |
 
 ## Data populations: do not mix these totals
 
@@ -58,8 +59,10 @@ is a separate four-record experiment; its one late rejection is not added to the
 ## Evidence dates and known limits
 
 - T24 passed twice in the existing checkout; fifteen warehouse table counts/fingerprints matched.
-  T26 then tested a fresh clone: the first startup failed, manual continuation passed, and the
-  full suite recorded 202 passes, one failure and one error, with no skips. It is not signed off.
+  T26's first fresh-clone test (24 November) failed at start-up and in two T9 tests. After those fixes, the final
+  check (25 November) found and fixed three more problems, then passed: one command from a fresh clone with all
+  fifteen tables matching T24, and 210 of 210 tests with none skipped. Windows clones now check M2 out with LF,
+  which the recorded regime fingerprint needs.
 - Narrative benchmark/plan reports describe their dated experiments. The workflow regenerates the
   linked CSVs and plans, so latest timings and operator identifiers may differ. Data checks and
   stated numerical tolerances determine correctness, not identical timings or byte-identical plans.

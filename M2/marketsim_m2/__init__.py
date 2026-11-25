@@ -76,7 +76,9 @@ T25   documentation and deliverables index      ../docs/deliverables.md, ../docs
 T26   clean-clone/full-suite verification        ../docs/clean_clone.md, ../docs/evidence/t26_verification.json;
       fixes (25 Nov): Kafka start-up retry       stream/consumer.py (retry_until_ready), ../tests/test_kafka_readiness.py,
       and stream-aware T9 tests                   ../tests/test_idempotent_load.py
-      (sign-off blocked; see recorded results)
+      final checks (25 Nov): one image build,    ../docker-compose.yml, ../../.gitattributes (M2/** eol=lf),
+      LF checkout, T9 test transaction            ../tests/test_idempotent_load.py, ../docs/evidence/t26_signoff.json,
+      (clean clone passed)                        ../README.md (deliverables checklist)
 """
 from marketsim_m2 import config
 
