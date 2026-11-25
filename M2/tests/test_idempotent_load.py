@@ -7,6 +7,10 @@ tests are skipped. The dimensions are rebuilt from the raw files, as in test_dim
 Loading the real warehouse is its intended state, so those loads are committed. Every deliberately
 wrong load is either refused by PostgreSQL and undone, or runs in a transaction the test rolls back.
 The real loads take about a minute each, so this is the suite's slow file (about 3 minutes).
+
+The warehouse may already hold the stream's rows (T13: 1,671 bars and 142 rejects after the T24 workflow).
+A batch load must keep them, so the counts here are of the batch's own slice of each fact, and the stream rows
+already present are measured, not assumed to be none (T26, decision M2-T26-5).
 """
 import functools
 import unittest
@@ -88,14 +92,23 @@ class TestRunTwice(unittest.TestCase):
     def tearDownClass(cls):
         cls.engine.dispose()
 
+    @staticmethod
+    def count(connection, table, where="TRUE") -> int:
+        return connection.exec_driver_sql(f"SELECT count(*) FROM {load.SCHEMA}.{table} WHERE {where}").scalar()
+
+    def batch_counts(self, connection) -> dict:
+        """Rows inside the batch's slice of each fact (load.FACT_SLICES); the stream's rows are outside it."""
+        return {table: self.count(connection, table, load.FACT_SLICES[table]) for table in EXPECTED_ROWS}
+
     def test_loading_twice_changes_nothing(self):
         """The brief's test: load again, and every table's row count and checksum stay the same."""
         before = load.snapshot(self.engine)
         dimensions = load.load_dimensions(self.engine, self.dimensions)
         facts = load.load_facts(self.engine, self.facts).set_index("table")
         after = load.snapshot(self.engine)
-        self.assertEqual(after, before)  # all 16 tables: (rows, checksum)
-        self.assertEqual({table: after[table][0] for table in EXPECTED_ROWS}, EXPECTED_ROWS)
+        self.assertEqual(after, before)  # all 16 tables: (rows, checksum), the stream's rows included
+        with self.engine.connect() as connection:
+            self.assertEqual(self.batch_counts(connection), EXPECTED_ROWS)  # the batch's own rows
         self.assertEqual(int(dimensions["inserted"].sum() + dimensions["updated"].sum()), 0)
         self.assertEqual(facts["replaced"].to_dict(), EXPECTED_ROWS)  # every fact row was really rewritten
         self.assertEqual(facts["inserted"].to_dict(), EXPECTED_ROWS)
@@ -124,36 +137,54 @@ class TestRunTwice(unittest.TestCase):
                 self.assertEqual(load.snapshot(self.engine), before)
 
     def test_the_batch_replaces_only_its_own_slice(self):
-        """A stream row (T13) survives a batch load; a batch row no longer in the source leaves."""
+        """A stream row (T13) survives a batch load; a batch row no longer in the source leaves.
+
+        The planted stream rows use keys the real stream can never have: 15:59 on 1 July (the replay covers
+        9:30 to 10:30) and source row 999,999 (stream_bars.json has 1,814 elements). Stream rows already in the
+        warehouse are counted first, and must survive too.
+        """
         template = self.facts["fact_bar_1m"].iloc[[0]].reset_index(drop=True)
+        planted_row = 999_999
         stream_bar = template.assign(
-            bar_id=pd.array(["RUN-2025A|INDEX|2025-07-01T13:30:00Z"], dtype="string"),
-            source_file=pd.array([load.STREAM_FILE], dtype="string"), source_row=0,
-            bar_start_local=pd.Timestamp("2025-07-01 09:30", tz="America/New_York"),
-            bar_start_utc=pd.Timestamp("2025-07-01 13:30", tz="UTC"),
-            trading_date=pd.Timestamp("2025-07-01"), minute_of_session=0,
-            received_at_utc=pd.Timestamp("2025-07-01 13:31:02", tz="UTC").as_unit("ms"))
+            bar_id=pd.array(["RUN-2025A|INDEX|2025-07-01T19:59:00Z"], dtype="string"),
+            source_file=pd.array([load.STREAM_FILE], dtype="string"), source_row=planted_row,
+            security_id=pd.array(["INDEX"], dtype="string"), run_id=pd.array(["RUN-2025A"], dtype="string"),
+            ticker_as_traded=pd.array(["INDEX"], dtype="string"),
+            bar_start_local=pd.Timestamp("2025-07-01 15:59", tz="America/New_York"),
+            bar_start_utc=pd.Timestamp("2025-07-01 19:59", tz="UTC"),
+            trading_date=pd.Timestamp("2025-07-01"), minute_of_session=389,
+            received_at_utc=pd.Timestamp("2025-07-01 20:00:02", tz="UTC").as_unit("ms"))
         stream_reject = self.facts["fact_rejected_record"].iloc[[0]].reset_index(drop=True).assign(
-            source_file=pd.array([load.STREAM_FILE], dtype="string"), source_row=7)
+            source_file=pd.array([load.STREAM_FILE], dtype="string"), source_row=planted_row)
         fewer_bars = self.facts["fact_bar_1m"].head(1_000)
+        outside = {table: f"NOT ({load.FACT_SLICES[table]})" for table in ("fact_bar_1m", "fact_rejected_record")}
         with self.engine.connect() as connection:
+            total_before = self.count(connection, "fact_bar_1m")
+            stream_before = {table: self.count(connection, table, where) for table, where in outside.items()}
+            for table, key in (("fact_bar_1m", f"bar_id = '{stream_bar['bar_id'][0]}'"),
+                               ("fact_bar_1m", f"source_file = '{load.STREAM_FILE}' AND source_row = {planted_row}"),
+                               ("fact_rejected_record", f"source_file = '{load.STREAM_FILE}' AND source_row = {planted_row}")):
+                self.assertEqual(self.count(connection, table, key), 0, f"the planted key is already taken: {key}")
             transaction = connection.begin()
             try:
                 load.copy_frame(connection, "fact_bar_1m", stream_bar)
                 load.copy_frame(connection, "fact_rejected_record", stream_reject)
                 report = load.load_facts(connection, dict(self.facts, fact_bar_1m=fewer_bars)).set_index("table")
-                self.assertEqual(report.loc["fact_bar_1m", "kept_outside_slice"], 1)
-                self.assertEqual(report.loc["fact_rejected_record", "kept_outside_slice"], 1)
-                count = connection.exec_driver_sql("SELECT count(*) FROM dw.fact_bar_1m").scalar()
-                self.assertEqual(count, 1_000 + 1)  # the source's 1,000 bars and the stream's one
+                self.assertEqual(report.loc["fact_bar_1m", "kept_outside_slice"], stream_before["fact_bar_1m"] + 1)
+                self.assertEqual(report.loc["fact_rejected_record", "kept_outside_slice"],
+                                 stream_before["fact_rejected_record"] + 1)
+                # the source's 1,000 bars, the stream's bars already there, and the planted one
+                self.assertEqual(self.count(connection, "fact_bar_1m"), 1_000 + stream_before["fact_bar_1m"] + 1)
                 kept = connection.execute(sa.text("SELECT source_file, source_row FROM dw.fact_bar_1m "
                                                   "WHERE bar_id = :bar"), {"bar": stream_bar["bar_id"][0]}).one()
-                self.assertEqual(tuple(kept), (load.STREAM_FILE, 0))
+                self.assertEqual(tuple(kept), (load.STREAM_FILE, planted_row))
+                self.assertEqual(self.count(connection, "fact_bar_1m", outside["fact_bar_1m"]),
+                                 stream_before["fact_bar_1m"] + 1)  # every earlier stream bar survived
             finally:
                 transaction.rollback()
         with self.engine.connect() as connection:
-            self.assertEqual(connection.exec_driver_sql("SELECT count(*) FROM dw.fact_bar_1m").scalar(),
-                             EXPECTED_ROWS["fact_bar_1m"])  # rolled back: the real warehouse again
+            self.assertEqual(self.count(connection, "fact_bar_1m"), total_before)  # rolled back: the real warehouse again
+            self.assertEqual(self.count(connection, "fact_bar_1m", outside["fact_bar_1m"]), stream_before["fact_bar_1m"])
 
 
 if __name__ == "__main__":

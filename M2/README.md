@@ -5,7 +5,9 @@ session through Kafka, and the Spark analyses that certify each run against the 
 Due Friday 27 November 2026, 23:59. Built task by task (T0 to T26); this README grows with each task.
 
 **Status, 24 November:** T0–T25 implemented/documented. T26 verification was performed but
-sign-off is blocked: the first cold start failed and two T9 tests need correction. See the
+sign-off is blocked: the first cold start failed and two T9 tests need correction. **25 November:** both are
+fixed in code (Kafka start-up retry, stream-aware T9 tests; see the fixes section of the report); the cold start must
+be repeated before sign-off. See the
 [clean-clone results](docs/clean_clone.md). Start with the [deliverables and review guide](docs/deliverables.md) for the
 requirements, notebooks, evidence, data totals and unresolved audit findings. The verification
 log below is historical; later entries supersede earlier pending checks and settings.

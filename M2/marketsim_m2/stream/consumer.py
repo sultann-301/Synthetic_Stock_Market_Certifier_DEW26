@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import sys
 import time
 
 import sqlalchemy as sa
@@ -14,6 +15,45 @@ from .cleaning import SOURCE, clean_replay, output_records
 from .topics import RAW_TOPIC, CURATED_TOPIC, REJECTED_TOPIC, PARTITIONS, ensure_topics
 
 GROUP = "marketsim-t13"
+
+# T26: a brand-new broker creates its internal topics (__consumer_offsets, __transaction_state) on the first group
+# or transactional request, and answers "not coordinator" until they are loaded. The health check only proves the
+# broker answers, so the first consumer on a fresh stack can arrive too early. These calls are retried for a bounded
+# time on exactly those "not ready yet" answers; any other error still stops the run at once (decision M2-T26-4).
+COORDINATOR_WAIT_S = 60
+
+
+def _not_ready_codes() -> set:
+    from confluent_kafka import KafkaError
+
+    return {KafkaError.NOT_COORDINATOR, KafkaError.COORDINATOR_LOAD_IN_PROGRESS, KafkaError.COORDINATOR_NOT_AVAILABLE}
+
+
+def retry_until_ready(call, what: str, wait_s: float = COORDINATOR_WAIT_S, sleep=time.sleep, clock=time.monotonic):
+    """call(), retried with growing pauses (0.5 s, 1 s, 2 s ... at most 8 s) while Kafka's coordinator is not ready.
+
+    Only NOT_COORDINATOR, COORDINATOR_LOAD_IN_PROGRESS and COORDINATOR_NOT_AVAILABLE are retried, and only until
+    wait_s has passed; a fatal error, any other error, or the deadline raises the error as it came. Offsets are
+    never reset or skipped: the call is simply asked again.
+    """
+    from confluent_kafka import KafkaException
+
+    deadline = clock() + wait_s
+    pause, attempt = 0.5, 0
+    while True:
+        try:
+            return call()
+        except KafkaException as error:
+            kafka_error = error.args[0] if error.args else None
+            code = kafka_error.code() if hasattr(kafka_error, "code") else None
+            fatal = bool(kafka_error.fatal()) if hasattr(kafka_error, "fatal") else False
+            if fatal or code not in _not_ready_codes() or clock() + pause > deadline:
+                raise
+            attempt += 1
+            print(f"Kafka is not ready for {what} ({kafka_error.name()}): asking again in {pause:g} s "
+                  f"(attempt {attempt})", file=sys.stderr, flush=True)
+            sleep(pause)
+            pause = min(pause * 2, 8.0)
 
 
 def collect(consumer, topic=RAW_TOPIC, idle_timeout=30, max_messages=10000, watermark=None):
@@ -174,12 +214,14 @@ def run(group=None, topic=RAW_TOPIC, idle_timeout=30, watermark=False):
                 consumer = Consumer({"bootstrap.servers": KAFKA_BOOTSTRAP, "group.id": group,
                                      "enable.auto.commit": False, "enable.auto.offset.store": False,
                                      "isolation.level": "read_committed", "allow.auto.create.topics": False})
-                committed = consumer.committed([TopicPartition(topic, p) for p in range(PARTITIONS)], timeout=30)
+                partitions = [TopicPartition(topic, p) for p in range(PARTITIONS)]
+                committed = retry_until_ready(lambda: consumer.committed(partitions, timeout=30),
+                                              f"group {group}'s committed offsets")
                 consumer.assign([TopicPartition(topic, p.partition, p.offset if p.offset >= 0 else OFFSET_BEGINNING)
                                  for p in committed])
                 producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP,
                                      "transactional.id": f"marketsim-t13-{group}", "transaction.timeout.ms": 60000})
-                producer.init_transactions(30)
+                retry_until_ready(lambda: producer.init_transactions(30), f"transactional producer {group}")
                 session = collect(consumer, topic, idle_timeout, watermark=clock)
                 if session is None:
                     return {"status": "no new replay"}
