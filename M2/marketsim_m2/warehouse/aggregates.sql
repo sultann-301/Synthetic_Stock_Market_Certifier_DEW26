@@ -10,6 +10,11 @@
 -- returns are empty, never 0 (M1's null policy). Only the batch's bars count (source_file =
 -- 'bars_1m.parquet') and only the days of each run's window; the stream is counted after T13.
 
+-- step: clear an earlier rebuild's temporary tables
+-- A temporary table lives until the transaction ends, so a second rebuild in the same transaction (the
+-- run-twice demonstration) first drops the tables the first one left behind.
+DROP TABLE IF EXISTS kept_regimes, received_bars;
+
 -- step: set aside our regime labels
 -- T17 writes regime_ours into run_daily_market; a rebuild must not wipe it.
 CREATE TEMP TABLE kept_regimes ON COMMIT DROP AS

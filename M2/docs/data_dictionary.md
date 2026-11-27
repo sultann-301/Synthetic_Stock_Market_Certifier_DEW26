@@ -89,6 +89,7 @@ The catalogue holds path, format, size, SHA-256, record count/unit, ingestion ti
 | Dated attributes, T7-2/6; T8-3 | `dim_symbol` uses the latest cleaned version; history remains as delivered and `symbol_version` materializes M1's dated lookup. VALX is currently Technology, but pre-May rows join its earlier Energy version. This avoids repeating history reconstruction in SQL. |
 | Denormalisation, T7-3/5 | Facts retain `ticker_as_traded` and minute bars retain UTC/local time for direct interpretation. The daily vendor verdict shares the daily bar's grain. Company name, sector and shares remain in dimensions to avoid update anomalies. |
 | Provenance, T7-7/8 | Every stored source filename references the catalogue. Reject `run_id` has no foreign key because unknown runs must be retained. Structural keys/links live in PostgreSQL; detailed value rules live in Pandera. |
+| Rejected-record identity, T3-5 | Unlike the other four facts, `fact_rejected_record` carries no `security_id` or `ticker_as_traded`: it keeps M1's reject columns, with `ticker` exactly as received and the whole record in `raw_payload`. A reject's identity is often the very thing that is wrong (an unlisted ticker, an unknown run, an empty or unparseable field), so resolving it at load time would either fail or invent an identity, and a normalised ticker would hide what was delivered. Where the received ticker does resolve on its date, S4 joins it to `security_id` (`analytics.completeness_and_rejects`) and keeps the unresolvable ones as their own rows. |
 | Calendar, T8-1/5/6 | Build dates/minutes from the supplied calendar. Trading-day numbers skip holidays. Bands give the last 30 minutes priority, then open, then 12:00–13:29 midday. The early close therefore has a different close band; the normal-day intraday analysis excludes it to avoid mixing close with midday. |
 
 For example, SEC017's February fact retains ORBT, its current dimension says ORBX, and history
@@ -135,7 +136,9 @@ The enum order is `DUPLICATE_BAR`, `UNKNOWN_SYMBOL`, `UNKNOWN_RUN`, `MALFORMED_T
 `LATE_BEYOND_WATERMARK`, `UNPARSEABLE_RECORD`, `SCHEMA_VIOLATION`.
 Cross-record decisions are not made by an isolated Pydantic model.
 Broken copies are generated from raw files into ignored `data/`; real inputs are never edited.
-The latest second demonstration was killed rather than reaching its intended diagnostic.
+The evidence wrapper accepts a demonstration only when the run exits 1 with the contract message
+that should stop it (the door's missing `close`; curated freshness naming the planted row), and
+itself exits 1 otherwise, so an out-of-memory kill can no longer pass as a demonstration.
 
 ## Flattening and catalogue
 
@@ -171,7 +174,9 @@ host-shared and container-local disks. Quote empty CSV flags and disable quoted-
 so empty text survives. Write one folder with one `COPY` to retain sorting and stable file counts;
 DuckDB's partition writer otherwise split folders and lost ordering. Choose by-run zstd for few
 files, useful run pruning and much smaller size than CSV. Rebuild ignored lake files from curated
-data; the full workflow separately runs the benchmark. Replacement atomicity remains an open issue.
+data; the full workflow separately runs the benchmark. The pipeline writes the new lake beside the
+current one, checks its fingerprint there, and only then swaps it in, so an interrupted or wrong write
+leaves the previous lake intact.
 
 ## Streaming choices
 
@@ -189,7 +194,7 @@ M2 task 4; choices T12–T15 and T26-4. [Producer](../marketsim_m2/stream/produc
 | Upsert baseline facts and exact output journal in one database transaction, then publish Kafka outputs and offsets transactionally. Output readers use `read_committed`. | Recovery after database commit reuses identical saved decisions, without claiming an atomic commit across both systems. |
 | Advisory lock, stable transactional identity, explicit partition assignment, group `marketsim-t13`. | One local consumer avoids concurrent writers racing over the same finite replay. |
 | Journal identity includes group/topic/ending offsets and input hash; retain it for recovery. New replays preserve source-keyed facts but append Kafka outputs. | A retry and a deliberate replay differ. Do not delete topics/reset offsets under a saved journal. |
-| Fresh partitions explicitly seek beginning; restarts use committed positions. Late-start proof uses temporary topics/group, acknowledged producer completion and source-row/offset assertions. | Retained messages are consumed without relying on `auto_offset_reset`; test resources do not reset production progress. |
+| `auto.offset.reset = earliest`: a group with no committed offset starts at the beginning; restarts resume from committed positions. The late-start proof measures both settings on a finished topic, then runs the real consumer, using temporary topics/groups, acknowledged producer completion and source-row/offset assertions. | Kafka's default, `latest`, would read nothing when the consumer starts after the producer has finished; `earliest` reads every retained message. Test resources do not reset production progress. |
 | Retry only coordinator-not-ready errors with 0.5-second exponential backoff capped at 8 seconds, for at most 60 seconds; wait up to 30 seconds for topic metadata. | Broker health/creation acknowledgements do not prove immediate coordinator/metadata readiness. Permanent/fatal errors still halt. |
 
 ### Watermark and windows

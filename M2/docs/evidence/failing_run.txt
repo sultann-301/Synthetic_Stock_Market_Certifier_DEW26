@@ -15,14 +15,14 @@ Planted in data/broken_pack (source_row is the record's 0-based position in its 
 $ python -m marketsim_m2.pipeline --raw-dir data/broken_pack_structure
 stage catalog:
             source_file  format  size_bytes  row_count matches_delivery      ingested_at_utc
-            symbols.csv     csv        1944         31             None 2026-11-27T14:40:45Z
-     symbol_history.csv     csv         194          3             None 2026-11-27T14:40:45Z
-  exchange_calendar.csv     csv        6025        129             None 2026-11-27T14:40:45Z
-          sim_runs.json    json        5583          4             None 2026-11-27T14:40:45Z
-        bars_1m.parquet parquet    50247854    4276175             None 2026-11-27T14:40:45Z
-       vendor_daily.csv     csv      643576      10831             None 2026-11-27T14:40:45Z
-            events.json    json       13737         62             None 2026-11-27T14:40:45Z
-  catalog: 7 files, 50,918,913 bytes hashed in 0.1 s
+            symbols.csv     csv        1944         31             None 2026-11-27T17:04:30Z
+     symbol_history.csv     csv         194          3             None 2026-11-27T17:04:30Z
+  exchange_calendar.csv     csv        6025        129             None 2026-11-27T17:04:30Z
+          sim_runs.json    json        5583          4             None 2026-11-27T17:04:30Z
+        bars_1m.parquet parquet    50247854    4276175             None 2026-11-27T17:04:30Z
+       vendor_daily.csv     csv      643576      10831             None 2026-11-27T17:04:30Z
+            events.json    json       13737         62             None 2026-11-27T17:04:30Z
+  catalog: 7 files, 50,918,913 bytes hashed in 0.5 s
 stage door:
   exchange_calendar.csv         129 records         129 passed       0 quarantined     0.0 s
   symbols.csv                    31 records          31 passed       0 quarantined     0.0 s
@@ -31,7 +31,7 @@ stage door:
   events.json                    62 records          62 passed       0 quarantined     0.0 s
   vendor_daily.csv           10,831 records      10,831 passed       0 quarantined     0.1 s
 STOPPED by a contract: bars_1m.parquet: its columns and types differ from Dataset Description §3.5: [('close', 'double')]
-exit code 1
+exit code 1: failed as intended
 
 ====================================================================================================
 2. One problem for each layer of the contracts
@@ -39,14 +39,14 @@ exit code 1
 $ python -m marketsim_m2.pipeline --raw-dir data/broken_pack
 stage catalog:
             source_file  format  size_bytes  row_count matches_delivery      ingested_at_utc
-            symbols.csv     csv        1944         31             None 2026-11-27T14:40:46Z
-     symbol_history.csv     csv         194          3             None 2026-11-27T14:40:46Z
-  exchange_calendar.csv     csv        6025        129             None 2026-11-27T14:40:46Z
-          sim_runs.json    json        5583          4             None 2026-11-27T14:40:46Z
-        bars_1m.parquet parquet    58067757    4276175             None 2026-11-27T14:40:46Z
-       vendor_daily.csv     csv      643569      10831             None 2026-11-27T14:40:46Z
-            events.json    json       13737         62             None 2026-11-27T14:40:46Z
-  catalog: 7 files, 58,738,809 bytes hashed in 0.1 s
+            symbols.csv     csv        1944         31             None 2026-11-27T17:04:32Z
+     symbol_history.csv     csv         194          3             None 2026-11-27T17:04:32Z
+  exchange_calendar.csv     csv        6025        129             None 2026-11-27T17:04:32Z
+          sim_runs.json    json        5583          4             None 2026-11-27T17:04:32Z
+        bars_1m.parquet parquet    58067757    4276175             None 2026-11-27T17:04:32Z
+       vendor_daily.csv     csv      643569      10831             None 2026-11-27T17:04:32Z
+            events.json    json       13737         62             None 2026-11-27T17:04:32Z
+  catalog: 7 files, 58,738,809 bytes hashed in 0.7 s
 stage door:
   exchange_calendar.csv         129 records         129 passed       0 quarantined     0.0 s
   symbols.csv                    31 records          31 passed       0 quarantined     0.0 s
@@ -54,15 +54,15 @@ stage door:
   sim_runs.json                   4 records           4 passed       0 quarantined     0.0 s
   events.json                    62 records          62 passed       0 quarantined     0.0 s
   vendor_daily.csv           10,831 records      10,830 passed       1 quarantined     0.1 s
-  bars_1m.parquet         4,276,175 records   4,276,175 passed       0 quarantined    18.2 s
-  door: 4,287,235 records checked, 1 quarantined in 18.3 s
+  bars_1m.parquet         4,276,175 records   4,276,175 passed       0 quarantined    27.1 s
+  door: 4,287,235 records checked, 1 quarantined in 27.4 s
   every file's record count equals the catalogue's
 stage flatten:
-  sim_runs 3 rows, events 62 rows, symbol_history 3 rows (0.1 s)
+  sim_runs 3 rows, events 62 rows, symbol_history 3 rows (0.2 s)
 stage curate:
-  raw bars: 4,276,175 rows match §3.5 (1 s)
-  M1's cleaning: 4,240,452 bars accepted, 35,723 rejected: OUTSIDE_SESSION 16,764, DUPLICATE_BAR 14,913, INVALID_OHLC 1,273, MISSING_REQUIRED_FIELD 850, INVALID_NUMERIC_RANGE 847, MALFORMED_TIMESTAMP 425, UNKNOWN_SYMBOL 393, UNKNOWN_RUN 261 (30 s)
+  raw bars: 4,276,175 rows match §3.5 (2 s)
+  M1's cleaning: 4,240,452 bars accepted, 35,723 rejected: OUTSIDE_SESSION 16,764, DUPLICATE_BAR 14,913, INVALID_OHLC 1,273, MISSING_REQUIRED_FIELD 850, INVALID_NUMERIC_RANGE 847, MALFORMED_TIMESTAMP 425, UNKNOWN_SYMBOL 393, UNKNOWN_RUN 261 (52 s)
 STOPPED by a contract: curated bars broke its contract (0 failing rows, 1 table rule(s)):
   freshness: False (each run's newest bar on its window's last day, and none received after the run was exported)
   freshness: RUN-2025C: 1 bar(s) received after the run was exported at 2025-07-02 06:00 UTC, the first RUN-2025C|SEC002|2025-03-04T17:50:00Z (source_row 2920589) at 2025-07-05 12:00 UTC
-exit code 1
+exit code 1: failed as intended

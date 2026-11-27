@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import time
 import unittest
 from unittest.mock import patch
 import uuid
@@ -29,7 +30,7 @@ class LateStartTests(unittest.TestCase):
         topics = (raw, good, bad)
         ensure_topics(topics)
         db, reader, session_id = worker.engine(), None, None
-        report = {}
+        report, probes = {}, []
         try:
             producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP, "enable.idempotence": True})
             sent = replay(producer, topic=raw)
@@ -45,8 +46,35 @@ class LateStartTests(unittest.TestCase):
             partitions = [TopicPartition(raw, p) for p in range(3)]
             before = {p.partition: p.offset for p in reader.committed(partitions, timeout=10)}
             self.assertTrue(all(offset < 0 for offset in before.values()))
-            retained = ends(raw)
+            retained, settle = ends(raw), time.monotonic() + 15
+            while sum(retained.values()) < 1816 and time.monotonic() < settle:  # under load, a partition's last
+                time.sleep(0.5)                                                  # marker can show a moment late
+                retained = ends(raw)
             self.assertEqual(sum(retained.values()), 1816)
+
+            def fresh_group_reads(reset):
+                """Messages a brand-new group reads from the finished topic when it subscribes normally, so
+                that Kafka's auto.offset.reset alone decides where a group without committed offsets starts."""
+                group = f"{prefix}-{reset}"
+                probe = Consumer({"bootstrap.servers": KAFKA_BOOTSTRAP, "group.id": group,
+                                  "auto.offset.reset": reset, "enable.auto.commit": False})
+                probes.append(group)
+                try:
+                    probe.subscribe([raw])
+                    seen, quiet_until = 0, time.monotonic() + 10
+                    while time.monotonic() < quiet_until:
+                        message = probe.poll(0.5)
+                        if message is not None and not message.error():
+                            seen += 1
+                            quiet_until = time.monotonic() + 3  # keep reading while messages keep arriving
+                    return seen
+                finally:
+                    probe.close()
+
+            # What auto_offset_reset does when the consumer starts after the producer has finished: with
+            # earliest a new group reads everything retained; with latest (Kafka's default) it reads nothing.
+            reset_reads = {reset: fresh_group_reads(reset) for reset in ("earliest", "latest")}
+            self.assertEqual(reset_reads, {"earliest": 1816, "latest": 0})
             session_id = hashlib.sha256(json.dumps([prefix, raw, sorted(retained.items())]).encode()).hexdigest()
             started = datetime.now(timezone.utc).isoformat()
             self.assertGreaterEqual(started, finished)
@@ -67,7 +95,6 @@ class LateStartTests(unittest.TestCase):
 
             # Read only committed outputs, including the rejects, rather than trusting the summary.
             reader.assign([TopicPartition(t, p, OFFSET_BEGINNING) for t in (good, bad) for p in range(3)])
-            import time
             deadline = time.monotonic() + 15
             counts, positions = {good: 0, bad: 0}, set()
             while sum(counts.values()) < 1813 and time.monotonic() < deadline:
@@ -86,6 +113,13 @@ class LateStartTests(unittest.TestCase):
                 "producer_completed_before_consumer": True,
                 "source_records": sent["source_records"], "kafka_messages_retained": sum(retained.values()),
                 "fresh_group_offsets": before, "retained_end_offsets": retained,
+                "auto_offset_reset": {
+                    "new_group_reads_with_earliest": reset_reads["earliest"],
+                    "new_group_reads_with_latest": reset_reads["latest"],
+                    "meaning": "a group with no committed offsets starts where auto.offset.reset says: earliest "
+                               "reads every retained message, latest (Kafka's default) only messages sent after it "
+                               "joins, so none after a finished replay. The T13 consumer therefore uses earliest.",
+                },
                 "committed_offsets_after_first_run": committed,
                 "accepted_read_back": counts[good], "rejected_read_back": counts[bad],
                 "all_source_rows_accounted_for": True, "restart": second,
@@ -98,9 +132,14 @@ class LateStartTests(unittest.TestCase):
             admin = AdminClient({"bootstrap.servers": KAFKA_BOOTSTRAP})
             for future in admin.delete_topics(list(topics)).values():
                 future.result(30)
-            if reader is not None:
-                for future in admin.delete_consumer_groups([prefix]).values():
-                    future.result(30)
+            groups = ([prefix] if reader is not None else []) + probes
+            if groups:
+                for group, future in admin.delete_consumer_groups(groups).items():
+                    try:
+                        future.result(30)
+                    except Exception as error:  # a group that never committed an offset may not exist: nothing to clean
+                        if "GROUP_ID_NOT_FOUND" not in str(error):
+                            raise
             if session_id:
                 with db.begin() as connection:
                     if connection.execute(sa.text("SELECT to_regclass('stream.completed_session')")).scalar():

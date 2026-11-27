@@ -1,6 +1,6 @@
 {
-  "producer_finished_utc": "2026-11-27T13:49:10.466298+00:00",
-  "consumer_started_utc": "2026-11-27T13:49:10.533940+00:00",
+  "producer_finished_utc": "2026-11-27T17:13:43.716142+00:00",
+  "consumer_started_utc": "2026-11-27T17:13:56.994859+00:00",
   "producer_completed_before_consumer": true,
   "source_records": 1814,
   "kafka_messages_retained": 1816,
@@ -13,6 +13,11 @@
     "0": 782,
     "1": 481,
     "2": 553
+  },
+  "auto_offset_reset": {
+    "new_group_reads_with_earliest": 1816,
+    "new_group_reads_with_latest": 0,
+    "meaning": "a group with no committed offsets starts where auto.offset.reset says: earliest reads every retained message, latest (Kafka's default) only messages sent after it joins, so none after a finished replay. The T13 consumer therefore uses earliest."
   },
   "committed_offsets_after_first_run": {
     "0": 782,

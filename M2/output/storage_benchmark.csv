@@ -1,13 +1,13 @@
 disk,layout,description,folders,files,size_mb,rows,same_rows_as_curated,write_s,q1_one_run_s,q2_one_month_s,q3_one_ticker_s,q4_full_scan_s,q1_files_read
-shared folder (M2/data),csv,"CSV, one file",1,1,902.6,4240455,True,4.0,0.995,0.917,0.963,0.963,
-shared folder (M2/data),parquet_one_file_snappy,"Parquet one file, snappy",1,1,181.7,4240455,True,4.5,0.047,0.022,0.015,0.037,1
-shared folder (M2/data),parquet_one_file_zstd,"Parquet one file, zstd",1,1,84.6,4240455,True,2.1,0.04,0.02,0.015,0.044,1
-shared folder (M2/data),parquet_by_run,"Parquet by run_id, zstd",3,3,84.7,4240455,True,3.7,0.039,0.025,0.013,0.043,1
-shared folder (M2/data),parquet_by_run_month,"Parquet by run_id and trading_month, zstd",18,18,84.8,4240455,True,6.8,0.062,0.032,0.048,0.068,6
-shared folder (M2/data),parquet_by_run_day,"Parquet by run_id and trading_date, zstd",369,369,82.1,4240455,True,8.9,0.297,0.229,0.32,0.354,123
-container disk (/tmp),csv,"CSV, one file",1,1,902.6,4240455,True,2.9,0.728,0.644,0.576,0.645,
-container disk (/tmp),parquet_one_file_snappy,"Parquet one file, snappy",1,1,181.7,4240455,True,2.3,0.05,0.016,0.008,0.028,1
-container disk (/tmp),parquet_one_file_zstd,"Parquet one file, zstd",1,1,84.6,4240455,True,2.2,0.04,0.024,0.008,0.039,1
-container disk (/tmp),parquet_by_run,"Parquet by run_id, zstd",3,3,84.7,4240455,True,3.3,0.031,0.015,0.008,0.025,1
-container disk (/tmp),parquet_by_run_month,"Parquet by run_id and trading_month, zstd",18,18,84.8,4240455,True,4.3,0.034,0.01,0.011,0.03,6
-container disk (/tmp),parquet_by_run_day,"Parquet by run_id and trading_date, zstd",369,369,82.1,4240455,True,6.8,0.051,0.021,0.046,0.054,123
+shared folder (M2/data),csv,"CSV, one file",1,1,902.6,4240455,True,8.4,4.645,4.756,4.784,4.563,
+shared folder (M2/data),parquet_one_file_snappy,"Parquet one file, snappy",1,1,181.7,4240455,True,4.4,0.286,0.084,0.068,0.082,1
+shared folder (M2/data),parquet_one_file_zstd,"Parquet one file, zstd",1,1,84.6,4240455,True,4.4,0.258,0.106,0.068,0.076,1
+shared folder (M2/data),parquet_by_run,"Parquet by run_id, zstd",3,3,84.7,4240455,True,5.4,0.118,0.108,0.095,0.124,1
+shared folder (M2/data),parquet_by_run_month,"Parquet by run_id and trading_month, zstd",18,18,84.8,4240455,True,7.2,0.309,0.182,0.358,0.326,6
+shared folder (M2/data),parquet_by_run_day,"Parquet by run_id and trading_date, zstd",369,369,82.1,4240455,True,21.6,3.677,3.341,5.242,4.415,123
+container disk (/tmp),csv,"CSV, one file",1,1,902.6,4240455,True,4.4,0.505,0.468,0.418,0.388,
+container disk (/tmp),parquet_one_file_snappy,"Parquet one file, snappy",1,1,181.7,4240455,True,2.9,0.032,0.012,0.01,0.024,1
+container disk (/tmp),parquet_one_file_zstd,"Parquet one file, zstd",1,1,84.6,4240455,True,3.0,0.027,0.011,0.009,0.021,1
+container disk (/tmp),parquet_by_run,"Parquet by run_id, zstd",3,3,84.7,4240455,True,3.8,0.029,0.012,0.009,0.021,1
+container disk (/tmp),parquet_by_run_month,"Parquet by run_id and trading_month, zstd",18,18,84.8,4240455,True,5.1,0.026,0.01,0.01,0.02,6
+container disk (/tmp),parquet_by_run_day,"Parquet by run_id and trading_date, zstd",369,369,82.1,4240455,True,8.9,0.039,0.021,0.047,0.05,123

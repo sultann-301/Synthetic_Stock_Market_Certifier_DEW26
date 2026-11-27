@@ -1,2 +1,2 @@
 rows,rows_window,rows_self_join,days_differ,correlations_window,correlations_self_join,empty_differ,largest_difference,outside_tolerance,empty_short_frames,pairs,window_seconds,window_rows_shuffled,self_join_seconds,self_join_rows_shuffled,persisted_rows,persisted_correlations,tolerance,agree
-144480,144480,144480,0,119742,119742,0,7.77156e-16,0,24738,1302,0.993,165416,1.449,330831,144480,119742,1e-09,True
+144480,144480,144480,0,119742,119742,0,7.77156e-16,0,24738,1302,1.229,165416,1.603,330830,144480,119742,1e-09,True

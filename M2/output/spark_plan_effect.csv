@@ -1,3 +1,3 @@
 variant,broadcast_response,planned_sort_merge_joins,planned_broadcast_hash_joins,planned_exchanges,planned_sorts,planned_broadcast_exchanges,shuffles,rows_shuffled,bytes_shuffled,largest_shuffle_rows,largest_shuffle_size_in_memory,largest_shuffle_min_med_max_per_task,median_seconds,min_seconds,max_seconds,timed_runs,joins_run
-before,False,14,0,31,24,0,14,72223,1324221,10932,854.1 KiB,25.0 KiB / 123.8 KiB / 148.5 KiB,0.907,0.736,1.319,5,BroadcastHashJoin x14
-after,True,2,12,15,8,12,9,71387,1313382,10932,854.1 KiB,25.0 KiB / 123.8 KiB / 148.5 KiB,0.724,0.613,1.148,5,BroadcastHashJoin x14
+before,False,14,0,31,24,0,14,72232,1325655,10941,854.8 KiB,12.5 KiB / 49.5 KiB / 74.3 KiB,1.059,0.944,1.33,5,BroadcastHashJoin x14
+after,True,2,12,15,8,12,9,71396,1316864,10941,854.8 KiB,12.5 KiB / 49.5 KiB / 74.3 KiB,0.817,0.713,1.219,5,BroadcastHashJoin x14

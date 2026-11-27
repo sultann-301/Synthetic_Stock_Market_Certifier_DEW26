@@ -188,7 +188,7 @@ def publish(producer, consumer, results, ends, topic=RAW_TOPIC, watermark=False)
 
 
 def run(group=None, topic=RAW_TOPIC, idle_timeout=30, watermark=False):
-    from confluent_kafka import Consumer, Producer, TopicPartition, OFFSET_BEGINNING
+    from confluent_kafka import Consumer, Producer, TopicPartition
 
     group = group or ("marketsim-t15" if watermark else GROUP)
     ensure_topics()
@@ -211,14 +211,19 @@ def run(group=None, topic=RAW_TOPIC, idle_timeout=30, watermark=False):
                     if not connection.execute(sa.text("SELECT count(*) FROM dw.source_file_catalog "
                                                        "WHERE source_file=:source"), {"source": SOURCE}).scalar():
                         raise RuntimeError("Run T8's dimension/catalogue load before T13")
+                # auto.offset.reset decides where a group without committed offsets starts: earliest, so a
+                # consumer started after the producer finished still reads every retained message (Kafka's
+                # default, latest, would read none of them; tests/test_late_start.py shows both).
                 consumer = Consumer({"bootstrap.servers": KAFKA_BOOTSTRAP, "group.id": group,
+                                     "auto.offset.reset": "earliest",
                                      "enable.auto.commit": False, "enable.auto.offset.store": False,
                                      "isolation.level": "read_committed", "allow.auto.create.topics": False})
                 partitions = [TopicPartition(topic, p) for p in range(PARTITIONS)]
                 committed = retry_until_ready(lambda: consumer.committed(partitions, timeout=30),
                                               f"group {group}'s committed offsets")
-                consumer.assign([TopicPartition(topic, p.partition, p.offset if p.offset >= 0 else OFFSET_BEGINNING)
-                                 for p in committed])
+                # A committed offset resumes the group; a partition without one (offset -1001, "invalid")
+                # starts where auto.offset.reset says.
+                consumer.assign([TopicPartition(topic, p.partition, p.offset) for p in committed])
                 producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP,
                                      "transactional.id": f"marketsim-t13-{group}", "transaction.timeout.ms": 60000})
                 retry_until_ready(lambda: producer.init_transactions(30), f"transactional producer {group}")

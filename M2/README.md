@@ -54,31 +54,24 @@ user/password/database `marketsim`. Spark UI: [localhost:4041](http://localhost:
 
 ## Verification
 
-The latest [targeted verification](docs/evidence/fixes_2_3.json) passes dimensions, facts/zone 3
-and aggregates with validation before commit, preserving all 17 warehouse tables' counts/checksums.
-Metrics were regenerated: **388 CSV/database rows**, including three new company volume ratios;
-the original 385 agree within 1e-12. All **33 focused tests pass, none skipped**, including injected
-rollback failures and independent DuckDB volume checks. Notebook examples use the same transactions;
-stale affected outputs were cleared. The full workflow and complete notebooks were not rerun.
+Final verification, **27 November 2026**, on a Windows laptop with Docker Desktop:
 
-On **27 November 2026**, all fourteen stage commands returned 0 in 490.5 seconds. The
-[read-back review](docs/evidence/results_review_2026-11-27.json) confirms 385 metric rows and the
-refreshed scorecard. The original broken-input freshness test exited `-9`; a subsequent
-[rerun with 8 GB](docs/evidence/broken_input_rerun.json) verifies both intended contract failures,
-each with exit 1 and its expected diagnostic. The wrapper still needs automatic result checks.
-Fixed pacing was subsequently verified in
-[20 focused tests](docs/evidence/replay_pacing.json), including an isolated live Kafka replay.
-The subsequent [Kafka-only rerun](docs/evidence/kafka_rerun.json) passed all three stream/proof stages
-with unchanged warehouse checksums. See
-[open findings](docs/data_quality_findings.md#open-implementation-findings).
+| Check | Result |
+|---|---|
+| Fresh `git clone`, empty database, `docker compose up --build` | All fourteen stages passed (exit 0) in 16 min 51 s. The metrics it regenerated equal the committed ones; only Spark's parallel summation order moves the 17th significant digit of a few averages, inside the documented 1e-12. |
+| Final workflow with the last fixes (EVIDENCE-1, FILES-1, OFFSET-1) | All fourteen stages passed in 17 min 33 s; [stage status](output/workflow_status.json). Both broken inputs stopped "as intended"; 28 of 28 independent Spark checks pass. |
+| Every test, with the live Kafka flags `T12_KAFKA_TEST` … `T15_KAFKA_TEST` | **224 tests pass, none skipped** (about 7 minutes). |
+| Every notebook, top to bottom, with the whole stack running | All five execute: 118 code cells, no errors. |
 
-The separate **25 November** [clean-clone evidence](docs/evidence/t26_signoff.json) records
-210 passing tests, none skipped, and all five notebooks executed (118 code cells). Those checks
-were not rerun by the latest workflow. Earlier attempts remain in
-[verification evidence](docs/evidence/t26_verification.json).
+Memory: the workflow peaks below 5 GB and runs in 8 GB of Docker memory. Notebook 02's warehouse
+section holds the 4.2 million bars in pandas (about 6.2 GB) next to Spark and Kafka, so give Docker
+about 10 GB to run every notebook with the whole stack, or stop Spark and Kafka first
+(`docker compose stop spark kafka`) when Docker has 8 GB. Earlier verification records remain in
+[docs/evidence](docs/evidence/), for example the 25 November [clean-clone sign-off](docs/evidence/t26_signoff.json).
 
-For demonstrations, open notebooks `00_setup` through `04_spark` in order. They execute code and
-can send replays or replace results. To run the default test suite in the workbench:
+For demonstrations, open notebooks `00_setup` through `04_spark` in order (see the memory note
+above for notebook 02). They execute code and can send replays or replace results. To run the
+default test suite in the workbench:
 
 ```sh
 docker compose exec workbench python -m unittest discover -s tests

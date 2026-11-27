@@ -213,6 +213,9 @@ def upsert(connection, table: str, frame: pd.DataFrame, key: list) -> dict:
     assert not unknown, f"{table} has no columns {sorted(unknown)}"
     stage = f"stage_{table}"
     names = ", ".join(columns)
+    # A staging table lives until the transaction ends, so a second load in the same transaction (the
+    # notebook's run-twice demonstration) first drops the one the first load left behind.
+    connection.execute(sa.text(f"DROP TABLE IF EXISTS {stage}"))
     connection.execute(sa.text(f"CREATE TEMP TABLE {stage} (LIKE {SCHEMA}.{table}) ON COMMIT DROP"))
     raw = connection.connection.driver_connection  # the psycopg connection under SQLAlchemy
     with raw.cursor() as cursor:
@@ -450,6 +453,7 @@ def replace_slice(connection, table: str, frame: pd.DataFrame) -> dict:
     where = FACT_SLICES[table]
     started = perf_counter()
     replaced = connection.exec_driver_sql(f"SELECT count(*) FROM {SCHEMA}.{table} WHERE {where}").scalar()
+    connection.exec_driver_sql(f"DROP TABLE IF EXISTS kept_{table}")  # left by an earlier load in this transaction
     kept = connection.exec_driver_sql(f"CREATE TEMP TABLE kept_{table} ON COMMIT DROP AS "
                                       f"SELECT * FROM {SCHEMA}.{table} WHERE NOT ({where})").rowcount
     connection.exec_driver_sql(f"TRUNCATE {SCHEMA}.{table}")

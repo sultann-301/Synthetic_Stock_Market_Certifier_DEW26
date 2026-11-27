@@ -108,6 +108,22 @@ def build_rows_pack(folder: Path = ROWS_PACK) -> pd.DataFrame:
     return planted
 
 
+def expected_stops(planted: pd.DataFrame) -> dict:
+    """What each demonstration must print to count as shown: the contract that stops it, in its own words."""
+    late = planted[planted["expected"].str.contains("freshness")].iloc[0]
+    return {
+        STRUCTURE_PACK: ["STOPPED by a contract: bars_1m.parquet", "('close', 'double')"],
+        ROWS_PACK: ["STOPPED by a contract: curated bars broke its contract", "freshness",
+                    f"{late['run_id']}", f"source_row {int(late['source_row'])}"],
+    }
+
+
+def problems(code: int, printed: str, needed: list) -> list:
+    """Why a demonstration did not fail as intended: [] when it exited 1 with every expected message."""
+    found = [] if code == 1 else [f"exit code {code}, not 1"]
+    return found + [f"missing: {text}" for text in needed if text not in printed]
+
+
 def run_pipeline(folder: Path) -> tuple:
     """The pipeline on one raw folder, as a separate process: (exit code, everything it printed)."""
     command = [sys.executable, "-m", "marketsim_m2.pipeline", "--raw-dir", str(folder.relative_to(config.M2_DIR))]
@@ -130,14 +146,22 @@ def main(argv=None) -> int:
                 "Both copies are built from the real files by `python -m marketsim_m2.broken_pack`.", "",
                 "Planted in data/broken_pack (source_row is the record's 0-based position in its file):",
                 planted[["source_row", "change", "expected"]].to_string(index=False)]
+    needed = expected_stops(planted)
+    failed = []
     for title, folder in [("1. A file broken as a whole: bars_1m.parquet without its close column", STRUCTURE_PACK),
                           ("2. One problem for each layer of the contracts", ROWS_PACK)]:
         code, printed = run_pipeline(folder)
-        sections += ["", "=" * 100, title, "=" * 100, printed, f"exit code {code}"]
-        print(f"{folder.name}: exit code {code}")
+        wrong = problems(code, printed, needed[folder])
+        verdict = "failed as intended" if not wrong else "NOT as intended: " + "; ".join(wrong)
+        sections += ["", "=" * 100, title, "=" * 100, printed, f"exit code {code}: {verdict}"]
+        print(f"{folder.name}: exit code {code}: {verdict}")
+        failed += [f"{folder.name}: {reason}" for reason in wrong]
     EVIDENCE.parent.mkdir(parents=True, exist_ok=True)
     EVIDENCE.write_text("\n".join(sections) + "\n", encoding="utf-8", newline="\n")
     print(f"saved {EVIDENCE.relative_to(config.M2_DIR)}")
+    if failed:  # the evidence is saved either way, but a demonstration that did not fail as intended fails here
+        print("the broken inputs were not stopped as intended: " + "; ".join(failed), file=sys.stderr)
+        return 1
     return 0
 
 

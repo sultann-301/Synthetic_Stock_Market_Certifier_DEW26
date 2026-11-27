@@ -124,7 +124,10 @@ class TestPartitionsAndTheResponse(SparkCase):
         ours = measured.loc["explicit broadcast (our response)"]
         self.assertGreaterEqual(default["rows_shuffled"], session.BAR_ROWS)  # every bar moved, then broadcast
         self.assertEqual(ours["join_run"], "BroadcastHashJoin")
-        self.assertLess(ours["rows_shuffled"], 10_000)  # only the partial daily sums move
+        # Only the partial daily sums move: one per group in each reading task, so the count depends on how many
+        # tasks the machine's cores give (5,593 on one laptop, 10,392 on another), but is always a tiny share of
+        # the 4.2 million bars the default shuffles.
+        self.assertLess(ours["rows_shuffled"], default["rows_shuffled"] / 100)
         self.assertEqual(measured.loc["adaptive execution off", "join_run"], "SortMergeJoin")
         self.assertIn("Initial Plan", plans)
         self.assertEqual(self.spark.conf.get("spark.sql.adaptive.enabled"), "true")  # settings put back

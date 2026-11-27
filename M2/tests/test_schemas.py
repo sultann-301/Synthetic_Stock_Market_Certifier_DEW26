@@ -147,6 +147,17 @@ class TestCurateStage(unittest.TestCase):
         self.assertEqual(len(plants), 4)
         self.assertTrue(plants["source_row"].is_unique)
 
+    def test_the_evidence_wrapper_checks_how_each_run_failed(self):
+        """EVIDENCE-1: a demonstration counts only with exit code 1 and the contract that stopped it."""
+        needed = broken_pack.expected_stops(broken_pack.planted_rows())[broken_pack.ROWS_PACK]
+        stopped = ("STOPPED by a contract: curated bars broke its contract (0 failing rows, 1 table rule(s)):\n"
+                   "  freshness: RUN-2025C: 1 bar(s) received after the run was exported, "
+                   "the first RUN-2025C|SEC002|2025-03-04T17:50:00Z (source_row 2920589)")
+        self.assertEqual(broken_pack.problems(1, stopped, needed), [])
+        self.assertEqual(broken_pack.problems(0, stopped, needed), ["exit code 0, not 1"])
+        self.assertTrue(broken_pack.problems(-9, "Killed", needed))  # out of memory is not a demonstration
+        self.assertIn("missing: freshness", broken_pack.problems(1, "STOPPED by a contract: something else", needed))
+
 
 if __name__ == "__main__":
     unittest.main()

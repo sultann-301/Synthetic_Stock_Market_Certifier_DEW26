@@ -278,19 +278,35 @@ def benchmark(root: Path = BENCHMARK_DIR, source: Path = CURATED_BARS) -> tuple:
 
 
 def write_lake(source: Path = CURATED_BARS, destination: Path = LAKE_BARS) -> dict:
-    """The pipeline's copy for Spark: the chosen layout, checked against the curated rows."""
+    """The pipeline's copy for Spark: the chosen layout, checked against the curated rows.
+
+    FILES-1: the new lake is written beside the current one (`canonical_bars.new`), checked there, and only
+    then swapped into place, so an interrupted or wrong write leaves the previous lake as it was.
+    """
     item = layout(CHOSEN)
     connection = connect()
     started = perf_counter()
     root = destination.parent
-    staged = Layout(destination.name, item.format, item.partition_by, item.compression)
+    staged = Layout(destination.name + ".new", item.format, item.partition_by, item.compression)
     write(staged, root, source, connection)
     expected = fingerprint(connection, f"({lake_select(source)})")
     held = fingerprint(connection, scan(staged, root))
     stored = files(staged, root)
-    return {"layout": item.name, "path": destination, "files": len(stored),
-            "size_mb": round(sum(p.stat().st_size for p in stored) / 1e6, 1), "rows": held[0],
-            "same_rows_as_curated": held == expected, "seconds": round(perf_counter() - started, 1)}
+    connection.close()
+    result = {"layout": item.name, "path": destination, "files": len(stored),
+              "size_mb": round(sum(p.stat().st_size for p in stored) / 1e6, 1), "rows": held[0],
+              "same_rows_as_curated": held == expected}
+    new, old = root / staged.name, root / (destination.name + ".old")
+    if held != expected:  # keep the current lake; the caller stops the pipeline
+        shutil.rmtree(new, ignore_errors=True)
+    else:
+        shutil.rmtree(old, ignore_errors=True)
+        if destination.exists():
+            destination.rename(old)
+        new.rename(destination)
+        shutil.rmtree(old, ignore_errors=True)
+    result["seconds"] = round(perf_counter() - started, 1)
+    return result
 
 
 def main(argv=None) -> int:

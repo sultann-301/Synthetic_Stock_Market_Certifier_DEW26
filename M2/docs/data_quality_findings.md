@@ -46,19 +46,12 @@ its cutoff, as one `LATE_BEYOND_WATERMARK`. Its three accepted bars produce wind
 | COMMIT-1 | Final warehouse comparisons ran after committing the writes. | Dimensions, facts/zone 3 and aggregate comparisons now run inside their stage's write transaction. Injected late failures roll back; all three real-data stages pass. [Tests/evidence](evidence/fixes_2_3.json). | All 17 warehouse tables retain their counts/checksums, including stream records |
 | VOLUME-1 | Metric 10 reported the price ratio without an explicit volume ratio. | Add mean company volume per bar, open/close divided by midday, excluding INDEX and early-close days. Independent DuckDB calculation verifies all three ratios. [Policies/results](metrics.md). | Three new metric rows; original 385 agree within 1e-12; CSV/database now hold 388 |
 
+| EVIDENCE-1 | The broken-input [wrapper](../marketsim_m2/broken_pack.py) returned 0 whatever its two pipeline runs did; an earlier out-of-memory kill (`-9`, [investigation](evidence/oom_investigation.json)) could have passed as a demonstration. | The wrapper now requires each run to exit 1 with the contract message that should stop it (the door's missing `close`; the freshness rule naming the planted row) and exits 1 otherwise; the verdict is written into [failing_run.txt](evidence/failing_run.txt). A regression test covers exit 0, `-9` and a wrong message. | Two demonstrations; production data unchanged |
+| FILES-1 | The [lake writer](../marketsim_m2/storage.py) deleted the current lake before writing its replacement, so an interruption could leave Spark an incomplete lake. | The new lake is written beside the current one (`canonical_bars.new`), its fingerprint checked there, and only then swapped into place; a failed check keeps the current lake. | Three lake files; raw inputs allow rebuilding either way |
+| OFFSET-1 | The consumer started new groups by seeking to the beginning itself, so `auto.offset.reset` played no part, and the late-start evidence could not say what it did (M2 task 4 asks for that). | The consumer sets `auto.offset.reset = earliest` and lets it place a new group; the late-start test also starts two fresh groups on the finished topic: `earliest` reads all 1,816 retained messages, `latest` (Kafka's default) none. | Same records consumed as before: 1,671 accepted, 142 rejected |
+| TESTS-1 | Two tests failed in the full suite on a Windows host: the late-start test read the topic's end offsets an instant after the replay (1,815 of 1,816 visible under load), and the skew test required fewer than 10,000 shuffled rows while this machine's task count gave 10,392 (5,593 on a macOS laptop). | The late-start test waits up to 15 s for the offsets to settle, and its clean-up tolerates a consumer group that never existed; the skew test checks the claim itself, that the broadcast shuffles under 1% of the default's rows. | Tests only; results unchanged |
+
 ## Open implementation findings
 
-| ID | Evidence and detection | Required correction | Impact |
-|---|---|---|---|
-| EVIDENCE-1 | The [8 GB rerun](evidence/broken_input_rerun.json) verifies both children exit 1 with their expected structure/freshness diagnostics; the earlier [OOM](evidence/oom_investigation.json) is historical. The [wrapper](../marketsim_m2/broken_pack.py) still returns 0 regardless. | Make the wrapper enforce each expected child exit and diagnostic automatically. | Both demonstrations are complete; an unexpected future child failure could still be reported as wrapper success. Production data and metrics are unchanged |
-| FILES-1 | [Parquet writer](../marketsim_m2/storage.py) removes old generated files before writing replacements. | Validate a temporary replacement before switching it into place. | Interruption can leave incomplete generated data; raw inputs allow rebuilding |
-
-After the focused pacing test, the [Kafka-only rerun](evidence/kafka_rerun.json) passed the paced
-replay with both consumers, late-start proof and watermark proof (seven proof tests, none skipped).
-Both modes retain 1,671 accepted/142 rejected records; the optional mode has 360 windows.
-Minute, reject and daily fact counts/checksums were unchanged by that rerun. The later warehouse
-and metric fixes were verified separately in [focused evidence](evidence/fixes_2_3.json), with
-updated notebook examples and cleared stale outputs. The original full-workflow status is retained;
-the full workflow, full suite and complete notebooks were not rerun for these fixes.
-Earlier focused fix tests and the 25 November full verification are distinct from the latest run;
-see the [verification summary](../README.md#verification).
+None. The final verification of 27 November (fresh clone, final workflow, all 224 tests, all five
+notebooks) is summarised in the [README](../README.md#verification).
