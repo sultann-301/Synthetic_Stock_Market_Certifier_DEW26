@@ -63,8 +63,10 @@ stale affected outputs were cleared. The full workflow and complete notebooks we
 
 On **27 November 2026**, all fourteen stage commands returned 0 in 490.5 seconds. The
 [read-back review](docs/evidence/results_review_2026-11-27.json) confirms 385 metric rows and the
-refreshed scorecard. A child in the broken-input demonstration exited `-9` despite its wrapper's
-success; its freshness proof remains incomplete. Fixed pacing was subsequently verified in
+refreshed scorecard. The original broken-input freshness test exited `-9`; a subsequent
+[rerun with 8 GB](docs/evidence/broken_input_rerun.json) verifies both intended contract failures,
+each with exit 1 and its expected diagnostic. The wrapper still needs automatic result checks.
+Fixed pacing was subsequently verified in
 [20 focused tests](docs/evidence/replay_pacing.json), including an isolated live Kafka replay.
 The subsequent [Kafka-only rerun](docs/evidence/kafka_rerun.json) passed all three stream/proof stages
 with unchanged warehouse checksums. See

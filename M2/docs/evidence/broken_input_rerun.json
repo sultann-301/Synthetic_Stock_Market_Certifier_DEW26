@@ -1,0 +1,63 @@
+{
+  "started_at_utc": "2026-11-27T14:40:37.458370+00:00",
+  "finished_at_utc": "2026-11-27T14:41:46.395201+00:00",
+  "command": "python -m marketsim_m2.broken_pack --evidence",
+  "docker_memory_allocation_mib": 8192,
+  "engine_reported_memory_bytes": 8322904064,
+  "cases": [
+    {
+      "case": "structure",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "expected_contract_diagnostic_found": true,
+      "passed": true,
+      "contract_diagnostic": [
+        "STOPPED by a contract: bars_1m.parquet: its columns and types differ from Dataset Description \u00a73.5: [('close', 'double')]"
+      ]
+    },
+    {
+      "case": "freshness",
+      "exit_code": 1,
+      "expected_exit_code": 1,
+      "expected_contract_diagnostic_found": true,
+      "passed": true,
+      "contract_diagnostic": [
+        "STOPPED by a contract: curated bars broke its contract (0 failing rows, 1 table rule(s)):",
+        "  freshness: RUN-2025C: 1 bar(s) received after the run was exported at 2025-07-02 06:00 UTC, the first RUN-2025C|SEC002|2025-03-04T17:50:00Z (source_row 2920589) at 2025-07-05 12:00 UTC"
+      ]
+    }
+  ],
+  "wrapper_exit_code": 0,
+  "independent_validation": "Require exit 1 and the expected contract diagnostic for each child; do not rely on the wrapper exit.",
+  "warehouse_unchanged": true,
+  "production_output_files_unchanged": true,
+  "output_sha256": {
+    "curated_vs_m1.csv": "976cde760795022a256c44503f22e181244e85bdac6e5f541b0e28ff6205fa42",
+    "door_report.csv": "b637d6d68dedf7649941d1bda3afd3011306d0663054148496c6415203a52b06",
+    "flatten_vs_m1.csv": "eee3083826f51ea0559e2dc99bb693b93d6311fd330782ae73e5df2630bf5875",
+    "metrics_vs_m1.csv": "7d85838c5f27991826cc431c1c62d43c576390de0ec038430ca09aaf73f94dc1",
+    "regime_checks.csv": "e3b4f1ff7c54b80faa4a8d02243e5566c58da08fb94fc90e36fbf22f54e8a200",
+    "regime_confusion.csv": "59c4d503f6992334d4848a8abfb8a6be07300fb20bbe2eea848a9407846bb9a2",
+    "regime_ours.csv": "89a9ad20231347f216f5cb1008da596f562a87a17da4bd068586d63b7ff73691",
+    "regime_score.csv": "c70cd9bd553775ef8cdabf8401cac8818ab8880b14b00732e9aa234f09143390",
+    "regime_score_record.json": "f0b16352ef64d7624e9df6c637f4176a7f8e3a76bd2109c163fc179bd002cafd",
+    "required_metrics.csv": "1d7a84772cf92eca546c60ea10daab1c43b957b7a25edb14e2e777793d6982cf",
+    "required_metrics_vs_m1.csv": "5dc516cce1b354bed170010db00d8c987fc2ff6aa0165f829a59246e9fd4dcfa",
+    "source_catalog.csv": "ff03bcd0c4df101b8b2f7844ff3d91d0aa2437765ca5ea7e63b6cc9b9eaa5bfd",
+    "spark_plan_effect.csv": "a2c0c5cee3095448302375005f0e40b6a120ffb9a7eae0bd3d0eab942a491d83",
+    "spark_skew_concentration.csv": "3291160d65eacadc1591c1841b3582dfc182b67160ad1673179241c0d95079ee",
+    "spark_skew_partitions.csv": "7ba4c55e0af4cd1c3b93a8495f8cff7819e247a5c6946dc28c56175ff01c29d7",
+    "spark_skew_response.csv": "a548e1bf4e7ce1df9eed63df52039363e7ac22f699a169791254a4ebbc1bd2e9",
+    "spark_validation.csv": "604ff443e5945735956898f7920148a2235fa459ab8499269acb4e3756c0259c",
+    "spark_validation_sample.csv": "bd1f6ed4edcb5d2bd39fa3609316bb5fd9c1e3ca48f326690c7a07aadc756d01",
+    "storage_benchmark.csv": "5f6fd39ed774a5d75aebc3b7dd8c6197d838535f0937ee1864cb8bcb5c990292",
+    "warehouse_checks.csv": "3dd3e2342e3dde32854728c7b9d156ed55d7c833eb514fbece448857e0a06d3f",
+    "window_check.csv": "a3c628ad833377d3e0e1afe3b8e9a4c03ebb600f7256f913800a1f46361e658f",
+    "workflow_status.json": "45d7f37aa86b100c07ee3747a731cd882d105a6b058509c497e8fbb7ed8cbe35",
+    "zone_checks.csv": "393edaf4396101d94af7fae3430982cc5a90de1c355235b3df0468a41f9c7990"
+  },
+  "failure_log_sha256": "81ddc515882b3f4acee139669127017e2cc5e82de9b972f35c494e8c4d63a5a1",
+  "seconds": 68.94,
+  "scope": "Broken-input demonstration only; full workflow, Kafka replay, notebooks and test suite not rerun. Wrapper source unchanged.",
+  "passed": true
+}

@@ -77,5 +77,14 @@
       "rejects": 35865
     },
     "broken_input_demonstration_rerun": false
+  },
+  "subsequent_demonstration_rerun": {
+    "finished_at_utc": "2026-11-27T14:41:46.395201+00:00",
+    "evidence": "broken_input_rerun.json",
+    "both_expected_contract_failures_verified": true,
+    "structure_exit_code": 1,
+    "freshness_exit_code": 1,
+    "warehouse_and_production_outputs_unchanged": true,
+    "wrapper_source_unchanged": true
   }
 }

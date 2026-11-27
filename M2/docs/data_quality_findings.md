@@ -50,7 +50,7 @@ its cutoff, as one `LATE_BEYOND_WATERMARK`. Its three accepted bars produce wind
 
 | ID | Evidence and detection | Required correction | Impact |
 |---|---|---|---|
-| EVIDENCE-1 | [Failure log](evidence/failing_run.txt): structure test exits 1 correctly; freshness test exits `-9` during curation. [Docker inspection](evidence/oom_investigation.json) confirms `OOMKilled: true`; allocation was about 6 GB at diagnosis and is now raised to 8 GB. [Wrapper](../marketsim_m2/broken_pack.py) returns 0 regardless. | Validate each expected exit/diagnostic and rerun the freshness demonstration with the increased memory. | Memory setting applied; one demonstration still awaits a completed rerun; no extra production rejects |
+| EVIDENCE-1 | The [8 GB rerun](evidence/broken_input_rerun.json) verifies both children exit 1 with their expected structure/freshness diagnostics; the earlier [OOM](evidence/oom_investigation.json) is historical. The [wrapper](../marketsim_m2/broken_pack.py) still returns 0 regardless. | Make the wrapper enforce each expected child exit and diagnostic automatically. | Both demonstrations are complete; an unexpected future child failure could still be reported as wrapper success. Production data and metrics are unchanged |
 | FILES-1 | [Parquet writer](../marketsim_m2/storage.py) removes old generated files before writing replacements. | Validate a temporary replacement before switching it into place. | Interruption can leave incomplete generated data; raw inputs allow rebuilding |
 
 After the focused pacing test, the [Kafka-only rerun](evidence/kafka_rerun.json) passed the paced

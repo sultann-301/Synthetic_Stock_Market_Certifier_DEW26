@@ -8,8 +8,8 @@ with the original 385 unchanged within 1e-12. [Fix evidence](evidence/fixes_2_3.
 The earlier full workflow completed fourteen top-level commands in **8 minutes 10.5 seconds**;
 its [result review](evidence/results_review_2026-11-27.json) records **28 independent Spark checks**
 passing and certification of **4/5 for RUN-2025A, 3/5 for RUN-2025B, and 4/5 for RUN-2025C**.
-The freshness-failure demonstration remains incomplete. Fixed pacing was verified separately
-below. Remaining issues are in the [findings](data_quality_findings.md).
+Both deliberate input failures are now verified by the [8 GB rerun](evidence/broken_input_rerun.json).
+Fixed pacing was verified separately below. Remaining issues are in the [findings](data_quality_findings.md).
 
 ## Pipeline and contracts
 
@@ -39,13 +39,13 @@ preservation of existing stream rows.
 The pipeline now performs dimension read-back, fact/zone validation and aggregate/M1 comparisons
 inside each stage's write transaction. Regression tests inject late failures and verify rollback.
 
-The deliberately missing `close` column produces the intended contract halt, exit 1. The
-second broken copy reaches curation but is killed with exit `-9` before its expected freshness
-diagnostic. [Docker inspection](evidence/oom_investigation.json) confirms an out-of-memory event
-in that workflow container. Docker's allocation was about 6 GB at diagnosis and has since been
-raised to 8 GB; the demonstration has not yet been rerun. Its wrapper still returns 0, so
-workflow success does not establish that second proof.
-[Failure log](evidence/failing_run.txt).
+The [broken-input rerun](evidence/broken_input_rerun.json) completes both demonstrations with
+Docker allocated 8 GB: the missing `close` column stops at the door, and the planted late receipt
+stops at the curated freshness check. Both exit 1 with the expected diagnostic; the latter names
+RUN-2025C, SEC002 and source row 2,920,589. Production warehouse checksums and output files are
+unchanged. [Failure log](evidence/failing_run.txt). The original `-9` is preserved in the
+[OOM investigation](evidence/oom_investigation.json). The wrapper still returns 0 unconditionally;
+the rerun's child exits and diagnostics were checked independently.
 
 ## Storage benchmark
 
