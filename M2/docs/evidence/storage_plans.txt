@@ -7,7 +7,7 @@
 EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_one_file_snappy/canonical_bars.parquet') WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
 ┌────────────────────────────────────────────────┐
 │┌──────────────────────────────────────────────┐│
-││              Total Time: 0.0532s             ││
+││              Total Time: 0.0465s             ││
 │└──────────────────────────────────────────────┘│
 └────────────────────────────────────────────────┘
 ┌───────────────────────────┐
@@ -53,7 +53,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │         3,642 rows        │
-│           0.09s           │
+│           0.10s           │
 └─────────────┬─────────────┘
 ┌─────────────┴─────────────┐
 │         PROJECTION        │
@@ -102,7 +102,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │       1,413,467 rows      │
-│           0.21s           │
+│           0.16s           │
 └───────────────────────────┘
 
 
@@ -115,224 +115,7 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_one_file_zstd/canonical_bars.parquet') WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
 ┌────────────────────────────────────────────────┐
 │┌──────────────────────────────────────────────┐│
-││              Total Time: 0.0357s             ││
-│└──────────────────────────────────────────────┘│
-└────────────────────────────────────────────────┘
-┌───────────────────────────┐
-│           QUERY           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│      EXPLAIN_ANALYZE      │
-│    ────────────────────   │
-│                           │
-│           0 rows          │
-│           0.00s           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│          ORDER_BY         │
-│    ────────────────────   │
-│      security_id ASC      │
-│      trading_date ASC     │
-│          open ASC         │
-│          high ASC         │
-│          low ASC          │
-│         close ASC         │
-│         volume ASC        │
-│                           │
-│                           │
-│                           │
-│         3,642 rows        │
-│           0.00s           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│       HASH_GROUP_BY       │
-│    ────────────────────   │
-│          Groups:          │
-│             #0            │
-│             #1            │
-│                           │
-│        Aggregates:        │
-│      arg_min(#2, #3)      │
-│          max(#4)          │
-│          min(#5)          │
-│      arg_max(#6, #7)      │
-│          sum(#8)          │
-│                           │
-│                           │
-│                           │
-│         3,642 rows        │
-│           0.09s           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│         PROJECTION        │
-│    ────────────────────   │
-│        security_id        │
-│        trading_date       │
-│            open           │
-│       bar_start_utc       │
-│            high           │
-│            low            │
-│           close           │
-│       bar_start_utc       │
-│           volume          │
-│                           │
-│                           │
-│                           │
-│       1,413,467 rows      │
-│           0.00s           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│         TABLE_SCAN        │
-│    ────────────────────   │
-│         Function:         │
-│        READ_PARQUET       │
-│                           │
-│        Projections:       │
-│        security_id        │
-│        trading_date       │
-│            open           │
-│       bar_start_utc       │
-│            high           │
-│            low            │
-│           close           │
-│           volume          │
-│                           │
-│          Filters:         │
-│     run_id='RUN-2025B'    │
-│                           │
-│    Total Files Read: 1    │
-│                           │
-│        Filename(s):       │
-│  /work/M2/data/benchmark  │
-│   /parquet_one_file_zstd  │
-│  /canonical_bars.parquet  │
-│                           │
-│                           │
-│                           │
-│       1,413,467 rows      │
-│           0.13s           │
-└───────────────────────────┘
-
-
-=== Parquet by run_id, zstd: One run's daily OHLCV ===
-┌─────────────────────────────────────┐
-│┌───────────────────────────────────┐│
-││    Query Profiling Information    ││
-│└───────────────────────────────────┘│
-└─────────────────────────────────────┘
-EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
-┌────────────────────────────────────────────────┐
-│┌──────────────────────────────────────────────┐│
-││              Total Time: 0.0694s             ││
-│└──────────────────────────────────────────────┘│
-└────────────────────────────────────────────────┘
-┌───────────────────────────┐
-│           QUERY           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│      EXPLAIN_ANALYZE      │
-│    ────────────────────   │
-│                           │
-│           0 rows          │
-│           0.00s           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│          ORDER_BY         │
-│    ────────────────────   │
-│      security_id ASC      │
-│      trading_date ASC     │
-│          open ASC         │
-│          high ASC         │
-│          low ASC          │
-│         close ASC         │
-│         volume ASC        │
-│                           │
-│                           │
-│                           │
-│         3,642 rows        │
-│           0.00s           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│       HASH_GROUP_BY       │
-│    ────────────────────   │
-│          Groups:          │
-│             #0            │
-│             #1            │
-│                           │
-│        Aggregates:        │
-│      arg_min(#2, #3)      │
-│          max(#4)          │
-│          min(#5)          │
-│      arg_max(#6, #7)      │
-│          sum(#8)          │
-│                           │
-│                           │
-│                           │
-│         3,642 rows        │
-│           0.14s           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│         PROJECTION        │
-│    ────────────────────   │
-│        security_id        │
-│        trading_date       │
-│            open           │
-│       bar_start_utc       │
-│            high           │
-│            low            │
-│           close           │
-│       bar_start_utc       │
-│           volume          │
-│                           │
-│                           │
-│                           │
-│       1,413,467 rows      │
-│           0.00s           │
-└─────────────┬─────────────┘
-┌─────────────┴─────────────┐
-│         TABLE_SCAN        │
-│    ────────────────────   │
-│         Function:         │
-│        READ_PARQUET       │
-│                           │
-│        Projections:       │
-│        security_id        │
-│        trading_date       │
-│            open           │
-│       bar_start_utc       │
-│            high           │
-│            low            │
-│           close           │
-│           volume          │
-│                           │
-│       File Filters:       │
-│   (run_id = 'RUN-2025B')  │
-│                           │
-│    Scanning Files: 1/3    │
-│    Total Files Read: 1    │
-│                           │
-│        Filename(s):       │
-│  /work/M2/data/benchmark  │
-│ /parquet_by_run/run_id=RUN│
-│   -2025B/data_0.parquet   │
-│                           │
-│                           │
-│                           │
-│       1,413,467 rows      │
-│           0.18s           │
-└───────────────────────────┘
-
-
-=== Parquet by run_id and trading_month, zstd: One run's daily OHLCV ===
-┌─────────────────────────────────────┐
-│┌───────────────────────────────────┐│
-││    Query Profiling Information    ││
-│└───────────────────────────────────┘│
-└─────────────────────────────────────┘
-EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run_month/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
-┌────────────────────────────────────────────────┐
-│┌──────────────────────────────────────────────┐│
-││              Total Time: 0.0479s             ││
+││              Total Time: 0.0389s             ││
 │└──────────────────────────────────────────────┘│
 └────────────────────────────────────────────────┘
 ┌───────────────────────────┐
@@ -414,56 +197,33 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │           close           │
 │           volume          │
 │                           │
-│       File Filters:       │
-│   (run_id = 'RUN-2025B')  │
+│          Filters:         │
+│     run_id='RUN-2025B'    │
 │                           │
-│    Scanning Files: 6/18   │
-│    Total Files Read: 6    │
+│    Total Files Read: 1    │
 │                           │
 │        Filename(s):       │
 │  /work/M2/data/benchmark  │
-│   /parquet_by_run_month   │
-│     /run_id=RUN-2025B     │
-│   /trading_month=2025-01  │
-│ /data_0.parquet, /work/M2 │
-│      /data/benchmark      │
-│   /parquet_by_run_month   │
-│     /run_id=RUN-2025B     │
-│   /trading_month=2025-02  │
-│ /data_0.parquet, /work/M2 │
-│      /data/benchmark      │
-│   /parquet_by_run_month   │
-│     /run_id=RUN-2025B     │
-│   /trading_month=2025-03  │
-│ /data_0.parquet, /work/M2 │
-│      /data/benchmark      │
-│   /parquet_by_run_month   │
-│     /run_id=RUN-2025B     │
-│   /trading_month=2025-04  │
-│ /data_0.parquet, /work/M2 │
-│      /data/benchmark      │
-│   /parquet_by_run_month   │
-│     /run_id=RUN-2025B     │
-│   /trading_month=2025-05  │
-│    /data_0.parquet, ...   │
+│   /parquet_one_file_zstd  │
+│  /canonical_bars.parquet  │
 │                           │
 │                           │
 │                           │
 │       1,413,467 rows      │
-│           0.11s           │
+│           0.15s           │
 └───────────────────────────┘
 
 
-=== Parquet by run_id and trading_date, zstd: One run's daily OHLCV ===
+=== Parquet by run_id, zstd: One run's daily OHLCV ===
 ┌─────────────────────────────────────┐
 │┌───────────────────────────────────┐│
 ││    Query Profiling Information    ││
 │└───────────────────────────────────┘│
 └─────────────────────────────────────┘
-EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run_day/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
+EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
 ┌────────────────────────────────────────────────┐
 │┌──────────────────────────────────────────────┐│
-││              Total Time: 0.306s              ││
+││              Total Time: 0.0357s             ││
 │└──────────────────────────────────────────────┘│
 └────────────────────────────────────────────────┘
 ┌───────────────────────────┐
@@ -509,7 +269,247 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │         3,642 rows        │
-│           0.11s           │
+│           0.07s           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│         PROJECTION        │
+│    ────────────────────   │
+│        security_id        │
+│        trading_date       │
+│            open           │
+│       bar_start_utc       │
+│            high           │
+│            low            │
+│           close           │
+│       bar_start_utc       │
+│           volume          │
+│                           │
+│                           │
+│                           │
+│       1,413,467 rows      │
+│           0.00s           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│         TABLE_SCAN        │
+│    ────────────────────   │
+│         Function:         │
+│        READ_PARQUET       │
+│                           │
+│        Projections:       │
+│        security_id        │
+│        trading_date       │
+│            open           │
+│       bar_start_utc       │
+│            high           │
+│            low            │
+│           close           │
+│           volume          │
+│                           │
+│       File Filters:       │
+│   (run_id = 'RUN-2025B')  │
+│                           │
+│    Scanning Files: 1/3    │
+│    Total Files Read: 1    │
+│                           │
+│        Filename(s):       │
+│  /work/M2/data/benchmark  │
+│ /parquet_by_run/run_id=RUN│
+│   -2025B/data_0.parquet   │
+│                           │
+│                           │
+│                           │
+│       1,413,467 rows      │
+│           0.10s           │
+└───────────────────────────┘
+
+
+=== Parquet by run_id and trading_month, zstd: One run's daily OHLCV ===
+┌─────────────────────────────────────┐
+│┌───────────────────────────────────┐│
+││    Query Profiling Information    ││
+│└───────────────────────────────────┘│
+└─────────────────────────────────────┘
+EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run_month/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
+┌────────────────────────────────────────────────┐
+│┌──────────────────────────────────────────────┐│
+││              Total Time: 0.0555s             ││
+│└──────────────────────────────────────────────┘│
+└────────────────────────────────────────────────┘
+┌───────────────────────────┐
+│           QUERY           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│      EXPLAIN_ANALYZE      │
+│    ────────────────────   │
+│                           │
+│           0 rows          │
+│           0.00s           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│          ORDER_BY         │
+│    ────────────────────   │
+│      security_id ASC      │
+│      trading_date ASC     │
+│          open ASC         │
+│          high ASC         │
+│          low ASC          │
+│         close ASC         │
+│         volume ASC        │
+│                           │
+│                           │
+│                           │
+│         3,642 rows        │
+│           0.00s           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│       HASH_GROUP_BY       │
+│    ────────────────────   │
+│          Groups:          │
+│             #0            │
+│             #1            │
+│                           │
+│        Aggregates:        │
+│      arg_min(#2, #3)      │
+│          max(#4)          │
+│          min(#5)          │
+│      arg_max(#6, #7)      │
+│          sum(#8)          │
+│                           │
+│                           │
+│                           │
+│         3,642 rows        │
+│           0.09s           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│         PROJECTION        │
+│    ────────────────────   │
+│        security_id        │
+│        trading_date       │
+│            open           │
+│       bar_start_utc       │
+│            high           │
+│            low            │
+│           close           │
+│       bar_start_utc       │
+│           volume          │
+│                           │
+│                           │
+│                           │
+│       1,413,467 rows      │
+│           0.00s           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│         TABLE_SCAN        │
+│    ────────────────────   │
+│         Function:         │
+│        READ_PARQUET       │
+│                           │
+│        Projections:       │
+│        security_id        │
+│        trading_date       │
+│            open           │
+│       bar_start_utc       │
+│            high           │
+│            low            │
+│           close           │
+│           volume          │
+│                           │
+│       File Filters:       │
+│   (run_id = 'RUN-2025B')  │
+│                           │
+│    Scanning Files: 6/18   │
+│    Total Files Read: 6    │
+│                           │
+│        Filename(s):       │
+│  /work/M2/data/benchmark  │
+│   /parquet_by_run_month   │
+│     /run_id=RUN-2025B     │
+│   /trading_month=2025-01  │
+│ /data_0.parquet, /work/M2 │
+│      /data/benchmark      │
+│   /parquet_by_run_month   │
+│     /run_id=RUN-2025B     │
+│   /trading_month=2025-02  │
+│ /data_0.parquet, /work/M2 │
+│      /data/benchmark      │
+│   /parquet_by_run_month   │
+│     /run_id=RUN-2025B     │
+│   /trading_month=2025-03  │
+│ /data_0.parquet, /work/M2 │
+│      /data/benchmark      │
+│   /parquet_by_run_month   │
+│     /run_id=RUN-2025B     │
+│   /trading_month=2025-04  │
+│ /data_0.parquet, /work/M2 │
+│      /data/benchmark      │
+│   /parquet_by_run_month   │
+│     /run_id=RUN-2025B     │
+│   /trading_month=2025-05  │
+│    /data_0.parquet, ...   │
+│                           │
+│                           │
+│                           │
+│       1,413,467 rows      │
+│           0.14s           │
+└───────────────────────────┘
+
+
+=== Parquet by run_id and trading_date, zstd: One run's daily OHLCV ===
+┌─────────────────────────────────────┐
+│┌───────────────────────────────────┐│
+││    Query Profiling Information    ││
+│└───────────────────────────────────┘│
+└─────────────────────────────────────┘
+EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) AS open, max(high) AS high, min(low) AS low, arg_max(close, bar_start_utc) AS close, sum(volume) AS volume FROM read_parquet('/work/M2/data/benchmark/parquet_by_run_day/**/*.parquet', hive_partitioning = true) WHERE run_id = 'RUN-2025B' GROUP BY ALL ORDER BY ALL
+┌────────────────────────────────────────────────┐
+│┌──────────────────────────────────────────────┐│
+││              Total Time: 0.228s              ││
+│└──────────────────────────────────────────────┘│
+└────────────────────────────────────────────────┘
+┌───────────────────────────┐
+│           QUERY           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│      EXPLAIN_ANALYZE      │
+│    ────────────────────   │
+│                           │
+│           0 rows          │
+│           0.00s           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│          ORDER_BY         │
+│    ────────────────────   │
+│      security_id ASC      │
+│      trading_date ASC     │
+│          open ASC         │
+│          high ASC         │
+│          low ASC          │
+│         close ASC         │
+│         volume ASC        │
+│                           │
+│                           │
+│                           │
+│         3,642 rows        │
+│           0.00s           │
+└─────────────┬─────────────┘
+┌─────────────┴─────────────┐
+│       HASH_GROUP_BY       │
+│    ────────────────────   │
+│          Groups:          │
+│             #0            │
+│             #1            │
+│                           │
+│        Aggregates:        │
+│      arg_min(#2, #3)      │
+│          max(#4)          │
+│          min(#5)          │
+│      arg_max(#6, #7)      │
+│          sum(#8)          │
+│                           │
+│                           │
+│                           │
+│         3,642 rows        │
+│           0.12s           │
 └─────────────┬─────────────┘
 ┌─────────────┴─────────────┐
 │         PROJECTION        │
@@ -579,6 +579,6 @@ EXPLAIN ANALYZE SELECT security_id, trading_date, arg_min(open, bar_start_utc) A
 │                           │
 │                           │
 │       1,413,467 rows      │
-│           0.62s           │
+│           0.51s           │
 └───────────────────────────┘
 

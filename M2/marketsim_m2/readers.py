@@ -275,6 +275,13 @@ def door_quarantine(results: list) -> pd.DataFrame:
 
 # --- the handover to M1 ----------------------------------------------------------------------
 
+def event_records(path: Path, result: DoorResult | None = None) -> list:
+    """Keep original event positions; exclude quarantine before inspecting nested fields."""
+    events = json.loads(Path(path).read_text(encoding="utf-8"))["events"]
+    refused = set(result.quarantine["source_row"]) if result is not None else set()
+    return [(position, event) for position, event in enumerate(events) if position not in refused]
+
+
 def admitted(frame: pd.DataFrame, result: DoorResult, row_column: str | None = "source_row") -> pd.DataFrame:
     """The rows of an M1 reader's output that passed the door: the quarantined positions removed.
 

@@ -14,7 +14,8 @@
     11 correlation by regime            Spark SQL     (S3's pairs, our regimes)
     12 regime detection                 pandas, once: our labels (T17) against the held-out labels
 
-Metrics 1 to 11 are written to analytics.required_metrics, output/required_metrics.csv and docs/metrics.md:
+Metrics 1 to 11 are written to analytics.required_metrics and output/required_metrics.csv.
+Their maintained explanation is in docs/metrics.md:
 
     docker compose exec workbench python -m marketsim_m2.metrics
 

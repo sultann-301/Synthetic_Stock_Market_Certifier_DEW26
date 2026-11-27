@@ -5,19 +5,13 @@
 -- details object becomes one column per event type. The time stays text first (decision M2-T5-3) so
 -- both its UTC instant and the local date written in it can be taken from it.
 
-WITH file AS (
-    SELECT CAST(content AS JSON) AS doc FROM read_text('{raw_dir}/events.json')
-),
-
--- Lists become rows. The grain changes from one file to one event; the file's "exchange" label is not
--- carried onto the rows, so nothing of the file's is repeated 62 times (the grain trap of Lab 6).
--- source_index is the event's 0-based position in the list, as in M1's rejects table.
-events AS (
-    SELECT generate_subscripts(events, 1) - 1 AS source_index, unnest(events) AS event
-    FROM (SELECT from_json(doc -> '$.events', '[{
+-- Python excludes quarantined positions before SQL parses or casts any event fields.
+-- source_index still names the original position, not a renumbered accepted-only list.
+WITH events AS (
+    SELECT source_index, from_json(raw_payload, '{
         "event_id": "VARCHAR", "type": "VARCHAR", "security": {"ticker": "VARCHAR"}, "time": "VARCHAR",
         "details": {"session": "VARCHAR", "ratio": "VARCHAR", "duration_minutes": "BIGINT"}
-    }]') AS events FROM file)
+    }') AS event FROM event_records
 ),
 
 -- M1's rules that stop the flattening when broken: a known type, an event_id that never repeats, and

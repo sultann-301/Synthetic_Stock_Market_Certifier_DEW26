@@ -176,7 +176,7 @@ class TestAnalysesSQL(unittest.TestCase):
                 "fat_tails": (kurtosis, Z * np.sqrt(24 / n)),
                 "leverage_effect": (leverage, -Z / np.sqrt(mask.sum())),
                 "volatility_clustering": (clustering, Z / np.sqrt(len(lagged))),
-                "crisis_correlation": (rise.mean(), Z * rise.std(ddof=1) / np.sqrt(len(rise))),
+                "crisis_correlation": (rise.mean(), 0.0),
             }
             for fact, (value, threshold) in expected.items():
                 with self.subTest(run=run, fact=fact):

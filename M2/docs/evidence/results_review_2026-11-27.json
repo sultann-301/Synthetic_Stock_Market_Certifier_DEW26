@@ -1,0 +1,1170 @@
+{
+  "reviewed_at_utc": "2026-11-27T13:14:25.564737+00:00",
+  "workflow": {
+    "started_at_utc": "2026-11-27T13:03:50.003049+00:00",
+    "status": "passed",
+    "steps": [
+      {
+        "name": "batch and warehouse",
+        "command": [
+          "-m",
+          "marketsim_m2.pipeline"
+        ],
+        "exit_code": 0,
+        "seconds": 182.7
+      },
+      {
+        "name": "broken-input evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.broken_pack",
+          "--evidence"
+        ],
+        "exit_code": 0,
+        "seconds": 41.8
+      },
+      {
+        "name": "storage benchmark",
+        "command": [
+          "-m",
+          "marketsim_m2.storage",
+          "--benchmark"
+        ],
+        "exit_code": 0,
+        "seconds": 115.8
+      },
+      {
+        "name": "stream replay and both consumers",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "stream"
+        ],
+        "exit_code": 0,
+        "seconds": 39.6
+      },
+      {
+        "name": "late-start proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_late_start.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "seconds": 11.5
+      },
+      {
+        "name": "watermark proof",
+        "command": [
+          "-m",
+          "unittest",
+          "discover",
+          "-s",
+          "tests",
+          "-p",
+          "test_windows.py",
+          "-v"
+        ],
+        "exit_code": 0,
+        "seconds": 13.4
+      },
+      {
+        "name": "Spark skew",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.skew"
+        ],
+        "exit_code": 0,
+        "seconds": 27.9
+      },
+      {
+        "name": "regime classification",
+        "command": [
+          "-m",
+          "marketsim_m2.regime"
+        ],
+        "exit_code": 0,
+        "seconds": 5.5
+      },
+      {
+        "name": "ten Spark analyses",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.run"
+        ],
+        "exit_code": 0,
+        "seconds": 17.6
+      },
+      {
+        "name": "Spark plan evidence",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.plan"
+        ],
+        "exit_code": 0,
+        "seconds": 15.2
+      },
+      {
+        "name": "independent validation",
+        "command": [
+          "-m",
+          "marketsim_m2.validate"
+        ],
+        "exit_code": 0,
+        "seconds": 0.8
+      },
+      {
+        "name": "reuse or create the one regime score",
+        "command": [
+          "-m",
+          "marketsim_m2.workflow",
+          "score"
+        ],
+        "exit_code": 0,
+        "seconds": 0.0
+      },
+      {
+        "name": "twelve metrics",
+        "command": [
+          "-m",
+          "marketsim_m2.metrics"
+        ],
+        "exit_code": 0,
+        "seconds": 10.8
+      },
+      {
+        "name": "window-function bonus proof",
+        "command": [
+          "-m",
+          "marketsim_m2.spark.window_check"
+        ],
+        "exit_code": 0,
+        "seconds": 7.7
+      }
+    ],
+    "finished_at_utc": "2026-11-27T13:12:00.500514+00:00"
+  },
+  "database": {
+    "certification": [
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "crisis_correlation",
+        "measure": "mean over pairs of (correlation on stressed days - correlation on calm days), S3; passes above the threshold",
+        "value": 0.09777572400494916,
+        "threshold": 0.0,
+        "passed": true,
+        "observations": 378,
+        "null_model": "positive mean paired increase; descriptive only, no statistical confidence claim",
+        "note": "higher correlation during stress in this dataset; descriptive pass only"
+      },
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "fat_tails",
+        "measure": "excess kurtosis of daily index log returns (Spark kurtosis, a population moment); passes above the threshold",
+        "value": 5.654621423284029,
+        "threshold": 0.7295670411559061,
+        "passed": true,
+        "observations": 122,
+        "null_model": "a normal distribution gives 0, with noise sqrt(24/n)",
+        "note": "the fact is visible: beyond the noise of a market without it"
+      },
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "intraday_shape",
+        "measure": "mean absolute index minute return in the first and last 30 minutes / the same over 12:00 to 13:30; passes above the threshold",
+        "value": 1.2101578562759252,
+        "threshold": 1.0310069534070683,
+        "passed": true,
+        "observations": 122,
+        "null_model": "a flat day gives 1, with the day-to-day noise of the daily ratio",
+        "note": "the fact is visible: beyond the noise of a market without it"
+      },
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "leverage_effect",
+        "measure": "correlation of today's index return with tomorrow's absolute return; passes below the threshold",
+        "value": -0.10373133183097978,
+        "threshold": -0.14953636363636363,
+        "passed": false,
+        "observations": 121,
+        "null_model": "no leverage gives 0, with noise 1/sqrt(n)",
+        "note": "the right direction, but within the noise a market without the fact would show"
+      },
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "volatility_clustering",
+        "measure": "lag-1 autocorrelation of the absolute daily index log return (A5); passes above the threshold",
+        "value": 0.495613805526907,
+        "threshold": 0.14953636363636363,
+        "passed": true,
+        "observations": 121,
+        "null_model": "no clustering gives 0, with noise 1/sqrt(n)",
+        "note": "the fact is visible: beyond the noise of a market without it"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "crisis_correlation",
+        "measure": "mean over pairs of (correlation on stressed days - correlation on calm days), S3; passes above the threshold",
+        "value": 0.30723863784917116,
+        "threshold": 0.0,
+        "passed": true,
+        "observations": 378,
+        "null_model": "positive mean paired increase; descriptive only, no statistical confidence claim",
+        "note": "higher correlation during stress in this dataset; descriptive pass only"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "fat_tails",
+        "measure": "excess kurtosis of daily index log returns (Spark kurtosis, a population moment); passes above the threshold",
+        "value": 4.654272107577507,
+        "threshold": 0.7295670411559061,
+        "passed": true,
+        "observations": 122,
+        "null_model": "a normal distribution gives 0, with noise sqrt(24/n)",
+        "note": "the fact is visible: beyond the noise of a market without it"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "intraday_shape",
+        "measure": "mean absolute index minute return in the first and last 30 minutes / the same over 12:00 to 13:30; passes above the threshold",
+        "value": 0.9962062461146343,
+        "threshold": 1.0231033788689308,
+        "passed": false,
+        "observations": 122,
+        "null_model": "a flat day gives 1, with the day-to-day noise of the daily ratio",
+        "note": "the wrong direction, or none at all"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "leverage_effect",
+        "measure": "correlation of today's index return with tomorrow's absolute return; passes below the threshold",
+        "value": -0.04186804903973412,
+        "threshold": -0.14953636363636363,
+        "passed": false,
+        "observations": 121,
+        "null_model": "no leverage gives 0, with noise 1/sqrt(n)",
+        "note": "the right direction, but within the noise a market without the fact would show"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "volatility_clustering",
+        "measure": "lag-1 autocorrelation of the absolute daily index log return (A5); passes above the threshold",
+        "value": 0.357276647136244,
+        "threshold": 0.14953636363636363,
+        "passed": true,
+        "observations": 121,
+        "null_model": "no clustering gives 0, with noise 1/sqrt(n)",
+        "note": "the fact is visible: beyond the noise of a market without it"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "crisis_correlation",
+        "measure": "mean over pairs of (correlation on stressed days - correlation on calm days), S3; passes above the threshold",
+        "value": 0.05830206359534091,
+        "threshold": 0.0,
+        "passed": true,
+        "observations": 406,
+        "null_model": "positive mean paired increase; descriptive only, no statistical confidence claim",
+        "note": "higher correlation during stress in this dataset; descriptive pass only"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "fat_tails",
+        "measure": "excess kurtosis of daily index log returns (Spark kurtosis, a population moment); passes above the threshold",
+        "value": 0.8428969971734102,
+        "threshold": 0.7295670411559061,
+        "passed": true,
+        "observations": 122,
+        "null_model": "a normal distribution gives 0, with noise sqrt(24/n)",
+        "note": "the fact is visible: beyond the noise of a market without it"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "intraday_shape",
+        "measure": "mean absolute index minute return in the first and last 30 minutes / the same over 12:00 to 13:30; passes above the threshold",
+        "value": 1.2460298064580464,
+        "threshold": 1.0405526331502186,
+        "passed": true,
+        "observations": 122,
+        "null_model": "a flat day gives 1, with the day-to-day noise of the daily ratio",
+        "note": "the fact is visible: beyond the noise of a market without it"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "leverage_effect",
+        "measure": "correlation of today's index return with tomorrow's absolute return; passes below the threshold",
+        "value": 0.019586606576635607,
+        "threshold": -0.14953636363636363,
+        "passed": false,
+        "observations": 121,
+        "null_model": "no leverage gives 0, with noise 1/sqrt(n)",
+        "note": "the wrong direction, or none at all"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "volatility_clustering",
+        "measure": "lag-1 autocorrelation of the absolute daily index log return (A5); passes above the threshold",
+        "value": 0.16240026101371297,
+        "threshold": 0.14953636363636363,
+        "passed": true,
+        "observations": 121,
+        "null_model": "no clustering gives 0, with noise 1/sqrt(n)",
+        "note": "the fact is visible: beyond the noise of a market without it"
+      }
+    ],
+    "warehouse_certification": [
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "crisis_correlation",
+        "measure": "mean over pairs of (correlation on stressed days - correlation on calm days), S3; passes above the threshold",
+        "value": 0.09777572400494916,
+        "threshold": 0.0,
+        "passed": true,
+        "note": "higher correlation during stress in this dataset; descriptive pass only (n = 378; positive mean paired increase; descriptive only, no statistical confidence claim)"
+      },
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "fat_tails",
+        "measure": "excess kurtosis of daily index log returns (Spark kurtosis, a population moment); passes above the threshold",
+        "value": 5.654621423284029,
+        "threshold": 0.7295670411559061,
+        "passed": true,
+        "note": "the fact is visible: beyond the noise of a market without it (n = 122; a normal distribution gives 0, with noise sqrt(24/n))"
+      },
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "intraday_shape",
+        "measure": "mean absolute index minute return in the first and last 30 minutes / the same over 12:00 to 13:30; passes above the threshold",
+        "value": 1.2101578562759252,
+        "threshold": 1.0310069534070683,
+        "passed": true,
+        "note": "the fact is visible: beyond the noise of a market without it (n = 122; a flat day gives 1, with the day-to-day noise of the daily ratio)"
+      },
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "leverage_effect",
+        "measure": "correlation of today's index return with tomorrow's absolute return; passes below the threshold",
+        "value": -0.10373133183097978,
+        "threshold": -0.14953636363636363,
+        "passed": false,
+        "note": "the right direction, but within the noise a market without the fact would show (n = 121; no leverage gives 0, with noise 1/sqrt(n))"
+      },
+      {
+        "run_id": "RUN-2025A",
+        "stylized_fact": "volatility_clustering",
+        "measure": "lag-1 autocorrelation of the absolute daily index log return (A5); passes above the threshold",
+        "value": 0.495613805526907,
+        "threshold": 0.14953636363636363,
+        "passed": true,
+        "note": "the fact is visible: beyond the noise of a market without it (n = 121; no clustering gives 0, with noise 1/sqrt(n))"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "crisis_correlation",
+        "measure": "mean over pairs of (correlation on stressed days - correlation on calm days), S3; passes above the threshold",
+        "value": 0.30723863784917116,
+        "threshold": 0.0,
+        "passed": true,
+        "note": "higher correlation during stress in this dataset; descriptive pass only (n = 378; positive mean paired increase; descriptive only, no statistical confidence claim)"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "fat_tails",
+        "measure": "excess kurtosis of daily index log returns (Spark kurtosis, a population moment); passes above the threshold",
+        "value": 4.654272107577507,
+        "threshold": 0.7295670411559061,
+        "passed": true,
+        "note": "the fact is visible: beyond the noise of a market without it (n = 122; a normal distribution gives 0, with noise sqrt(24/n))"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "intraday_shape",
+        "measure": "mean absolute index minute return in the first and last 30 minutes / the same over 12:00 to 13:30; passes above the threshold",
+        "value": 0.9962062461146343,
+        "threshold": 1.0231033788689308,
+        "passed": false,
+        "note": "the wrong direction, or none at all (n = 122; a flat day gives 1, with the day-to-day noise of the daily ratio)"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "leverage_effect",
+        "measure": "correlation of today's index return with tomorrow's absolute return; passes below the threshold",
+        "value": -0.04186804903973412,
+        "threshold": -0.14953636363636363,
+        "passed": false,
+        "note": "the right direction, but within the noise a market without the fact would show (n = 121; no leverage gives 0, with noise 1/sqrt(n))"
+      },
+      {
+        "run_id": "RUN-2025B",
+        "stylized_fact": "volatility_clustering",
+        "measure": "lag-1 autocorrelation of the absolute daily index log return (A5); passes above the threshold",
+        "value": 0.357276647136244,
+        "threshold": 0.14953636363636363,
+        "passed": true,
+        "note": "the fact is visible: beyond the noise of a market without it (n = 121; no clustering gives 0, with noise 1/sqrt(n))"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "crisis_correlation",
+        "measure": "mean over pairs of (correlation on stressed days - correlation on calm days), S3; passes above the threshold",
+        "value": 0.05830206359534091,
+        "threshold": 0.0,
+        "passed": true,
+        "note": "higher correlation during stress in this dataset; descriptive pass only (n = 406; positive mean paired increase; descriptive only, no statistical confidence claim)"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "fat_tails",
+        "measure": "excess kurtosis of daily index log returns (Spark kurtosis, a population moment); passes above the threshold",
+        "value": 0.8428969971734102,
+        "threshold": 0.7295670411559061,
+        "passed": true,
+        "note": "the fact is visible: beyond the noise of a market without it (n = 122; a normal distribution gives 0, with noise sqrt(24/n))"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "intraday_shape",
+        "measure": "mean absolute index minute return in the first and last 30 minutes / the same over 12:00 to 13:30; passes above the threshold",
+        "value": 1.2460298064580464,
+        "threshold": 1.0405526331502186,
+        "passed": true,
+        "note": "the fact is visible: beyond the noise of a market without it (n = 122; a flat day gives 1, with the day-to-day noise of the daily ratio)"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "leverage_effect",
+        "measure": "correlation of today's index return with tomorrow's absolute return; passes below the threshold",
+        "value": 0.019586606576635607,
+        "threshold": -0.14953636363636363,
+        "passed": false,
+        "note": "the wrong direction, or none at all (n = 121; no leverage gives 0, with noise 1/sqrt(n))"
+      },
+      {
+        "run_id": "RUN-2025C",
+        "stylized_fact": "volatility_clustering",
+        "measure": "lag-1 autocorrelation of the absolute daily index log return (A5); passes above the threshold",
+        "value": 0.16240026101371297,
+        "threshold": 0.14953636363636363,
+        "passed": true,
+        "note": "the fact is visible: beyond the noise of a market without it (n = 121; no clustering gives 0, with noise 1/sqrt(n))"
+      }
+    ],
+    "counts": [
+      {
+        "minute_bars": 4242126,
+        "daily_bars": 10926,
+        "rejects": 35865,
+        "events": 59,
+        "regime_days": 369,
+        "metric_rows": 385
+      }
+    ],
+    "stream_sessions": [
+      {
+        "session_id": "91a0025db7ddbaeb071690a3c77f7d52306aaeab0e0137e575465dd259c4db96",
+        "input_hash": "d04c9f07e5f45df971eb81358f3543d085d3042d9563c79367c793cdf8426a7f",
+        "saved_at": "2026-11-27 13:10:28.374963+00:00",
+        "result_counts": {
+          "accepted": 3,
+          "rejected": 1,
+          "window": 2
+        },
+        "window_volumes": [
+          15464,
+          5130
+        ],
+        "reject_reasons": {
+          "LATE_BEYOND_WATERMARK": 1
+        }
+      },
+      {
+        "session_id": "8f2d9a4726c6b7987cc47994328e71ee21c50035126e83fb6aae4ae73881e65c",
+        "input_hash": "6b3907c26079643077f5fec6400aa0ca27c6ea726e4a68058d113c1927f1452d",
+        "saved_at": "2026-11-27 13:10:06.926546+00:00",
+        "result_counts": {
+          "accepted": 1671,
+          "rejected": 142,
+          "window": 360
+        },
+        "window_volumes": [
+          1071798,
+          1101666,
+          631354,
+          444926,
+          758738,
+          615132,
+          793089,
+          625210,
+          613738,
+          772408,
+          565229,
+          686716,
+          48784,
+          46805,
+          40457,
+          27966,
+          50936,
+          24095,
+          35364,
+          33761,
+          30985,
+          36481,
+          28374,
+          25552,
+          16739,
+          29215,
+          11486,
+          14737,
+          24124,
+          7644,
+          17115,
+          8796,
+          16669,
+          14558,
+          14487,
+          6383,
+          33604,
+          26654,
+          22406,
+          15379,
+          20688,
+          14013,
+          20760,
+          15812,
+          22018,
+          20519,
+          17423,
+          25440,
+          174855,
+          220365,
+          155185,
+          100725,
+          135492,
+          118943,
+          114936,
+          119619,
+          85446,
+          154162,
+          69674,
+          113138,
+          27411,
+          35211,
+          18847,
+          29602,
+          19805,
+          18795,
+          23185,
+          10521,
+          24046,
+          22232,
+          9557,
+          16877,
+          21622,
+          40474,
+          14095,
+          10677,
+          15662,
+          13579,
+          9798,
+          12635,
+          12420,
+          13859,
+          11456,
+          7641,
+          28206,
+          35565,
+          26834,
+          17521,
+          29946,
+          22518,
+          24650,
+          26333,
+          12078,
+          21342,
+          16885,
+          17558,
+          47940,
+          51449,
+          34338,
+          48318,
+          43441,
+          20089,
+          43240,
+          27902,
+          26162,
+          31462,
+          28914,
+          47290,
+          39679,
+          33921,
+          45497,
+          30343,
+          47945,
+          38370,
+          20870,
+          30075,
+          16251,
+          25072,
+          25340,
+          29649,
+          7754,
+          13510,
+          7444,
+          10935,
+          12578,
+          6607,
+          7657,
+          11706,
+          6574,
+          8323,
+          8438,
+          11255,
+          42473,
+          19532,
+          19439,
+          30142,
+          30766,
+          19482,
+          29781,
+          14148,
+          26702,
+          22677,
+          19608,
+          11483,
+          14553,
+          17440,
+          12538,
+          13775,
+          7678,
+          9179,
+          9001,
+          9595,
+          7864,
+          13883,
+          8696,
+          10508,
+          26126,
+          34112,
+          15966,
+          11112,
+          26285,
+          21396,
+          23481,
+          24926,
+          9393,
+          27344,
+          26143,
+          14212,
+          102168,
+          104221,
+          93371,
+          144871,
+          80115,
+          57922,
+          102689,
+          69485,
+          48843,
+          61328,
+          72145,
+          67699,
+          63663,
+          45763,
+          24433,
+          30159,
+          45173,
+          23013,
+          24295,
+          25573,
+          31892,
+          25789,
+          19275,
+          22345,
+          19334,
+          16086,
+          8794,
+          14035,
+          15981,
+          13348,
+          23985,
+          8214,
+          8528,
+          6066,
+          10915,
+          15138,
+          42996,
+          37696,
+          45904,
+          28960,
+          34030,
+          30258,
+          33983,
+          18365,
+          40589,
+          29894,
+          15474,
+          28243,
+          18251,
+          20251,
+          11505,
+          17523,
+          16731,
+          6609,
+          11979,
+          9271,
+          5650,
+          15869,
+          16111,
+          13732,
+          5842,
+          18524,
+          7931,
+          5310,
+          6994,
+          7865,
+          8530,
+          7581,
+          2756,
+          11205,
+          6225,
+          6325,
+          25630,
+          29918,
+          17415,
+          19727,
+          10863,
+          7626,
+          9687,
+          12375,
+          8981,
+          16186,
+          7992,
+          7985,
+          13187,
+          12836,
+          9705,
+          5019,
+          4763,
+          4803,
+          8293,
+          4915,
+          5475,
+          8140,
+          3719,
+          7169,
+          20319,
+          18383,
+          12629,
+          13959,
+          14473,
+          11993,
+          11065,
+          9390,
+          13522,
+          10465,
+          6058,
+          13711,
+          12370,
+          12942,
+          13908,
+          10113,
+          11858,
+          12718,
+          18714,
+          14818,
+          12543,
+          9378,
+          7886,
+          10571,
+          43461,
+          56692,
+          28455,
+          25357,
+          34334,
+          26322,
+          43128,
+          31543,
+          39526,
+          48632,
+          33358,
+          28469,
+          18047,
+          11599,
+          5276,
+          8333,
+          7596,
+          8369,
+          10721,
+          10123,
+          7252,
+          10390,
+          6404,
+          8332,
+          42057,
+          24139,
+          17645,
+          28403,
+          31329,
+          8007,
+          26595,
+          11172,
+          28413,
+          31014,
+          18112,
+          20488,
+          5278,
+          8693,
+          7154,
+          6578,
+          11870,
+          4876,
+          4653,
+          6979,
+          6368,
+          4924,
+          4506,
+          5898,
+          15082,
+          16923,
+          17036,
+          12035,
+          15587,
+          14679,
+          16116,
+          12604,
+          9202,
+          14694,
+          14211,
+          12839,
+          13885,
+          15087,
+          9967,
+          12302,
+          11425,
+          9178,
+          9231,
+          5816,
+          8594,
+          13415,
+          9016,
+          7137
+        ],
+        "reject_reasons": {
+          "UNKNOWN_RUN": 13,
+          "OUTSIDE_SESSION": 1,
+          "SCHEMA_VIOLATION": 13,
+          "MALFORMED_TIMESTAMP": 26,
+          "UNKNOWN_SYMBOL": 11,
+          "MISSING_REQUIRED_FIELD": 13,
+          "INVALID_OHLC": 13,
+          "INVALID_NUMERIC_RANGE": 13,
+          "UNPARSEABLE_RECORD": 13,
+          "DUPLICATE_BAR": 26
+        }
+      },
+      {
+        "session_id": "915ce7914d98dad026d75595ca615244def286bdf1fe2a51eadf9ee761436419",
+        "input_hash": "d7a6f104ad0e7b1c0f2b3fecb98b25c55abe905b32ab1003ebd37848c07fd8d3",
+        "saved_at": "2026-11-27 13:09:33.198602+00:00",
+        "result_counts": {
+          "accepted": 1671,
+          "rejected": 142
+        },
+        "window_volumes": [],
+        "reject_reasons": {
+          "UNKNOWN_RUN": 13,
+          "OUTSIDE_SESSION": 1,
+          "SCHEMA_VIOLATION": 13,
+          "MALFORMED_TIMESTAMP": 26,
+          "UNKNOWN_SYMBOL": 11,
+          "MISSING_REQUIRED_FIELD": 13,
+          "INVALID_OHLC": 13,
+          "INVALID_NUMERIC_RANGE": 13,
+          "UNPARSEABLE_RECORD": 13,
+          "DUPLICATE_BAR": 26
+        }
+      },
+      {
+        "session_id": "dc080cff080390f3713f463b0c7b641a1c8269216fa6a703749fd6c72f713cd4",
+        "input_hash": "d04c9f07e5f45df971eb81358f3543d085d3042d9563c79367c793cdf8426a7f",
+        "saved_at": "2026-11-23 17:43:57.309379+00:00",
+        "result_counts": {
+          "accepted": 3,
+          "rejected": 1,
+          "window": 2
+        },
+        "window_volumes": [
+          15464,
+          5130
+        ],
+        "reject_reasons": {
+          "LATE_BEYOND_WATERMARK": 1
+        }
+      }
+    ],
+    "bar_sources": [
+      {
+        "source_file": "bars_1m.parquet",
+        "rows": 4240455
+      },
+      {
+        "source_file": "stream_bars.json",
+        "rows": 1671
+      }
+    ],
+    "rejects": [
+      {
+        "source_file": "bars_1m.parquet",
+        "reject_reason": "DUPLICATE_BAR",
+        "rows": 14913
+      },
+      {
+        "source_file": "bars_1m.parquet",
+        "reject_reason": "UNKNOWN_SYMBOL",
+        "rows": 390
+      },
+      {
+        "source_file": "bars_1m.parquet",
+        "reject_reason": "UNKNOWN_RUN",
+        "rows": 260
+      },
+      {
+        "source_file": "bars_1m.parquet",
+        "reject_reason": "MALFORMED_TIMESTAMP",
+        "rows": 425
+      },
+      {
+        "source_file": "bars_1m.parquet",
+        "reject_reason": "OUTSIDE_SESSION",
+        "rows": 16764
+      },
+      {
+        "source_file": "bars_1m.parquet",
+        "reject_reason": "INVALID_OHLC",
+        "rows": 1272
+      },
+      {
+        "source_file": "bars_1m.parquet",
+        "reject_reason": "INVALID_NUMERIC_RANGE",
+        "rows": 846
+      },
+      {
+        "source_file": "bars_1m.parquet",
+        "reject_reason": "MISSING_REQUIRED_FIELD",
+        "rows": 850
+      },
+      {
+        "source_file": "events.json",
+        "reject_reason": "UNKNOWN_SYMBOL",
+        "rows": 3
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "DUPLICATE_BAR",
+        "rows": 26
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "UNKNOWN_SYMBOL",
+        "rows": 11
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "UNKNOWN_RUN",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "MALFORMED_TIMESTAMP",
+        "rows": 26
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "OUTSIDE_SESSION",
+        "rows": 1
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "INVALID_OHLC",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "INVALID_NUMERIC_RANGE",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "MISSING_REQUIRED_FIELD",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "UNPARSEABLE_RECORD",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "reject_reason": "SCHEMA_VIOLATION",
+        "rows": 13
+      }
+    ],
+    "watermarked_records": [
+      {
+        "source_file": "stream_bars.json",
+        "kind": "accepted",
+        "reason": null,
+        "rows": 1671
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "DUPLICATE_BAR",
+        "rows": 26
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "UNKNOWN_SYMBOL",
+        "rows": 11
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "UNKNOWN_RUN",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "MALFORMED_TIMESTAMP",
+        "rows": 26
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "OUTSIDE_SESSION",
+        "rows": 1
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "INVALID_OHLC",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "INVALID_NUMERIC_RANGE",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "MISSING_REQUIRED_FIELD",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "UNPARSEABLE_RECORD",
+        "rows": 13
+      },
+      {
+        "source_file": "stream_bars.json",
+        "kind": "rejected",
+        "reason": "SCHEMA_VIOLATION",
+        "rows": 13
+      }
+    ],
+    "window_counts": [
+      {
+        "windows": 360
+      }
+    ]
+  },
+  "regime_score_fingerprints_match": {
+    "labels_sha256": true,
+    "our_labels_sha256": true,
+    "rule_code_sha256": true
+  },
+  "unchanged_outputs_vs_HEAD": {
+    "output/curated_vs_m1.csv": true,
+    "output/door_report.csv": true,
+    "output/flatten_vs_m1.csv": true,
+    "output/metrics_vs_m1.csv": true,
+    "output/regime_checks.csv": true,
+    "output/regime_confusion.csv": true,
+    "output/regime_ours.csv": true,
+    "output/regime_score.csv": true,
+    "output/regime_score_record.json": true,
+    "output/required_metrics.csv": true,
+    "output/required_metrics_vs_m1.csv": true,
+    "output/source_catalog.csv": true,
+    "output/spark_skew_concentration.csv": true,
+    "output/spark_skew_partitions.csv": true,
+    "output/spark_validation.csv": true,
+    "output/spark_validation_sample.csv": true,
+    "output/warehouse_checks.csv": true,
+    "output/zone_checks.csv": true
+  },
+  "evidence_files_sha256": {
+    "output/curated_vs_m1.csv": "976cde760795022a256c44503f22e181244e85bdac6e5f541b0e28ff6205fa42",
+    "output/door_report.csv": "b637d6d68dedf7649941d1bda3afd3011306d0663054148496c6415203a52b06",
+    "output/flatten_vs_m1.csv": "eee3083826f51ea0559e2dc99bb693b93d6311fd330782ae73e5df2630bf5875",
+    "output/metrics_vs_m1.csv": "7d85838c5f27991826cc431c1c62d43c576390de0ec038430ca09aaf73f94dc1",
+    "output/regime_checks.csv": "e3b4f1ff7c54b80faa4a8d02243e5566c58da08fb94fc90e36fbf22f54e8a200",
+    "output/regime_confusion.csv": "59c4d503f6992334d4848a8abfb8a6be07300fb20bbe2eea848a9407846bb9a2",
+    "output/regime_ours.csv": "89a9ad20231347f216f5cb1008da596f562a87a17da4bd068586d63b7ff73691",
+    "output/regime_score.csv": "c70cd9bd553775ef8cdabf8401cac8818ab8880b14b00732e9aa234f09143390",
+    "output/regime_score_record.json": "f0b16352ef64d7624e9df6c637f4176a7f8e3a76bd2109c163fc179bd002cafd",
+    "output/required_metrics.csv": "14921441f482bf520fd8ee91620a7d07758c73836031ec555a9923ab8375e7e1",
+    "output/required_metrics_vs_m1.csv": "5dc516cce1b354bed170010db00d8c987fc2ff6aa0165f829a59246e9fd4dcfa",
+    "output/source_catalog.csv": "ff03bcd0c4df101b8b2f7844ff3d91d0aa2437765ca5ea7e63b6cc9b9eaa5bfd",
+    "output/spark_plan_effect.csv": "a2c0c5cee3095448302375005f0e40b6a120ffb9a7eae0bd3d0eab942a491d83",
+    "output/spark_skew_concentration.csv": "3291160d65eacadc1591c1841b3582dfc182b67160ad1673179241c0d95079ee",
+    "output/spark_skew_partitions.csv": "7ba4c55e0af4cd1c3b93a8495f8cff7819e247a5c6946dc28c56175ff01c29d7",
+    "output/spark_skew_response.csv": "a548e1bf4e7ce1df9eed63df52039363e7ac22f699a169791254a4ebbc1bd2e9",
+    "output/spark_validation.csv": "604ff443e5945735956898f7920148a2235fa459ab8499269acb4e3756c0259c",
+    "output/spark_validation_sample.csv": "bd1f6ed4edcb5d2bd39fa3609316bb5fd9c1e3ca48f326690c7a07aadc756d01",
+    "output/storage_benchmark.csv": "5f6fd39ed774a5d75aebc3b7dd8c6197d838535f0937ee1864cb8bcb5c990292",
+    "output/warehouse_checks.csv": "3dd3e2342e3dde32854728c7b9d156ed55d7c833eb514fbece448857e0a06d3f",
+    "output/window_check.csv": "a3c628ad833377d3e0e1afe3b8e9a4c03ebb600f7256f913800a1f46361e658f",
+    "output/workflow_status.json": "45d7f37aa86b100c07ee3747a731cd882d105a6b058509c497e8fbb7ed8cbe35",
+    "output/zone_checks.csv": "393edaf4396101d94af7fae3430982cc5a90de1c355235b3df0468a41f9c7990",
+    "docs/evidence/failing_run.txt": "3f430fb3c39dffd92e50f09e45e1bf0bf71d71e2dd284ef625c768f0786191c4",
+    "docs/evidence/late_start.json": "faa04f9ff985d0250ffe0f2e5f49801e35fbab70ac4195e7d107179cefc5eaac",
+    "docs/evidence/watermark.json": "806b7cb336555b81ff3f240f51bd5ad50b8dc37f985496eeca7f57cb0b233e3e",
+    "marketsim_m2/broken_pack.py": "d00aebcc50214d3c6ad8ddeeaf5bcb6152733cfe7d10f4eae515801c4a14f47f",
+    "marketsim_m2/workflow.py": "aa8647c815234cf4f29460ba6e88d02e324dbac4b63303c2dae238f54a5bdf21",
+    "marketsim_m2/spark/analyses_sql.py": "7720c19e8405233291406e344094428b83887b20b00e2bd723b3ef1b4d032689"
+  },
+  "broken_input_evidence": {
+    "structure_exit_code": 1,
+    "rows_exit_code": -9,
+    "rows_freshness_failure_demonstrated": false,
+    "wrapper_exit_code": 0,
+    "kill_cause": "not established by saved log"
+  },
+  "review_scope": "Read-only inspection of current PostgreSQL results and saved workflow/CSV evidence; no workflow, notebooks or full test suite rerun.",
+  "baseline_commit": "84586da90b022708153b4d376827859a410c32eb",
+  "working_tree_note": "Includes existing uncommitted event-handover and crisis-rule fixes; baseline comparisons apply to output files only.",
+  "database_metrics_comparison": {
+    "metric_rows_compared": 385,
+    "database_matches_csv": true,
+    "relative_tolerance": 1e-14,
+    "absolute_tolerance": 1e-15
+  },
+  "review_checks": {
+    "all_assertions_passed": true,
+    "elapsed_workflow_seconds": 490.5,
+    "local_document_links_checked": 203,
+    "documents_checked": 10,
+    "full_test_suite_rerun": false,
+    "notebooks_rerun": false
+  }
+}

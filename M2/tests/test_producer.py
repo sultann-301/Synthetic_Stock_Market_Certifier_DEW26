@@ -6,16 +6,18 @@ import tempfile
 import time
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock, patch
 import uuid
 
 from marketsim_m2.config import KAFKA_BOOTSTRAP, RAW_DIR
-from marketsim_m2.stream.producer import replay, replay_records
+from marketsim_m2.stream.producer import main, replay, replay_records
 from marketsim_m2.stream.topics import PARTITIONS, check_topics, ensure_topics, wait_for_topics
 
 
 class FakeProducer:
     def __init__(self, error=None, pending=0, full=False):
         self.sent = []
+        self.sent_at = []
         self.error, self.pending, self.full = error, pending, full
 
     def produce(self, topic, **kwargs):
@@ -24,6 +26,7 @@ class FakeProducer:
             raise BufferError("queue full")
         partition = kwargs.get("partition", 0)
         self.sent.append(kwargs)
+        self.sent_at.append(time.monotonic())
         kwargs["on_delivery"](self.error, SimpleNamespace(partition=lambda: partition))
 
     def poll(self, timeout):
@@ -34,6 +37,15 @@ class FakeProducer:
 
 
 class ProducerTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 0.0
+
+        def sleep(seconds):
+            self.now += seconds
+
+        self.enterContext(patch("marketsim_m2.stream.producer.time.monotonic", side_effect=lambda: self.now))
+        self.enterContext(patch("marketsim_m2.stream.producer.time.sleep", side_effect=sleep))
+
     def test_pack_payloads_keys_and_source_order(self):
         path = RAW_DIR / "stream_bars.json"
         original = json.loads(path.read_text())
@@ -59,6 +71,51 @@ class ProducerTests(unittest.TestCase):
         self.assertEqual(result["source_records"], 1814)
         self.assertEqual([m["partition"] for m in producer.sent[-3:]], [0, 1, 2])
         self.assertTrue(all(json.loads(m["value"])["event_type"] == "EOS" for m in producer.sent[-3:]))
+
+    def test_default_rate_preserves_records_and_paces_only_data(self):
+        producer = FakeProducer()
+        result = replay(producer)
+        expected, _ = replay_records(RAW_DIR / "stream_bars.json")
+        self.assertEqual(result["rate"], 100)
+        for position, ((key, value, index), sent) in enumerate(zip(expected, producer.sent)):
+            self.assertAlmostEqual(producer.sent_at[position], position / 100)
+            self.assertEqual((sent["key"], sent["value"], sent["headers"]),
+                             (key, value, {"source_row": str(index).encode()}))
+        self.assertEqual(producer.sent_at[-3:], [producer.sent_at[1812]] * 3)
+
+    def test_custom_rate_does_not_burst_after_backpressure(self):
+        clock = self
+
+        class SlowProducer(FakeProducer):
+            def poll(self, timeout):
+                if len(self.sent) == 1:
+                    clock.now += 0.5
+
+        producer = SlowProducer()
+        self.assertEqual(replay(producer, rate=10)["rate"], 10)
+        self.assertAlmostEqual(producer.sent_at[1], 0.6)
+        for earlier, later in zip(producer.sent_at[:1812], producer.sent_at[1:1813]):
+            self.assertGreaterEqual(later - earlier + 1e-12, 0.1)
+
+    def test_invalid_rates_send_nothing_and_cli_rejects_before_kafka_setup(self):
+        for rate in (0, -1, float("nan"), float("inf"), -float("inf")):
+            with self.subTest(rate=rate):
+                producer = FakeProducer()
+                with self.assertRaisesRegex(ValueError, "rate"):
+                    replay(producer, rate=rate)
+                self.assertEqual(producer.sent, [])
+        with patch("marketsim_m2.stream.producer.ensure_topics") as setup, patch("sys.stderr"):
+            with self.assertRaises(SystemExit) as error:
+                main(["--rate", "0"])
+            self.assertEqual(error.exception.code, 2)
+            setup.assert_not_called()
+
+    def test_cli_passes_custom_rate(self):
+        with patch.dict("sys.modules", {"confluent_kafka": SimpleNamespace(Producer=Mock())}), \
+                patch("marketsim_m2.stream.producer.ensure_topics"), \
+                patch("marketsim_m2.stream.producer.replay", return_value={}) as send, patch("builtins.print"):
+            main(["--rate", "10"])
+        self.assertEqual(send.call_args.kwargs["rate"], 10)
 
     def test_failed_delivery_does_not_send_eos(self):
         producer = FakeProducer(error="broker refused")
@@ -142,7 +199,11 @@ class KafkaRoundTripTests(unittest.TestCase):
             self.assertEqual(ensure_topics((topic,)), {topic: PARTITIONS})
             producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP, "enable.idempotence": True,
                                  "acks": "all", "message.timeout.ms": 30000})
-            self.assertEqual(replay(producer, topic=topic)["delivered"], 1816)
+            began = time.monotonic()
+            result = replay(producer, topic=topic)
+            elapsed = time.monotonic() - began
+            self.assertEqual(result["delivered"], 1816)
+            self.assertGreaterEqual(elapsed, 1812 / result["rate"])
             consumer = Consumer({"bootstrap.servers": KAFKA_BOOTSTRAP, "group.id": topic,
                                  "enable.auto.commit": False, "allow.auto.create.topics": False})
             consumer.assign([TopicPartition(topic, i, OFFSET_BEGINNING) for i in range(PARTITIONS)])
@@ -169,6 +230,8 @@ class KafkaRoundTripTests(unittest.TestCase):
                 seen.add(index)
             self.assertEqual(ended, {0, 1, 2})
             self.assertEqual(seen, set(range(1813)))
+            print(json.dumps({"rate": result["rate"], "replay_seconds": round(elapsed, 3),
+                              "data_messages_verified": len(seen), "end_markers_verified": len(ended)}))
         finally:
             if consumer is not None:
                 consumer.close()

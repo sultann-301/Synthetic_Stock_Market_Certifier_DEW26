@@ -15,13 +15,13 @@ Planted in data/broken_pack (source_row is the record's 0-based position in its 
 $ python -m marketsim_m2.pipeline --raw-dir data/broken_pack_structure
 stage catalog:
             source_file  format  size_bytes  row_count matches_delivery      ingested_at_utc
-            symbols.csv     csv        1944         31             None 2026-11-23T17:39:51Z
-     symbol_history.csv     csv         194          3             None 2026-11-23T17:39:51Z
-  exchange_calendar.csv     csv        6025        129             None 2026-11-23T17:39:51Z
-          sim_runs.json    json        5583          4             None 2026-11-23T17:39:51Z
-        bars_1m.parquet parquet    50247854    4276175             None 2026-11-23T17:39:51Z
-       vendor_daily.csv     csv      643576      10831             None 2026-11-23T17:39:51Z
-            events.json    json       13737         62             None 2026-11-23T17:39:51Z
+            symbols.csv     csv        1944         31             None 2026-11-27T13:06:57Z
+     symbol_history.csv     csv         194          3             None 2026-11-27T13:06:57Z
+  exchange_calendar.csv     csv        6025        129             None 2026-11-27T13:06:57Z
+          sim_runs.json    json        5583          4             None 2026-11-27T13:06:57Z
+        bars_1m.parquet parquet    50247854    4276175             None 2026-11-27T13:06:57Z
+       vendor_daily.csv     csv      643576      10831             None 2026-11-27T13:06:57Z
+            events.json    json       13737         62             None 2026-11-27T13:06:57Z
   catalog: 7 files, 50,918,913 bytes hashed in 0.1 s
 stage door:
   exchange_calendar.csv         129 records         129 passed       0 quarantined     0.0 s
@@ -39,13 +39,13 @@ exit code 1
 $ python -m marketsim_m2.pipeline --raw-dir data/broken_pack
 stage catalog:
             source_file  format  size_bytes  row_count matches_delivery      ingested_at_utc
-            symbols.csv     csv        1944         31             None 2026-11-23T17:39:52Z
-     symbol_history.csv     csv         194          3             None 2026-11-23T17:39:52Z
-  exchange_calendar.csv     csv        6025        129             None 2026-11-23T17:39:52Z
-          sim_runs.json    json        5583          4             None 2026-11-23T17:39:52Z
-        bars_1m.parquet parquet    58067757    4276175             None 2026-11-23T17:39:52Z
-       vendor_daily.csv     csv      643569      10831             None 2026-11-23T17:39:52Z
-            events.json    json       13737         62             None 2026-11-23T17:39:52Z
+            symbols.csv     csv        1944         31             None 2026-11-27T13:06:58Z
+     symbol_history.csv     csv         194          3             None 2026-11-27T13:06:58Z
+  exchange_calendar.csv     csv        6025        129             None 2026-11-27T13:06:58Z
+          sim_runs.json    json        5583          4             None 2026-11-27T13:06:58Z
+        bars_1m.parquet parquet    58067757    4276175             None 2026-11-27T13:06:58Z
+       vendor_daily.csv     csv      643569      10831             None 2026-11-27T13:06:58Z
+            events.json    json       13737         62             None 2026-11-27T13:06:58Z
   catalog: 7 files, 58,738,809 bytes hashed in 0.1 s
 stage door:
   exchange_calendar.csv         129 records         129 passed       0 quarantined     0.0 s
@@ -54,11 +54,11 @@ stage door:
   sim_runs.json                   4 records           4 passed       0 quarantined     0.0 s
   events.json                    62 records          62 passed       0 quarantined     0.0 s
   vendor_daily.csv           10,831 records      10,830 passed       1 quarantined     0.1 s
-  bars_1m.parquet         4,276,175 records   4,276,175 passed       0 quarantined    21.0 s
-  door: 4,287,235 records checked, 1 quarantined in 21.0 s
+  bars_1m.parquet         4,276,175 records   4,276,175 passed       0 quarantined    18.4 s
+  door: 4,287,235 records checked, 1 quarantined in 18.5 s
   every file's record count equals the catalogue's
 stage flatten:
   sim_runs 3 rows, events 62 rows, symbol_history 3 rows (0.1 s)
 stage curate:
-  raw bars: 4,276,175 rows match §3.5 (2 s)
+  raw bars: 4,276,175 rows match §3.5 (1 s)
 exit code -9

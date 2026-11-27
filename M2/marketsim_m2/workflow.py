@@ -57,7 +57,7 @@ def stream():
     from marketsim_m2.stream.producer import main as produce
     from marketsim_m2.stream.consumer import run
 
-    produce()
+    produce([])
     for watermark in (False, True):
         sessions = 0
         while True:

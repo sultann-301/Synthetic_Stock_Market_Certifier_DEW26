@@ -1,6 +1,6 @@
 {
-  "producer_finished_utc": "2026-11-23T17:43:39.077299+00:00",
-  "consumer_started_utc": "2026-11-23T17:43:39.149844+00:00",
+  "producer_finished_utc": "2026-11-27T13:10:10.816294+00:00",
+  "consumer_started_utc": "2026-11-27T13:10:10.892721+00:00",
   "producer_completed_before_consumer": true,
   "source_records": 1814,
   "kafka_messages_retained": 1816,

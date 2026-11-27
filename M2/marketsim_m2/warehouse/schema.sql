@@ -7,7 +7,7 @@
 -- low <= high, ...) live in the Pandera schemas, which T9 runs again on the tables read back.
 --
 -- Running this file twice changes nothing: every object is created only if it does not exist yet.
--- T8 fills the dimensions, T9 the facts, T10 the aggregates. Grain and keys: docs/warehouse_model.md.
+-- T8 fills the dimensions, T9 the facts, T10 the aggregates. Grain and keys: docs/data_dictionary.md#warehouse-model.
 
 CREATE SCHEMA IF NOT EXISTS dw;
 CREATE SCHEMA IF NOT EXISTS analytics;

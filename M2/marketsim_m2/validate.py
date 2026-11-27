@@ -17,7 +17,7 @@ within half a cent (Appendix A's reconciliation rule), ratios within 1e-9.
     .venv/bin/python -m marketsim_m2.validate          (or in the workbench: docker compose exec workbench ...)
 
 writes output/spark_validation.csv (one row per check) and output/spark_validation_sample.csv (the sample);
-docs/spark_validation.md reports them. Exit code 1 if any check fails.
+docs/report.md#independent-validation reports them. Exit code 1 if any check fails.
 """
 import json
 import sys

@@ -15,7 +15,7 @@ concentrates and respond to it explicitly in Spark. Three measurements, then one
     docker compose exec workbench python -m marketsim_m2.spark.skew
 
 writes output/spark_skew_concentration.csv, output/spark_skew_partitions.csv, output/spark_skew_response.csv
-and docs/evidence/spark_skew_plans.txt; docs/spark_skew.md explains them (decisions M2-T16-3 to M2-T16-7).
+and docs/evidence/spark_skew_plans.txt; docs/report.md#spark-analyses-and-plan explains them (decisions M2-T16-3 to M2-T16-7).
 """
 import argparse
 import json

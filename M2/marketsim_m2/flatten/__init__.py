@@ -10,12 +10,13 @@ This module runs them on a raw folder, turns a rule the SQL refuses (DuckDB's er
 contract halt, gives every column the type M1's pandas tables use, leaves out any event the door
 quarantined (events.json is a record file, T3), and compares the result with M1's tables.
 """
+import json
 from pathlib import Path
 
 import duckdb
 import pandas as pd
 
-from marketsim_m2 import config
+from marketsim_m2 import config, readers
 from marketsim_m2.contracts import ContractHalt
 
 SQL_DIR = Path(__file__).parent
@@ -60,10 +61,15 @@ def like_m1(frame: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def flatten_table(table: str, raw_dir: Path, connection=None) -> pd.DataFrame:
+def flatten_table(table: str, raw_dir: Path, connection=None, door_result=None) -> pd.DataFrame:
     """One source file flattened by its SQL; a rule the SQL refuses becomes a FlattenHalt naming the file."""
     sql_file, raw_file = SOURCES[table]
     connection = connection or connect()
+    if table == "events":
+        records = readers.event_records(Path(raw_dir) / raw_file, door_result)
+        connection.register("event_records", pd.DataFrame(
+            [(position, json.dumps(event)) for position, event in records], columns=["source_index", "raw_payload"]
+        ).astype({"source_index": "int64", "raw_payload": "string"}))
     try:
         return like_m1(connection.sql(sql_text(sql_file, raw_dir)).df())
     except duckdb.Error as error:
@@ -74,13 +80,9 @@ def flatten_table(table: str, raw_dir: Path, connection=None) -> pd.DataFrame:
 def flatten(raw_dir: Path = config.RAW_DIR, door_results: list | None = None) -> dict:
     """The three tables, by name. Events the door quarantined are left out (by their source_index)."""
     connection = connect()
-    tables = {table: flatten_table(table, raw_dir, connection) for table in SOURCES}
-    if door_results:
-        from marketsim_m2 import readers
-
-        door = {result.source_file: result for result in door_results}
-        tables["events"] = readers.admitted(tables["events"], door["events.json"], "source_index").reset_index(drop=True)
-    return tables
+    door = {result.source_file: result for result in door_results or []}
+    return {table: flatten_table(table, raw_dir, connection, door.get(raw_file))
+            for table, (_, raw_file) in SOURCES.items()}
 
 
 def m1_tables(raw_dir: Path = config.RAW_DIR) -> dict:

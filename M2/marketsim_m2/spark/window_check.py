@@ -8,7 +8,7 @@ each frame, empty correlations in the same places, and every correlation within 
 
     docker compose exec workbench python -m marketsim_m2.spark.window_check
 
-writes output/window_check.csv; docs/spark_validation.md reports it. Exit code 1 if they disagree.
+writes output/window_check.csv; docs/report.md#independent-validation reports it. Exit code 1 if they disagree.
 """
 import sys
 import time

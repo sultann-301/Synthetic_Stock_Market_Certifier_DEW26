@@ -1,4 +1,4 @@
-"""T20: S3's physical plan with and without the broadcast response (docs/spark_plan.md).
+"""T20: S3's physical plan with and without the broadcast response (docs/report.md#spark-analyses-and-plan).
 
 The live tests plan S3 both ways with explain() (nothing runs, a few seconds) and check what the response changes
 in the plan; the others check the saved evidence (python -m marketsim_m2.spark.plan). Skipped, with the reason,

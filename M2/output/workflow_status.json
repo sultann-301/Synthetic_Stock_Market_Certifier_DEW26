@@ -1,5 +1,5 @@
 {
-  "started_at_utc": "2026-11-23T17:31:27.314315+00:00",
+  "started_at_utc": "2026-11-27T13:03:50.003049+00:00",
   "status": "passed",
   "steps": [
     {
@@ -19,7 +19,7 @@
         "--evidence"
       ],
       "exit_code": 0,
-      "seconds": 59.1
+      "seconds": 41.8
     },
     {
       "name": "storage benchmark",
@@ -29,7 +29,7 @@
         "--benchmark"
       ],
       "exit_code": 0,
-      "seconds": 131.8
+      "seconds": 115.8
     },
     {
       "name": "stream replay and both consumers",
@@ -39,7 +39,7 @@
         "stream"
       ],
       "exit_code": 0,
-      "seconds": 43.5
+      "seconds": 39.6
     },
     {
       "name": "late-start proof",
@@ -54,7 +54,7 @@
         "-v"
       ],
       "exit_code": 0,
-      "seconds": 13.0
+      "seconds": 11.5
     },
     {
       "name": "watermark proof",
@@ -69,7 +69,7 @@
         "-v"
       ],
       "exit_code": 0,
-      "seconds": 14.9
+      "seconds": 13.4
     },
     {
       "name": "Spark skew",
@@ -78,7 +78,7 @@
         "marketsim_m2.spark.skew"
       ],
       "exit_code": 0,
-      "seconds": 42.5
+      "seconds": 27.9
     },
     {
       "name": "regime classification",
@@ -87,7 +87,7 @@
         "marketsim_m2.regime"
       ],
       "exit_code": 0,
-      "seconds": 8.5
+      "seconds": 5.5
     },
     {
       "name": "ten Spark analyses",
@@ -96,7 +96,7 @@
         "marketsim_m2.spark.run"
       ],
       "exit_code": 0,
-      "seconds": 27.2
+      "seconds": 17.6
     },
     {
       "name": "Spark plan evidence",
@@ -105,7 +105,7 @@
         "marketsim_m2.spark.plan"
       ],
       "exit_code": 0,
-      "seconds": 20.2
+      "seconds": 15.2
     },
     {
       "name": "independent validation",
@@ -114,7 +114,7 @@
         "marketsim_m2.validate"
       ],
       "exit_code": 0,
-      "seconds": 1.0
+      "seconds": 0.8
     },
     {
       "name": "reuse or create the one regime score",
@@ -133,7 +133,7 @@
         "marketsim_m2.metrics"
       ],
       "exit_code": 0,
-      "seconds": 27.2
+      "seconds": 10.8
     },
     {
       "name": "window-function bonus proof",
@@ -142,8 +142,8 @@
         "marketsim_m2.spark.window_check"
       ],
       "exit_code": 0,
-      "seconds": 16.1
+      "seconds": 7.7
     }
   ],
-  "finished_at_utc": "2026-11-23T17:46:28.629324+00:00"
+  "finished_at_utc": "2026-11-27T13:12:00.500514+00:00"
 }

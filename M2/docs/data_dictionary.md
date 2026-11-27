@@ -1,349 +1,232 @@
-# Data dictionary: MarketSim Milestone 2
+# M2 data dictionary and design choices
 
-Every decision Milestone 2 makes, stated and justified, and (as the tables are built) every column
-of the warehouse and analytics tables. Each decision carries a tag:
+This is the reference for field meanings, table grains and current implementation policies.
+The project overview and M2 brief require provenance, natural keys, history, contracts,
+idempotent loading, Kafka processing and twelve metrics. Choices below explain how M2 implements
+those requirements and why. Legacy `M2-T…` identifiers connect them to code and notebook comments;
+related decisions are grouped by subject rather than repeated in development order.
 
-- **Given:** written in the M2 brief, the project overview, the Dataset Description (DD) or a lab;
-  the place is cited.
-- **Ours:** a choice the brief leaves to us; the reason and the option not taken are given.
+M1's [null, time, symbol, deduplication and reconciliation policies](../../M1/docs/data_dictionary.md#policies)
+are inherited through imports. M1 files remain unchanged. [Metrics](metrics.md) defines each
+metric's population, window, estimator and null policy; [report](report.md) holds measured results;
+[findings](data_quality_findings.md) tracks defects and requirement gaps.
 
-Decision IDs are `M2-T<task>-<n>`, after the task of the M2 roadmap that made them. The `M2-` prefix
-keeps them apart from Milestone 1's IDs (`D-T5-3` and so on), which stay in
-[M1's data dictionary](../../M1/docs/data_dictionary.md).
+## Fields and conventions
 
-## How to use this dictionary
-
-For table grain (what one row represents), keys, sources and loading behavior, use the
-[warehouse model](warehouse_model.md). Exact warehouse column types, required/nullable fields
-and relationships are defined in [schema.sql](../marketsim_m2/warehouse/schema.sql), with comments
-beside domain-specific fields. The T18/T19 tables below describe all ten analytics outputs;
-[metrics.md](metrics.md) defines each required metric's population, units, time window and null policy.
-The [deliverables guide](deliverables.md) links each requirement to its implementation and evidence.
-Historical decisions remain in task order; T24 supersedes T1's default Spark heap with 1 GB.
-
-### Shared field meanings
-
-| Field or family | Meaning and convention |
+| Field or family | Meaning and storage |
 |---|---|
-| `run_id`, `security_id` | Simulation run and stable instrument identity. Ticker spelling is not the company key. `INDEX` is the synthetic index. |
-| `ticker_as_traded` | Ticker on the source record's date, retained across renames. Current attributes live in `dim_symbol`; dated ones in `symbol_version`. |
-| `source_file`, `source_row` | Source filename and zero-based record position (CSV header excluded). End markers do not become market facts. |
-| `bar_id` | Run, stable security and UTC minute joined with `|`; unique accepted minute identity. |
-| `_utc`, `_local`, `trading_date` | UTC instant, New York wall-clock time, and exchange-local date respectively. PostgreSQL local timestamps have no timezone; UTC timestamps are `timestamptz`. |
-| `minute_of_session` | Zero-based position from that date's session opening. The closing boundary is excluded. |
-| `open`, `high`, `low`, `close`, `volume` | Unadjusted supplied prices and share volume. They are not overwritten to match vendor conventions. |
-| `adj_factor`, `adj_close` | Backward split adjustment and close multiplied by that factor. Return calculations use adjusted prices. |
-| `lateness_s`, `quality_flags` | Seconds since the bar's end until receipt; pipe-separated nonfatal flags. Empty text means checked with no flag, not null. |
-| `reject_reason`, `reject_detail`, `raw_payload` | One of the eleven enum reasons, its explanation and the source evidence retained for the rejected record. |
-| Returns and correlations | Returns are natural-log ratios, not percentages. Annualisation, sample eligibility, approximations and empty-result rules are stated per analysis/metric. |
-| `regime`, `regime_ours`, `p_*` | Our market-state label and probabilities. Held-out truth is used only for the recorded metric-12 score, never for fitting the classifier. |
-| `numerator`, `denominator`, `value` | Counts and ratio for rate metrics; not every non-rate metric has these counts. `ALL` means the documented pooled population, not a simple average of runs. |
+| `run_id`, `security_id` | Stable simulation and instrument identities. Ticker spelling is not a company key. `INDEX` identifies the synthetic index. |
+| `ticker_as_traded` | Source-date ticker, retained through renames. `dim_symbol` stores latest attributes; `symbol_version` supplies dated attributes. |
+| `source_file`, `source_row` | Catalogue filename and zero-based source position; CSV header/blank lines excluded, JSON list positions and Parquet row positions preserved. |
+| `bar_id` | `run_id|security_id|UTC minute`; stable accepted minute identity. |
+| `_utc`, `_local`, `trading_date` | UTC instant (`timestamptz`), New York wall clock (`timestamp` without zone), exchange-local date. Session hours are `time`. |
+| `minute_of_session` | Zero-based position since that day's open; the closing boundary is excluded. |
+| `open`, `high`, `low`, `close`, `volume` | Supplied unadjusted prices and share volume. Vendor conventions do not overwrite them. |
+| `adj_factor`, `adj_close` | Backward split factor and `close × adj_factor`. Returns use adjusted prices. |
+| `lateness_s`, `quality_flags` | Receipt delay from minute-end and nonfatal pipe-separated flags. Empty flags mean checked with no flag, not null. |
+| `reject_reason`, `reject_detail`, `raw_payload` | One closed-enum reason, explanation, and original record text. Unknown run/ticker values remain storable in rejects. |
+| Returns | Natural-log ratios; daily close-to-close, overnight and intraday moves are distinct. Annualisation uses 252 trading days. |
+| `regime`, `regime_ours`, `p_*` | Our climate labels and probabilities, never the held-out truth during fitting. |
+| `value`, `numerator`, `denominator`, `n` | Metric result, optional counting components and sample size. Undefined/unused components may be null. `ALL` is a documented pooled population. |
 
-### Stream and workflow outputs
+## Warehouse model
 
-Exact stream SQL types are in [stream/schema.sql](../marketsim_m2/stream/schema.sql).
+DDL and exact column types: [warehouse/schema.sql](../marketsim_m2/warehouse/schema.sql).
+`dw` holds the warehouse, `analytics` Spark outputs, and `stream` recovery/bonus tables.
+PostgreSQL comments state each table's grain. The schema has 17 `dw` tables, including
+the source catalogue, symbol versions and our regimes.
 
-| Table/output | Grain and fields | Meaning/null rules |
+```mermaid
+erDiagram
+    source_file_catalog ||--o{ fact_bar_1m : source_file
+    source_file_catalog ||--o{ fact_rejected_record : source_file
+    dim_run ||--o{ fact_bar_1m : run_id
+    dim_symbol ||--o{ fact_bar_1m : security_id
+    dim_date ||--o{ fact_bar_1m : trading_date
+    dim_time ||--o{ fact_bar_1m : minute_of_session
+    dim_symbol ||--o{ symbol_history : security_id
+    dim_symbol ||--o{ symbol_version : security_id
+    dim_run ||--o{ fact_bar_daily : run_id
+    dim_symbol ||--o{ fact_bar_daily : security_id
+    dim_date ||--o{ fact_bar_daily : trading_date
+    dim_symbol ||--o{ fact_event : security_id
+    dim_run ||--o{ run_certification : run_id
+```
+
+The diagram shows core relationships; DDL also enforces vendor, event and catalogue links.
+Counts below distinguish batch populations from the normal July stream.
+
+| Table | One row and key | Source / count |
 |---|---|---|
-| `stream.completed_session` | Key `session_id`; `input_hash`, `results` (JSON), `saved_at` (UTC instant) | All fields required. Recovery identity hashes group/topic/ending offsets, with a mode version for T15. Results preserve the decisions for retry; this is not a table of market observations. |
-| `stream.watermarked_record` | Key (`source_file`, `source_row`); `kind`, `reason`, `record` (JSON) | Latest optional replay. `kind` is accepted/rejected. `reason` is null exactly for accepted records; rejected records require one enum reason. `record` holds the canonical-bar or reject fields above. |
-| `stream.window_5m` | Key (`run_id`, `security_id`, `window_start`); `record` (JSON) | Latest optional replay. JSON contains run/security, ticker, UTC window start/end, OHLC, summed volume and bar count. Start included, end excluded; absent minutes are not filled. |
-| `analytics.required_metrics` | Key (`number`, `metric`, `run_id`, `subject`); `value`, `numerator`, `denominator`, `n` | 385 rows cover twelve metric numbers. Metric-specific unused/undefined values may be null; see [metrics.md](metrics.md). |
-| [workflow_status.json](../output/workflow_status.json) | One latest execution: start time, status, current step when unfinished, completed command/exit-code/duration entries, finish time on success | Operational status, not a data-quality score. A failed stage stops dependent stages; it does not roll back all previously completed stages. |
+| `source_file_catalog` | Source file; `source_file` | Nine raw pack files |
+| `dim_run` | Run; `run_id`, also unique with `config_version` | Three flattened runs |
+| `dim_symbol` | Instrument; `security_id` | 30 companies plus INDEX |
+| `symbol_history` | Delivered change; `(security_id, change_type, effective_date)` | Three history records |
+| `symbol_version` | Dated instrument version; `(security_id, valid_from)` | 34 versions from M1 |
+| `dim_date` | Calendar weekday; `date` | 129 rows, including 124 trading days |
+| `dim_time` | Session minute; `minute_of_session` | 390 minutes, 09:30–15:59 |
+| `fact_bar_1m` | Accepted bar; `bar_id`; unique `(run_id, security_id, bar_start_utc)` and `(source_file, source_row)` | 4,240,455 batch + 1,671 stream |
+| `fact_bar_daily` | Derived daily bar plus vendor verdict; `(run_id, security_id, trading_date)` | 10,926 batch days |
+| `fact_vendor_daily` | Vendor bar; `(run_id, security_id, trading_date)`, unique source position | 10,831 vendor rows |
+| `fact_event` | Accepted event; `event_id`, unique source position | 59; applies across runs |
+| `fact_rejected_record` | Rejected input; `(source_file, source_row)` | 35,723 batch + 142 stream |
+| `symbol_daily_stats` | Return/range terms; `(run_id, security_id, trading_date)` | 10,926 derived rows |
+| `run_daily_market` | Market day; `(run_id, trading_date)` | 369 run-days |
+| `data_quality_metrics` | Metric/scope; `(metric, run_id)` | 34 SQL metric rows |
+| `regime_ours` | Climate/evidence/probabilities; `(run_id, trading_date)` | 369 run-days |
+| `run_certification` | Fact verdict; `(run_id, stylized_fact)` | 15 Spark scorecard rows |
 
-All three stream tables are separate from baseline `dw` facts. See [streaming.md](streaming.md)
-for Kafka topic names, keyed watermark boundaries, source identities, repeat behavior and restart
-guarantees. A new replay can add Kafka messages while leaving warehouse facts unchanged.
+Views: `trading_minute` expands actual daily sessions and bands (48,180 rows);
+`expected_bars` gives session minutes minus halts for every eligible run/security/day (10,926);
+`vendor_comparison` independently reconstructs delivered and vendor-convention verdicts (10,926).
+The catalogue holds path, format, size, SHA-256, record count/unit, ingestion time and format metadata.
 
-## Policies kept from Milestone 1
+### Identity and history choices
 
-M2 builds on M1's cleaning module, so M1's five required policies still hold unchanged: null (1),
-time convention (2), symbol resolution (3), deduplication (4) and reconciliation (5). They are
-stated once, in [M1's data dictionary](../../M1/docs/data_dictionary.md#policies), and not copied
-here, so the two can never disagree. Where M2 adds to one of them (for example, the stream in T13),
-the addition is recorded below under its task.
+| Policy / legacy IDs | Choice and reason |
+|---|---|
+| Natural keys, T7-4; T9-8 | Retain supplied stable text identities rather than surrogate counters: repeats need no external mapping and keys cannot shift when rows are added. Measured additional key/index cost is about 490 MB; [key-cost evidence](evidence/key_costs.csv). |
+| Dated attributes, T7-2/6; T8-3 | `dim_symbol` uses the latest cleaned version; history remains as delivered and `symbol_version` materializes M1's dated lookup. VALX is currently Technology, but pre-May rows join its earlier Energy version. This avoids repeating history reconstruction in SQL. |
+| Denormalisation, T7-3/5 | Facts retain `ticker_as_traded` and minute bars retain UTC/local time for direct interpretation. The daily vendor verdict shares the daily bar's grain. Company name, sector and shares remain in dimensions to avoid update anomalies. |
+| Provenance, T7-7/8 | Every stored source filename references the catalogue. Reject `run_id` has no foreign key because unknown runs must be retained. Structural keys/links live in PostgreSQL; detailed value rules live in Pandera. |
+| Calendar, T8-1/5/6 | Build dates/minutes from the supplied calendar. Trading-day numbers skip holidays. Bands give the last 30 minutes priority, then open, then 12:00–13:29 midday. The early close therefore has a different close band; the normal-day intraday analysis excludes it to avoid mixing close with midday. |
 
-## Decisions by task
+For example, SEC017's February fact retains ORBT, its current dimension says ORBX, and history
+records the rename effective 17 March. Dated joins use stable security plus validity interval,
+not the current ticker. The supplied index has no source row in `symbols.csv`; its definition
+comes from run configuration.
 
-### T0: folder layout, environment and setup checks
+### Loading and derived values
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T0-1 | M2 reads the course pack from `M1/data/raw`, read-only, and never copies it. | Ours | One raw zone, already checksummed in M1's T0. | A copy in `M2/`: about 60 MB more in git, and two copies that could drift apart. |
-| M2-T0-2 | M2 imports M1's `marketsim` package from `M1/` and never edits anything inside `M1/`. Importing `marketsim_m2` adds `M1/` to the end of Python's search path. | Ours | M1 is submitted and graded as it is. The brief says M2 builds on the M1 cleaning module, and importing it means the batch and the stream follow exactly the same rules. A problem found in M1's code is handled on the M2 side and recorded here. | A copy of the module in `M2/`: a fix to one copy would not reach the other. |
-| M2-T0-3 | Versions pinned from the labs that teach each tool: Pandera 0.33.1 (Lab 4), DuckDB 1.5.6 and pyarrow 26.0.0 (Lab 5), confluent-kafka 2.16.1 and pyspark-client 4.2.1 (Lab 7), with M1's pandas 2.3.3, numpy 2.2.6, SQLAlchemy 2.0.54, psycopg 3.3.5 and ipykernel 7.3.0. | Given · Labs 4, 5, 7 | Versions known to work together in the course; every laptop and Docker install exactly the same thing. | Unpinned versions: results could differ between laptops. |
-| M2-T0-4 | Pydantic 2.13.5. | Ours | Lab 4 pins 2.13.5 and Lab 7 pins 2.12.5; we take the newer one, from the lab that teaches contracts. | 2.12.5. |
-| M2-T0-5 | Python 3.11. | Ours | M1's module and Docker image (`python:3.11-slim`) already run on it, and it is installed on the laptop the work is built on; every pinned package installed on 3.11 without a conflict (`pip check`). The labs use 3.12, which is not installed; 3.14 is too new for numpy 2.2.6. | 3.12 as in the labs, kept as the fallback if a later package refuses 3.11. |
-| M2-T0-6 | Code lives in the `marketsim_m2` package from the start, with one notebook per phase that imports it and shows the checks. | Ours | The Kafka consumer and the Spark jobs run as programs, not notebook cells, so the code needs one home; the notebooks then never hold a second copy of a rule. | Notebook first, as in M1, which had to move every function into a module halfway (M1's T10). |
-| M2-T0-7 | pyarrow 26.0.0 in M2, where M1 pinned 19.0.1. M1's cleaning code runs under the newer version inside M2. | Ours | Labs 5 and 7 pin 26.0.0, and M2 has its own environment. T4 checks that M1's code gives the same curated tables under 26 by comparing them with `M1/output`. | Keeping 19.0.1: older than the labs' Parquet and DuckDB material. |
+| Policy / legacy IDs | Choice and reason |
+|---|---|
+| Dimensions, T8-4/7/8 | Stage then upsert changed rows only, catalogue first, all in one transaction. Retain/report dimension keys absent from the new source so existing fact links remain valid. Read back every loaded table; test folders never load the warehouse. |
+| Facts, T9-2/3 | Replace only each batch source slice; preserve stream rows. In one transaction, set aside outside rows, truncate, temporarily remove keys, `COPY` in 250,000-row chunks, restore outside rows and exact constraints, then `ANALYZE`. Rebuilding indexes once beat per-row checks; failure inside loading rolls back all five facts. Queries wait on the replacement lock. |
+| Load performance, T9-3 | Transaction-local maintenance memory is 512 MB. The recorded comparison found 63 seconds for this method versus 93 for staged upsert and 293 for delete/COPY with constraints in place. [Measurements](evidence/load_methods.csv) were rolled back; timings are machine-specific. |
+| Repeat checks, T9-1/5/6; T26-5/8 | Compare counts and sums of `hashtextextended(row as text, 0)`, then read back values/types, rerun bar/daily/reject schemas and check links/provenance. Tests measure pre-existing stream rows and plant non-colliding keys. Counts alone cannot detect changed values; checksums are change detectors, not cryptographic proof. |
+| Aggregates, T10-2/3/6 | Rebuild small SQL summaries transactionally. Daily adjusted returns use date-ordered prior closes; first returns are null. Market intraday realised volatility uses adjacent minute returns only. Preserve classified regimes; certification is loaded separately by S5. |
+| Reconciliation, T9-4; T10-5/7 | Keep M1's verdict on daily facts and independently recompute it in SQL. Compare adjusted prices within half a cent and volume in its inferred power-of-ten unit. Missing sides are separate. Use double-precision half-even rounding and exact float parsing so all M1 numerators, denominators and values agree. |
 
-### T1: the Docker stack
+Fact/aggregate final comparisons currently follow commit: loading rollback guarantees do not
+extend to those later failures. The [open findings](data_quality_findings.md#open-implementation-findings)
+record this distinction.
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T1-1 | Kafka `apache/kafka:4.4.0` as one container that is both broker and controller (KRaft mode), with an inside listener `kafka:19092` for containers and an outside listener `127.0.0.1:9094` for the laptop; Spark 4.2.1 as a Spark Connect server built from `apache/spark:4.2.1-python3` with Lab 7's four Kafka connector jars, reached through `pyspark-client`. | Given · Lab 7 | The lab's tested setup. A client is told to come back through the address its listener advertises, so each side of Docker needs its own. Spark and Java stay in the container; the laptop needs no Java. | ZooKeeper (removed in Kafka 4); a local Spark install with Java on every laptop. |
-| M2-T1-2 | PostgreSQL 17.11 and Adminer 5.5.1, with M1's login. | Given · M1, Lab 3 | Already proven together in M1. | None. |
-| M2-T1-3 | Project name `marketsim_m2`, with its own network and database volume, and ports 5435 (PostgreSQL), 8082 (Adminer), 9094 (Kafka), 15003 (Spark Connect), 4041 (Spark UI) and 8888 (JupyterLab), each listening on `127.0.0.1` only. Kafka advertises `127.0.0.1`, not `localhost`. | Ours | M1's database is never touched, and the ports differ from M1's (5434, 8081) and the labs' (5433, 8080, 9092, 15002, 4040), so any of those stacks can run beside this one. Nobody else on the network can reach the development passwords. `localhost` tries IPv6 first on Windows and can stall for a minute (M1, T1). | Reusing M1's stack and ports: M2's tables would mix with M1's graded ones. |
-| M2-T1-4 | The PostgreSQL JDBC driver 42.7.4 is downloaded into the Spark image when it is built, next to the Kafka jars. | Ours | Spark saves each analysis as a PostgreSQL table (brief, task 5), and Spark speaks to databases through JDBC. A fixed version is fetched once at build time; nothing is downloaded when Spark starts. | `--packages` at start-up: a download on every fresh container, through a cache the container user may not be able to write. |
-| M2-T1-5 | Kafka's memory is capped at 512 MB and Spark's at 2 GB; Spark uses 4 shuffle partitions and logs warnings only. | Ours (partitions: Given · Lab 7) | The stream is 1,814 messages, and the whole stack must fit in Docker's memory next to M1's 4.3 GB cleaning peak (T4). At rest it uses about 1.5 GB. Spark's default of 200 shuffle partitions suits clusters, not one laptop; T16 revisits it with the skew measurements. | Kafka's default 1 GB heap; Spark's default 1 GB driver, too small for 4.2 million bars. |
-| M2-T1-6 | Kafka's automatic topic creation is off. | Ours | By default Kafka creates any topic the first time it is named, with 1 partition. The raw topic must have 3 (DD App. B), so a typo or an early consumer must get an error, not a wrong topic. T12 creates the three topics on purpose. Checked: producing to an unknown topic fails and creates nothing. | Leaving it on and hoping no one mistypes a name. |
-| M2-T1-7 | Spark's session time zone is UTC, and `M2/data` is mounted read-only into the Spark container at `/opt/m2/data`. Spark reaches PostgreSQL as `postgres:5432` whoever starts the job. | Ours (UTC: Given · Lab 7) | UTC matches M1's time convention. Spark reads files from its own disk, so the data folder must be mounted; Spark only reads files and saves its results to PostgreSQL. Spark itself runs inside the stack, so it uses the inside address. | Copying data into the image; a writable mount nobody needs. |
-| M2-T1-8 | All of M2's Python runs in a **workbench** container: `python:3.11-slim` with exactly `requirements.txt`, plus JupyterLab 4.5.4 (`requirements-workbench.txt`), with the repository mounted live at `/work` and the inside service addresses set through `MARKETSIM_*` variables. A laptop `M2/.venv` stays possible. | Ours | During T1, Windows' Smart App Control on the build laptop blocked the compiled parts of `psycopg` and `confluent-kafka` (in `M1/.venv` too), while DNS was failing; once the network was back it let them load again. A Linux container does not depend on that check, gives every member the same setup on any operating system, and is the image the one-command run of T24 needs anyway. The team chose this option. | Turning Smart App Control off (it removes a Windows protection and usually cannot be turned back on without resetting Windows); swapping to pure-Python libraries (pg8000, kafka-python), which departs from Lab 7's confluent-kafka and loads 4.2 million rows more slowly. |
-| M2-T1-9 | The service tests skip, with their reason, when their service is not running or their library cannot load. | Ours | The T0 tests then still run on any laptop, and a skipped test says exactly what to start or where to run instead. | Failing: a red test for a stopped container says nothing about the code. |
+## Contracts and quarantine
 
-### T2: record contracts and rejection reasons
+Source: M2 task 1 and the shared rejection vocabulary; implementation choices T2–T4.
+[Record models](../marketsim_m2/contracts/records.py), [reason selection](../marketsim_m2/contracts/reasons.py),
+[zone schemas](../marketsim_m2/contracts/schemas.py).
 
-The supplied roadmap copy lists T2's record models, rejection enum and tests, but omits the
-detailed phase/task sections. This implements that stated scope. Reader integration is T3;
-whole-table checks and comparison of rebuilt outputs with M1 are T4.
+| Choice | Reason |
+|---|---|
+| Validate original records per format; CSV values remain text, JSON remains nested, Parquet uses 200,000-row batches. Explicitly parse numeric CSV fields and reject inappropriate booleans/fractional integers. | Models must see delivered structure; batch reads bound memory. |
+| Forbid missing/extra keys, but allow present-null bar fields and preserve raw timestamp text. Keep original inputs rather than model dumps. | Structural checking must not pre-empt M1's business priority or erase evidence; a duplicate with empty close still receives `DUPLICATE_BAR`. |
+| Validate nested run arrays and event-type-specific details; EOS is its own model. Test the regime-label model with invented rows only. | Nested dictionaries and control messages require actual structure checks without exposing held-out answers. |
+| Unparseable JSON → `UNPARSEABLE_RECORD`; required empty value → `MISSING_REQUIRED_FIELD`; other broken structure → `SCHEMA_VIOLATION`, selecting one reason by priority. | Text `"N/A"` differs from null. Readable bars continue to M1's established cross-record/business checks. |
+| Halt on invalid reference rows or broken whole-file structures/types; quarantine individual event/vendor/bar records. | A defective reference or missing column can invalidate every downstream interpretation. |
+| Filter quarantined event positions before flattening or curation; retain positions and rejected payloads. | A parser must not fail on an event already refused at the door. Empty event-type detail columns remain available even when all such events are rejected. |
+| Raw tables check shape/accounting; curated bars check finite positive prices/factors, nonnegative volume/lateness, valid OHLC, unique identities, valid references/session and allowed flags. | Raw dirty values belong to cleaning; curated guarantees protect downstream calculations. |
+| Quarantine failing curated bar rows before building daily bars. Halt on failed derived/reference/reject rows or table-level checks. Name row checks by their enum reason and collect failures lazily. | A bad bar is isolatable; a broken derived table indicates an implementation or structural failure requiring a halt. |
+| Freshness requires newest bars on each run's final date and no receipt after that run's selected export. | Late bars are permitted by M1; an arbitrary delay cap would contradict that policy, while receipt after export is impossible. |
+| Rebuild curated outputs through M1's functions, compare with saved M1 tables, and write reports only for real raw inputs. | Proves compatibility under M2's dependencies and prevents broken fixtures overwriting production evidence. |
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T2-1 | `RejectReason` uses exactly M1's eleven names in the same order; `REJECT_PRIORITY` exposes that order. A test compares it directly with M1's source constant. | Given · DD §4 (the names and their order); the test against M1's constant is ours | Rejection reports must retain the same meaning across milestones. | Renaming reasons or inventing another catch-all. |
-| M2-T2-2 | Raw Pydantic models check fields, types and nested structure; extra and omitted keys fail. CSV numeric text is explicitly parsed, without accepting booleans or fractional volumes as integers. | Ours | CSV delivers text; JSON and Parquet already carry numeric types. Automatic broad conversion could hide bad values. | Applying the same permissive conversions to every source. |
-| M2-T2-3 | All bar fields are required but may contain null. Bar timestamps stay as delivered, and price/range, duplicate, symbol, run and session decisions remain with M1's cleaning. Passing a raw contract does not mean a bar is accepted. | Ours | A duplicate with a missing close must still be `DUPLICATE_BAR`. Present-but-null and omitted keys are distinct structural cases. | Rejecting every bad price or timestamp immediately as `SCHEMA_VIOLATION`. |
-| M2-T2-4 | Keep original records for cleaning and quarantine; do not replace them with `model_dump()`. Models do not uppercase tickers, replace sector aliases, fix prices or convert sigma units. | Ours | M1 already owns those policies; type checking must not erase source evidence or change its inputs. | A second cleaning implementation inside the models. |
-| M2-T2-5 | Run models check all nested objects and three-state array dimensions. Earnings, split and halt models each require their own details. Stream bars and the `EOS` control marker have separate models. | Ours | An arbitrary dictionary would leave nested fields unchecked; the end marker is not a bar. | Treating any JSON object as valid, or rejecting the end marker as a malformed bar. |
-| M2-T2-6 | Define the regime-label model, but test it only with invented records; the real label file remains reserved for T22. | Ours | Completes record coverage without using the answers during preparation or analysis. | Reading real labels in T2's tests. |
+The enum order is `DUPLICATE_BAR`, `UNKNOWN_SYMBOL`, `UNKNOWN_RUN`, `MALFORMED_TIMESTAMP`,
+`OUTSIDE_SESSION`, `INVALID_OHLC`, `INVALID_NUMERIC_RANGE`, `MISSING_REQUIRED_FIELD`,
+`LATE_BEYOND_WATERMARK`, `UNPARSEABLE_RECORD`, `SCHEMA_VIOLATION`.
+Cross-record decisions are not made by an isolated Pydantic model.
+Broken copies are generated from raw files into ignored `data/`; real inputs are never edited.
+The latest second demonstration was killed rather than reaching its intended diagnostic.
 
-#### Boundary for T3 and T13
+## Flattening and catalogue
 
-The enum does not assign reasons. A reader must distinguish unreadable input from a readable
-record with structural errors, retain the original payload and source position, and choose only
-one reason under the documented priority and available checks. It must not blindly turn all
-Pydantic failures into `SCHEMA_VIOLATION` or discard failed records. The existing M1 reason
-selection remains responsible for readable batch-bar business rules. Cross-record checks
-(duplicates, reference matches and history consistency) cannot be decided by one record model.
+M2 task 3; choices T5–T6. [Flattening SQL](../marketsim_m2/flatten/) and
+[catalogue](../marketsim_m2/catalog.py) preserve these rules:
 
-Empty CSV delisting dates and closed-day session times remain allowed, as do lowercase tickers,
-the `Information Technology` sector alias and percentage-unit sigma values. Reference-file
-business checks remain in M1; T4 adds table-level contracts.
+- Declare JSON/CSV types rather than infer them. Cast offset timestamps to UTC instants explicitly;
+  keep an event's source-local date separately. Automatic inference can lose zones or move its date.
+- Flatten each run's fixed-state arrays/matrix into columns, but event lists into rows with original
+  zero-based positions. File-level exchange metadata is not repeated on every fact. This preserves grain.
+- Keep latest equivalent run export per key, convert percentage sigma while retaining its original,
+  normalize tickers and split ratios, and halt on conflicting exports or invalid nested/history values.
+  These are M1 decisions re-expressed in DuckDB, not new interpretations.
+- Use in-memory UTC DuckDB and external `.sql` files; match M1's output types, including nullable halt
+  minutes. Compare flattened values/types with M1 on each real-pack run.
+- Catalogue all nine inputs. Hash SHA-256 in 1 MB chunks and reject delivery checksum differences.
+  CSV counts exclude header/blank lines, JSON counts elements, and Parquet uses footer rows;
+  reader counts must agree. Format-specific header/footer metadata explains what each count means.
+- Keep the first ingestion time for unchanged `(name, hash)` and commit the small catalogue CSV.
+  This makes fresh-clone provenance stable. Labels are hashed and line-counted without inspecting
+  their truth values for classification. Raw files remain in M1 rather than adding object storage.
 
-### T3: the door, every record checked as it is read
+## Storage choices
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T3-1 | Every record of the seven batch files is checked by its T2 model as it is read (`marketsim_m2/readers.py`). A record that fails is quarantined with one enum reason, its source file and row, and its raw payload; nothing is dropped. | Given · M2 brief, task 1 | "A Pydantic model per record type validating where data enters, at the file reader", and "violations go to quarantine with an enum reason, never silently dropped". | None. |
-| M2-T3-2 | The door reads each file in its own format, without changing anything: CSV with the `csv` module (every value stays text), JSON with `json` (nested objects stay nested), Parquet in batches with `pyarrow`. M1's own readers then read the file again for cleaning. | Ours | The models must see each record exactly as delivered. The run model checks the nested tree, which M1's reader flattens; pandas would already have converted CSV values. Reading twice costs about a second, except the bars (below). | Validating the DataFrames M1's readers return: by then the shape the contract describes is gone. |
-| M2-T3-3 | One reason per refused record, from a written rule (`contracts.reasons.door_reason`): text that is not JSON is `UNPARSEABLE_RECORD`; a required value that is empty (`""` in CSV, `null` in JSON or Parquet) is `MISSING_REQUIRED_FIELD`; every other broken shape is `SCHEMA_VIOLATION`: an omitted or unknown key, a wrong type, a value outside its allowed set, a CSV row with more or fewer fields than its header. Several problems in one record: the first in §4 order. So the stream's close `"N/A"` is `SCHEMA_VIOLATION`. | Ours | Follows M1's null policy (policy 1): a value is missing only when it is empty, and text such as `NA` is never read as missing. T2's models already tell an omitted key from an empty value (M2-T2-3). | Reading `"N/A"` as missing (`MISSING_REQUIRED_FIELD`): the stream would follow a different null policy from the batch. Calling every failure `SCHEMA_VIOLATION`: an empty value would lose its more precise reason. |
-| M2-T3-4 | Quarantine or halt, by file. A failure in a reference file (calendar, symbols, symbol history, runs) stops the pipeline with exit code 1, after listing up to five failing rows. A failure in a record file (events, vendor, bars) quarantines that record and the run carries on. A file broken as a whole (a wrong CSV header; `events.json` without its `exchange` and `events`) stops the pipeline, whatever its kind. | Ours (the pattern of Lab 4, "Quarantine or halt") | Every bar depends on the reference files: one wrong calendar row would mislabel thousands of bars, and M1 already stops its cleaning on a bad reference value. One bad bar, vendor row or event is only itself. A wrong header means every row is wrong. | Quarantining reference rows and carrying on with a calendar or symbol list that has holes. |
-| M2-T3-5 | Door quarantine rows have exactly the columns of M1's rejects table: `source_file`, `source_row`, `reject_reason`, `reject_detail`, `run_id`, `ticker`, `raw_payload`. `source_row` is the record's 0-based position in its file (a CSV data row, a JSON list position, a Parquet row), with blank CSV lines skipped and not counted as M1's pandas reader does. `raw_payload` is the record as delivered, as text. | Ours | T9 loads both into one `fact_rejected_record`; positions must match M1's so a reject points at the same row either way. | A separate layout for door rejects. |
-| M2-T3-6 | Bars are checked in batches of 200,000 rows. | Ours | M1's slice size. Measured on the real file: 4,276,175 bars in about 28 s, with the notebook's kernel peaking near 0.56 GB. | Reading the whole Parquet file into Python objects at once: several GB. |
-| M2-T3-7 | The handover: M1's readers read each file and skip only the positions the door quarantined (`readers.admitted`); with nothing quarantined, M1 gets the same frame, untouched. | Ours | The door must not change what M1's cleaning sees beyond removing what it refused, so M1's counts stay comparable (T4 checks them). | Passing the door's own records on to M1: they are dictionaries, not M1's typed frames. |
-| M2-T3-8 | `python -m marketsim_m2.pipeline --stage door` writes `output/door_report.csv` (no timings, so a rerun leaves git unchanged) only when it reads the real raw zone; the quarantine goes to `data/door/<raw folder>/quarantine.parquet`, which is not committed. | Ours | A run on a test folder (`--raw-dir`, T4) must never overwrite the committed results. | Writing every run's report into `output/`. |
+M2 task 2; choices T11. Full measurements are linked in the [report](report.md#storage-benchmark).
+The lake retains 20 canonical columns with warehouse-compatible types and microsecond timestamps:
+Spark cannot read the curated nanosecond timestamp encoding. Files are sorted by run, security and
+time to help row-group pruning. Hive folders expose partition keys as columns.
 
-### T4: whole tables between zones, and a deliberately broken input
+Benchmark CSV, single-file snappy/zstd, and zstd partitions by run, run/month and run/day. Verify
+whole-row hashes and equal query answers before comparing median timings after a warm-up, on both
+host-shared and container-local disks. Quote empty CSV flags and disable quoted-null recognition
+so empty text survives. Write one folder with one `COPY` to retain sorting and stable file counts;
+DuckDB's partition writer otherwise split folders and lost ordering. Choose by-run zstd for few
+files, useful run pruning and much smaller size than CSV. Rebuild ignored lake files from curated
+data; the full workflow separately runs the benchmark. Replacement atomicity remains an open issue.
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T4-1 | A Pandera schema at each hand-over between zones (raw → curated → warehouse), covering types, ranges (positive prices, non-negative volume), valid OHLC, uniqueness, references and freshness. Violations are quarantined with an enum reason, and the pipeline is shown failing on a deliberately broken input. | Given · M2 brief, task 1 | The brief's wording; with T2 and T3 it completes the 6 contract marks. | None. |
-| M2-T4-2 | The curated zone is rebuilt by `curate.py`, which calls M1's cleaning functions in M1's own order (as `M1/marketsim/pipeline.py` does) on the rows the door admitted. An assertion inside M1's code becomes a contract halt that names the step. After every run on the real pack, the curated tables are compared with M1's committed outputs (`output/curated_vs_m1.csv`). | Ours | The contracts then guard real hand-overs, the door's quarantine really keeps rows out of the cleaning, and M2 provably starts from M1's graded tables. Measured: the canonical bars of all three runs, the rejects, the daily bars and the reconciliation equal `M1/output` value for value, so M1's code gives the same result under pyarrow 26 (closes M2-T0-7). | Reading `M1/output` as the curated zone: the contracts would check files nothing rebuilt, and the door could not keep a row out of the cleaning. |
-| M2-T4-3 | What each zone checks. **Raw → cleaning** (`raw_bars_schema`): the bars as M1's reader returns them have exactly §3.5's columns and types, and every admitted row appears exactly once. **Cleaning → curated** (`curated_bars_schema` and the others): the canonical bars have their types; the four prices, `adj_factor` and `adj_close` above 0 and finite; volume and lateness 0 or more; low ≤ open, close ≤ high; `bar_id` and (run, company, bar start) unique; a run from `sim_runs.json`; a company version valid on the trading date for that ticker; a minute inside that day's session; quality flags from M1's list; freshness; and the accounting (accepted = received − every rejected bar). The rejects have one closed-enum reason each and one row per (file, row); the daily bars a unique key, positive prices, valid OHLC and 1 to 390 minute bars; the reconciliation one of its four statuses and a unique key; the calendar, symbols, symbol versions and runs their keys and allowed values. **Curated → warehouse**: the same curated schemas, on the tables read back from PostgreSQL (T9). | Ours | Each guarantee the warehouse and the metrics rely on is stated once, where it must hold. The raw zone only checks shape: the raw bars are allowed to be dirty, that is what the cleaning is for. | Range checks on the raw bars: they would fail on the 35,720 rows M1 rejects on purpose. |
-| M2-T4-4 | Every row check is named after the reject reason it guards: `INVALID_NUMERIC_RANGE`, `INVALID_OHLC`, `UNKNOWN_RUN`, `UNKNOWN_SYMBOL`, `OUTSIDE_SESSION`, `MALFORMED_TIMESTAMP` (lateness below 0: received before the bar ended, M1's rule), `SCHEMA_VIOLATION` (a value outside its allowed set); Pandera's own checks map an empty value to `MISSING_REQUIRED_FIELD` and a repeated key to `DUPLICATE_BAR` (later copies only). A row that fails several gets the first in §4 order. | Ours | A failing row's reason is then the name of its check: no second table of rules to keep in step. The order is the same as M1's and the door's. | A generic `SCHEMA_VIOLATION` for every Pandera failure: the precise reason would be lost. |
-| M2-T4-5 | Quarantine or halt, by table. A failing row of the curated bars leaves the table and joins the rejects with its reason and the curated row as its payload; the daily bars are then built from the bars that remain. Any table-level failure (a missing column, a wrong type, freshness, the accounting) and any failing row of the rejects, the daily bars, the reconciliation or a reference table halts with exit code 1. | Ours (the pattern of Lab 4) | The bars are records: one bad bar is one bad bar, as at the door. A bad row in a table built from other tables means the code that built it is wrong, and a broken table means every row of it is suspect. | Halting on every failing bar; quarantining rows of derived tables, which would hide a bug in the cleaning. |
-| M2-T4-6 | Freshness: each run's newest bar is on the last day of its window, and no bar was received after its run was exported (`created_at` in `sim_runs.json`; for RUN-2025B, its later export, which M1 keeps). | Ours | The brief names freshness but not its rule. Measured: all three runs end on 30 June 2025, their window's last day; the last bars arrived on 30 June between 20:02 and 20:28 UTC; the exports were written on 2 July at 06:00 UTC (RUN-2025B on 3 July at 09:20 UTC). A bar received after its run's file was written is impossible, and M1 sets no maximum delay (its policy 2), so only this contract catches it. | A fixed maximum lateness: M1 deliberately keeps late bars, flagged `LATE`. |
-| M2-T4-7 | Schemas run with `lazy=True`. A halt message lists every failing check with its count of rows and the first row; for freshness it names the run, the bar and its source row. | Ours (Lab 4) | Every problem is reported at once, in words someone can act on. | Stopping at the first failure. |
-| M2-T4-8 | The deliberately broken input is built by `python -m marketsim_m2.broken_pack` from the real files into `M2/data/` (not committed): `broken_pack_structure` (the bars without their `close` column) and `broken_pack` (one problem for each layer: a vendor row with an empty volume, three bars M1 rejects, one bar received after its run's export). `--evidence` runs the pipeline on both and saves what it printed in `docs/evidence/failing_run.txt`. | Ours | The raw files are never edited, the planted rows are chosen by run, company, day and minute from M1's clean accepted bars so anyone gets the same copies, and the evidence shows each layer doing its job. | A committed copy of the 56 MB pack with edits. |
-| M2-T4-9 | The door halts when `bars_1m.parquet` has columns or types other than §3.5's (M1's `EXPECTED_BAR_SCHEMA`), as it does for a CSV with the wrong header. | Ours (completes M2-T3-4) | Parquet stores one type per column, so a missing or wrongly typed column breaks every row; without this the door would quarantine all 4,276,175 rows one by one. | Quarantining every row of a broken file. |
-| M2-T4-10 | The curated tables are written to `data/curated/<raw folder>/` as Parquet (not committed; T9 loads them, T11 partitions the bars). The committed reports `output/zone_checks.csv` and `output/curated_vs_m1.csv` are written only from the real raw zone, without timings. `--stage X` runs every stage up to X, because each stage needs the one before. | Ours | Same rule as the door's report (M2-T3-8): reruns leave git unchanged and test folders never overwrite committed results. | Committing the 138 MB curated bars file. |
+## Streaming choices
 
-### T5: runs, events and the symbol history, flattened in DuckDB
+M2 task 4; choices T12–T15 and T26-4. [Producer](../marketsim_m2/stream/producer.py),
+[consumer](../marketsim_m2/stream/consumer.py), [stream DDL](../marketsim_m2/stream/schema.sql).
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T5-1 | `sim_runs.json` and `events.json` are flattened in DuckDB, and `symbol_history.csv` read there too, by three SQL files (`marketsim_m2/flatten/runs.sql`, `events.sql`, `symbol_history.sql`). They become the rows of `dim_run`, `fact_event` and `symbol_history` (T8, T9). | Given · M2 brief, task 3 and its table of files | "Flatten `sim_runs.json` and `events.json` in DuckDB rather than by hand"; "flatten again, this time in DuckDB, and load as dimensions and a fact". | None. |
-| M2-T5-2 | A run's configuration is keyed on (`run_id`, `config_version`); one row per key. | Given · DD §3.4 | The natural key of the run dimension. | None. |
-| M2-T5-3 | Types are stated, never guessed. The JSON files are read as text (`read_text`) and shaped by `from_json` with a written structure; the CSV is read with `auto_detect = false` and its columns' types. Times stay text until they are converted on purpose: `time::TIMESTAMPTZ` for the UTC instant, using the offset written in it, and `left(time, 10)::DATE` for the local date written in it. | Ours | Measured: left to guess, DuckDB read `"2025-07-02T08:00:00+02:00"` as a plain `TIMESTAMP` of 06:00, the right instant but without its offset or any zone; an event written `21:30 -05:00` would move to the next day in UTC, while M1 keeps the local date written in the text (M1's policy 2). The same lesson as M1 reading every CSV as text first. | `read_json` with automatic detection, as in Lab 6's exercise: fine for that feed, silently wrong for times with offsets. |
-| M2-T5-4 | M1's flattening rules (its T4, T5 and T6), now in SQL. Kept: the latest export of each key (`QUALIFY row_number() ... = 1`); sigma above 1 divided by 100, the delivered value kept in `sigma_annual_raw` and the row flagged `SIGMA_PERCENT_UNITS`; tickers trimmed and upper-cased; a split ratio `"2:1"` read as 2.0. The SQL itself stops (DuckDB's `error()`) when two copies of a key differ in anything but `created_at`, the climate states are not calm, normal, stressed in that order, an event's type is unknown, an `event_id` repeats, an event carries another type's details, a change type is unknown, a change repeats, or a history value breaks its type's rule. | Ours (M1's decisions, unchanged) | The decisions were made and justified in M1; only the tool changes, so the result must not. A broken rule stops the flattening with exit code 1 and the reason, as M1's assertions did. | Re-deciding them; picking one copy silently when copies differ. |
-| M2-T5-5 | Objects become columns, reached with a dot (`run.parameters.volatility.sigma_annual`). Lists with a fixed meaning become columns: the three climate states, the 3 × 3 transition matrix and the three market weights (DuckDB counts list positions from 1). The events list becomes rows, one per event, each with its 0-based position (`generate_subscripts`); the file's `exchange` label is not carried onto them. | Ours (the moves of Lab 6) | One row per run and one per event is the grain the warehouse needs. A state's multiplier is a setting of the run, not a row of its own. Carrying a file-level value onto 62 rows is Lab 6's grain trap. | One row per state or per matrix cell: the run's settings would be spread over 9 rows. |
-| M2-T5-6 | The SQL lives in `.sql` files with a `{raw_dir}` placeholder; `marketsim_m2/flatten` runs them in an in-memory DuckDB set to UTC, turns a refused rule into a contract halt naming the file, gives every column M1's type (text as `string`, times in nanoseconds, `halt_minutes` as a nullable integer), and leaves out any event the door quarantined (by its position). | Ours | Each SQL file reads on its own and can be explained line by line; matching M1's types makes the comparison exact and the later loads uniform. | SQL strings inside Python code. |
-| M2-T5-7 | A new pipeline stage, `flatten`, runs after the door and before `curate`. It writes the three tables to `data/flattened/<raw folder>/` (not committed; T8 and T9 load them) and, for the real pack, checks that each equals M1's pandas table exactly (same columns in the same order, same types, same values), in `output/flatten_vs_m1.csv`; a difference stops the run. | Ours | Proof that the new tool gives the old, justified result, on every run. Measured: all three tables equal M1's, in about 0.3 s. | Trusting the SQL without a comparison. |
+| Choice | Reason |
+|---|---|
+| Raw `marketsim.bars`, curated `marketsim.bars.curated`, rejected `marketsim.bars.rejected`: three partitions, one replica, ticker keys. Reject incompatible existing layouts without resetting topics. | Preserves per-ticker order and existing progress on the single broker. |
+| Send source order, source-row headers and original malformed string bytes; recover routing keys without repairing payloads. Confirm data delivery before copying EOS to every partition. | All bad inputs must reach validation, and completion must cover all partitions. |
+| Pace data at 100 messages/second by default, configurable with `--rate` or `replay(..., rate=...)`; require a finite positive rate. Use monotonic deadlines and wait a full interval after each send; do not pace EOS after delivery confirmation. | Implements M2 task 4 without altering event timestamps. Backpressure may slow replay but cannot create catch-up bursts; EOS remains a completion signal. Verified by deterministic clocks and an isolated live replay. |
+| Producer idempotence, `acks=all`, bounded queue/flush checks; each invocation appends a replay. | Acknowledged completion is explicit; producer retries do not provide exactly-once results across separate invocations. |
+| Buffer one session, pause finished partitions, require matching EOS on all three, cap at 10,000 data records and default 30-second idle timeout. | Earliest recorded receipt decides duplicates, not cross-partition Kafka arrival order. Incomplete/oversized sessions halt without progress. |
+| Apply shared raw contracts then M1 cleaning; extend only INDEX lookup through the supplied calendar and explicitly reject malformed receipt text. | July INDEX bars remain valid without altering M1's batch window; malformed JSON timestamps cannot silently become null. |
+| Upsert baseline facts and exact output journal in one database transaction, then publish Kafka outputs and offsets transactionally. Output readers use `read_committed`. | Recovery after database commit reuses identical saved decisions, without claiming an atomic commit across both systems. |
+| Advisory lock, stable transactional identity, explicit partition assignment, group `marketsim-t13`. | One local consumer avoids concurrent writers racing over the same finite replay. |
+| Journal identity includes group/topic/ending offsets and input hash; retain it for recovery. New replays preserve source-keyed facts but append Kafka outputs. | A retry and a deliberate replay differ. Do not delete topics/reset offsets under a saved journal. |
+| Fresh partitions explicitly seek beginning; restarts use committed positions. Late-start proof uses temporary topics/group, acknowledged producer completion and source-row/offset assertions. | Retained messages are consumed without relying on `auto_offset_reset`; test resources do not reset production progress. |
+| Retry only coordinator-not-ready errors with 0.5-second exponential backoff capped at 8 seconds, for at most 60 seconds; wait up to 30 seconds for topic metadata. | Broker health/creation acknowledgements do not prove immediate coordinator/metadata readiness. Permanent/fatal errors still halt. |
 
-### T6: the source-file catalogue
+### Watermark and windows
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T6-1 | Each source file is catalogued by path, format, size, content hash, row count and ingestion time (`marketsim_m2/catalog.py`), so the warehouse can point back at exactly what it was built from. | Given · M2 brief, task 3 | The brief's wording; with T5, the 3 "beyond tables" marks. | None. |
-| M2-T6-2 | All nine files of the pack are catalogued, including `stream_bars.json` (the stream's warehouse rows will point to it) and `regime_labels.csv`, of which only the hash, the size and the count of data lines are taken: its values are not read until T22. | Ours | The catalogue describes everything the warehouse is, or will be, built from; counting a file's lines does not use its answers. | Leaving the labels out: T22's scores would point at a file the catalogue does not know. |
-| M2-T6-3 | SHA-256, read 1 MB at a time, is compared with the `SHA256SUMS` delivered with the pack (`matches_delivery`); a difference stops the pipeline. This check moved from the door into the catalogue stage. | Ours (Lab 6's hashing) | The same fingerprint M1 recorded in its T0. Chunks keep memory flat whatever the file size. Moving the check means the 56 MB of bars is hashed once per run, not twice. | Hashing in the door as well. |
-| M2-T6-4 | `row_count` is the file's own count of records before any cleaning, with `row_unit` saying what was counted: CSV data rows (the header and blank lines excluded, as the door counts), JSON array elements, the elements of `events.json`'s `events` list, Parquet rows from its footer. The door's counts must equal the catalogue's (`check_counts`); a difference stops the run. | Ours | Two independent counts of every file; with them the accounting holds end to end: 4,276,175 bars in the file = 4,240,455 accepted + 35,720 rejected. | One count for every format, such as lines of text, which means nothing for Parquet. |
-| M2-T6-5 | `details` holds per-type metadata read from each file's header or footer, as JSON text: a CSV's columns and delimiter; a JSON file's top-level shape (an array's element types, an object's keys and the list holding its records); a Parquet file's columns and types, row groups, compression and writer. | Ours (Lab 6's per-type metadata) | It describes each file without its data being read, and shows things worth knowing at a glance: the bars' 5 zstd row groups, the stream's 13 strings among 1,801 objects. | A bare row of size and hash. |
-| M2-T6-6 | One row per file, keyed on its name, the value warehouse rows carry in `source_file` (T7 makes it a foreign key). `ingested_at_utc` is when this exact content, this (name, hash), was first catalogued: an unchanged file keeps its row and time, so a rerun changes nothing; a changed file gets its new hash and a new time. | Ours | The catalogue is idempotent like every load, and a rerun leaves the committed file byte-identical (checked). A raw file cannot change silently anyway: M2-T6-3 stops the pipeline first. | Stamping the current time on every run: git would show a change every time anyone ran the pipeline. |
-| M2-T6-7 | The real pack's catalogue is committed as `output/source_catalog.csv`, which is also where first ingestion times are remembered; it is written only from the real raw zone, and loaded into PostgreSQL in T9. | Ours | A fresh clone carries the same catalogue and times; test folders never overwrite it. | Keeping it only in the database, which a clean clone starts without. |
-| M2-T6-8 | `catalog` is the pipeline's first stage, before the door: a file is described before anything reads it. After `curate`, every curated row's `source_file` must name a catalogued file (`check_points_back`): the rule T7 makes a foreign key. | Ours | Record what arrived before acting on it; prove the warehouse can point back before it exists. | Cataloguing after the load. |
-| M2-T6-9 | The files stay in the repository's raw zone; they are not copied into object storage. | Ours | Lab 6 stored media files in an S3-compatible store, but the brief asks for the catalogue, not for moving files, and the pack already lives, checksummed, in `M1/data/raw`. A ninth service would cost memory for no mark. | Adding Silo (Lab 6's object store) to the stack. |
+The optional group is `marketsim-t15`. Outputs are `marketsim.bars.watermarked`,
+`marketsim.bars.watermark-rejected`, and `marketsim.bars.windows-5m`, read with `read_committed`.
+Track maximum valid event minute per run/ticker while messages arrive; reject strictly before
+maximum minus 60 seconds and allow equality. Invalid records cannot advance the clock. Earlier
+business reasons win over watermark lateness. Receipt-delay `LATE` flags are a separate concept.
 
-### T7: the star schema
+UTC five-minute intervals are start-inclusive/end-exclusive, grouped by run/security. OHLC,
+volume and bar count use accepted bars only, with no filling. Finalize at all EOS markers to
+preserve duplicate selection; this is finite-session Python aggregation, not Spark's global
+watermark or an unbounded continuously emitted window. State resets per session. Separate
+latest-replay snapshots and a versioned journal identity prevent mixing bonus/baseline decisions.
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T7-1 | A star schema in PostgreSQL with the dimensions `dim_run`, `dim_symbol`, `dim_date` and `dim_time`; the facts `fact_bar_1m`, `fact_bar_daily`, `fact_vendor_daily`, `fact_event` and `fact_rejected_record`; the aggregates `run_daily_market`, `symbol_daily_stats`, `run_certification` and `data_quality_metrics`. Every table states its grain as a PostgreSQL comment and in [`warehouse_model.md`](warehouse_model.md). | Given · M2 brief, target data model | "A documented analytical model in PostgreSQL, not one wide CSV." | None. |
-| M2-T7-2 | `dim_symbol` has one row per security, keyed on `security_id`, with its attributes at the end of the window; renames and sector and share changes are loaded as they are into `symbol_history`, keyed on (`security_id`, `change_type`, `effective_date`). | Given · M2 brief | "So a bar traded under an old ticker can still be traced to the right name." | None. |
-| M2-T7-3 | Facts carry `security_id` and `ticker_as_traded`; `fact_bar_1m`, `fact_vendor_daily`, `fact_event` and `fact_rejected_record` keep `source_file` and `source_row`. | Given · M2 brief, DD §5 | The brief's wording; provenance must survive into the warehouse. | None. |
-| M2-T7-4 | Natural keys, not surrogate integers: `security_id`, `run_id`, `date`, `minute_of_session`, `bar_id` (run, security and bar start in UTC, from M1), `event_id`, and (`source_file`, `source_row`) for rejects. | Ours | The brief keys `dim_symbol` on `security_id` and loads on a declared natural key (`bar_id` for bars). Natural keys never change (DD §3.1 for `security_id`), so loading twice gives the same keys, which T9's run-twice test needs; numbers from `row_number()` could shift when a row is added. They are already proved unique (T4). The cost is text keys in a 4.2-million-row fact, measured in T9. | Lab 5's surrogate keys (`restaurant_key`), with a key map kept between loads. |
-| M2-T7-5 | Denormalised on purpose: `ticker_as_traded` on every fact (the brief's requirement: the name at the time without a dated join); both `bar_start_utc` and `bar_start_local` on `fact_bar_1m` (M1's policy 2: UTC for ordering and lateness, local time for sessions); the vendor comparison (`vendor_status`, `vendor_mismatched_fields`) on `fact_bar_daily`, because it has exactly one row per daily bar (10,926 each). Sector, company name and shares stay in the dimensions only. | Ours | Each copy saves a join that every reader would otherwise write, and none can drift: they describe the row itself, at its time. Sector and name change over time (VALX's sector did), so copying them onto 4 million rows would invite Lab 5's update anomaly. | Sector on every bar; a separate reconciliation table one-to-one with `fact_bar_daily`. |
-| M2-T7-6 | `symbol_version` (34 rows: one dated version of each security's record) is a table loaded from M1's tested symbol versions, next to `symbol_history`. | Ours | "Its sector on that date" becomes one join for the analyses (T19's sector correlations); the versions come from M1's function rather than a second implementation of the same rule in SQL. | A view rebuilding the versions in SQL from the history: the same rule written twice. |
-| M2-T7-7 | Structure rules in PostgreSQL (primary, foreign and unique keys, NOT NULL, CHECKs on allowed values, the reject reason as the enum `dw.reject_reason` in §4 order); value rules in Pandera, run again on the tables read back in T9. `fact_rejected_record.run_id` has no foreign key. | Ours | The database refuses a row that breaks the model's shape whatever loads it; value rules already live in one place (T4). A rejected record of an unknown run (RUN-TEST) must still be storable. | Every value rule as a CHECK too: two copies of the same rules. |
-| M2-T7-8 | Every `source_file` in the warehouse is a foreign key to `source_file_catalog` (T6). | Ours | "The warehouse can point back at exactly what it was built from" becomes a rule the database enforces (T6's `check_points_back`, now permanent). | Trusting the loads to write valid names. |
-| M2-T7-9 | Two schemas: `dw` for the star, `analytics` for Spark's results. `schema.sql` creates everything only if it does not exist yet (`IF NOT EXISTS`; the enum through a guarded block), so running it twice changes nothing (tested). `_utc` columns are `timestamptz`, `_local` columns `timestamp` without a zone, session hours `time`. | Ours | Kept apart and easy to find in Adminer; the DDL is idempotent like every load; the time types follow M1's storage policy. | Everything in `public`; a DDL that fails on its second run. |
+| Stream table | Key and values | Null/meaning rules |
+|---|---|---|
+| `completed_session` | `session_id`; `input_hash`, `results` JSON, `saved_at` | Required fields; persistent replay recovery, not market observations |
+| `watermarked_record` | `(source_file, source_row)`; `kind`, `reason`, `record` JSON | Reason null exactly for accepted rows; original canonical/reject fields preserved |
+| `window_5m` | `(run_id, security_id, window_start)`; `record` JSON | Window start/end, ticker, OHLC, volume/count; latest optional replay only |
 
-### T8: the catalogue and the dimensions, loaded
+## Spark and analysis policies
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T8-1 | `dim_date` and `dim_time` are built from the cleaned calendar and the session: 129 weekdays (124 trading days: 123 in the batch window and 1 July), and 390 minutes from 09:30 to 15:59. | Given · DD §1 | "Build dates and minute-of-session bands (`dim_date`, `dim_time`) yourself from the timestamps and the calendar." | None. |
-| M2-T8-2 | `dim_symbol` has one row per security (31: 30 companies and the index); `symbol_history` holds the 3 changes exactly as delivered. | Given · M2 brief | The target model's wording. | None. |
-| M2-T8-3 | `dim_symbol`'s attributes are those of each security's latest version (M1's symbol versions): the only value that differs from `symbols.csv` is VALX's sector, Technology from 1 May by the history, Energy in `symbols.csv`. Listing and delisting dates come from `symbols.csv`; `source_row` is the row M1 kept (SEC009: row 8, its upper-case copy; the lower-case duplicate at row 30 was dropped, M1's SYM-1); the index row is declared in `sim_runs.json` and has no source row. | Ours (M1's HIS-2 and SYM-1) | "Current attributes" must agree with the history the warehouse also holds; M1 already decided that the history wins over `symbols.csv`, which breaks its own end-of-window rule there. | Taking `symbols.csv` as it is: `dim_symbol` and `symbol_history` would contradict each other on VALX. |
-| M2-T8-4 | Stage, then merge: each table's rows are copied into a temporary table and merged with `INSERT ... ON CONFLICT (key) DO UPDATE ... WHERE (row) IS DISTINCT FROM (new row)`, all tables in one transaction, in the order the links require (the catalogue first). The load reports rows inserted, updated and unchanged; a row in the warehouse but no longer in the source is kept and reported, never deleted. | Ours | A new key is inserted and a changed row updated in place, so the facts' links stay valid; an unchanged row is not touched, so a second load reports 0 inserted and 0 updated (tested, with identical checksums). Deleting a dimension row facts point at would be refused by its link or would drag the facts with it. | Delete and insert again, as T9 does for facts: the facts' links forbid it. |
-| M2-T8-5 | The intraday bands follow Appendix A: the last 30 minutes of a day's own session are `close`, and win; then the first 30 minutes are `open`; then 12:00-13:29 is `midday`; the rest `other`. `dim_time` stores the band of a normal 390-minute day; the view `dw.trading_minute` gives every trading day its own bands, so on the 17 April early close (210 minutes) `close` is 12:30-12:59 and `midday` is 12:00-12:29. | Ours | The metric compares the first and last 30 minutes with 12:00 to 13:30; on the early close those overlap, and the day's true last half hour is its close. One view keeps the rule in one place for T10 and Spark. | Leaving 17 April out of the intraday shape; a fixed close band at 15:30. |
-| M2-T8-6 | `dim_date` also holds what we derive: `is_early_close` (a trading day shorter than 390 minutes), `in_batch_window` (from the runs' window, 2 January to 30 June), `trading_day_number` (1 to 124 over the trading days, empty on a holiday), and the year, quarter, month, ISO week and weekday. | Ours | Lags and windows over trading days (the next day's volatility, rolling 20 days) need a day count without holidays; the batch window separates the six months from the stream's day. | Computing them in every query. |
-| M2-T8-7 | The catalogue is loaded in T8, before the dimensions, instead of in T9. | Ours | `dim_run`, `dim_symbol` and `symbol_history` point at it (M2-T7-8), and a link can only point at a row that exists. | Loading it with the facts. |
-| M2-T8-8 | A new pipeline stage, `dimensions`, after `curate`: it creates the schema (safe to repeat), checks that every run, security, trading date, minute and source file the curated facts use is in the dimensions, loads them, and reads every table back to check it equals what was loaded. The warehouse is loaded only from the real raw zone; a run on a test folder skips this stage. | Ours | T9's links will all hold, and a test folder can never overwrite the warehouse. | Loading from any raw folder. |
+M2 task 5; choices T16, T18–T23. Read minute bars from partitioned Parquet and small references
+from PostgreSQL queries; send SQL `time` and reject enums as text to avoid Spark type changes.
+Broadcast dimensions explicitly because JDBC size is unknown to the planner; adaptive execution
+can otherwise decide to broadcast only after the expensive bar shuffle. Retain four shuffle
+partitions, adaptive coalescing/skew handling, and run/security partition keys when moving bars.
+No symbol is a true hot row key, so salting would add complexity without addressing the cause.
+INDEX is excluded from cross-stock sums; DALN's concentration is described rather than removed.
 
-### T9: the facts, loaded idempotently, and the run-twice test
+### Analytics tables
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T9-1 | Every load is idempotent, keyed on a declared natural key (`bar_id` for the bars), and a test loads twice and asserts that every table's row count and checksum are unchanged (`tests/test_idempotent_load.py`; the pipeline's `facts` stage reports the same per fact). | Given · M2 brief, target model | "Loads must be idempotent, keyed on a declared natural key, ... with a test that loads twice and asserts row counts and checksums unchanged." | None. |
-| M2-T9-2 | The batch owns a **slice** of each fact and a load replaces exactly that slice: the rows whose `source_file` is a batch file (bars, vendor rows, events, rejects), and the whole of `fact_bar_daily`, which is derived from the batch's bars alone. The stream's rows (`source_file` = `stream_bars.json`, T13) are in no slice and survive a batch load (tested). | Ours | A load makes the warehouse equal to its source: a fact that left the source (a bar a changed rule now rejects) leaves the warehouse, instead of sitting in both `fact_bar_1m` and `fact_rejected_record` and breaking the accounting. Nothing points at a fact, so replacing one breaks no link. | Upserting the facts as T8 does the dimensions: a fact no longer in the source would stay. Replacing per run: a run that disappeared would keep its rows. |
-| M2-T9-3 | How a slice is replaced, for all five facts in **one transaction**: the rows outside the slice are set aside in a temporary table; `TRUNCATE` empties the table; its primary, unique and foreign keys are dropped; the slice is written with `COPY` (CSV text made by pyarrow, 250,000 rows at a time) and the set-aside rows put back; the keys and links are added back exactly as PostgreSQL defined them, which builds each unique index once and checks each link with one query; `ANALYZE` refreshes the planner's statistics. `maintenance_work_mem` is 512 MB for that transaction only. Measured on the 4.2 million bars (`docs/evidence/load_methods.csv`, each method rolled back): ours **63 s**; T8's staged upsert 93 s and one upsert statement per row 277 s, both on an unchanged warehouse where they write nothing; `DELETE` with the keys and links set aside 98 s; `DELETE` then `COPY` with the keys and links in place, checked row by row, 293 s. | Ours, from the measurement | Fastest of the five, although it rewrites every row while the upserts on an unchanged warehouse write nothing. `TRUNCATE` starts a new, empty file: `DELETE` marks every old row dead, and the dead rows stay on disk until a vacuum, so each later scan and index build reads them too (during development three reloads with `DELETE` left 8.5 million dead rows and a 2.7 GB table for 0.9 GB of bars). Inside the transaction both are undone by a rollback, so a failure anywhere (a repeated key, a broken link) leaves every table as it was (tested, after the bars had already been emptied). The cost: the table is locked while it is replaced, so a query on a fact waits for the load to commit (about a minute) instead of reading the old rows. | Keys and links in place during the load, checked row by row; `DELETE` instead of `TRUNCATE`; a nightly `VACUUM`. |
-| M2-T9-4 | The rows of each fact: `fact_bar_1m` is the curated canonical bars as they are (4,240,455); `fact_bar_daily` is M1's daily bars, each with the vendor's verdict on that day as M1 compared it, on the vendor's conventions (REC-4, REC-5): 7,276 matched, 3,555 mismatched, 95 missing at the vendor (10,926); `fact_vendor_daily` is the vendor's rows as delivered, resolved to their security (10,831); `fact_event` is T5's DuckDB events less the 3 rejected (CELK, DOVV and YARL, not listed on the event date), with the security M1 resolved (59); `fact_rejected_record` is every curated reject: the door's, M1's and the zone quarantine's (35,723, of which 35,720 bars and 3 events). | Ours (M1's rules) | Each fact is what M1 decided, loaded without a second interpretation; the as-delivered vendor comparison stays in M1's `reconciliation.csv`. A day only the vendor had would be in `fact_vendor_daily` alone; there is none. | Recomputing the vendor comparison in SQL. |
-| M2-T9-5 | A table's checksum is its row count and the sum of `hashtextextended(row as text, 0)` over its rows; the run-twice test compares it for all 16 tables of `dw`, the dimensions included. | Ours | The same rows in any order give the same number, and any changed value changes it; it is computed inside PostgreSQL, on what the database really holds. | Comparing counts only; a hash of the rows in key order (sorting 4.2 million rows each time). |
-| M2-T9-6 | **Zone 3** (M2-T4-3): after each load every fact is read back with `COPY ... TO` and compared with what was loaded, value for value and type for type; T4's Pandera schemas run again on the bars (one run at a time, with the accounting: rows read back = rows loaded), the daily bars and their verdicts, and the rejects; the vendor rows and events rely on the database's keys, links and checks; every link is checked with a query for rows pointing nowhere, and every row for its `source_file` and `source_row`. The result is `output/warehouse_checks.csv`; any failure stops the pipeline. | Ours | The warehouse is the third zone: what the analysis reads must be checked where it is read from, not only before it was written. Measured: all 4,297,994 rows identical, zone 3 passed, 16 links with 0 broken rows, 0 rows without a source. | Trusting the load. |
-| M2-T9-7 | A new pipeline stage, `facts`, after `dimensions`, only from the real raw zone: it loads the five facts, reports for each whether its checksum is the same as before the load, and runs zone 3. The pipeline now takes about 5 minutes (the stage about 3: one to load, two to read back and check), peaking near 4.9 GB. | Ours | The same rule as the dimensions (M2-T8-8): a test folder can never overwrite the warehouse. | None. |
-| M2-T9-8 | The text keys stay. Measured on the loaded bars (`docs/evidence/key_costs.csv`; the table is 896 MB, its three unique indexes 603 MB): `bar_id` takes 38 bytes a row against 8 for a whole number, and `run_id`, `security_id` and `source_file` 33 against 6, so 230 MB more in the rows; the indexes are 239 MB against 91 for the primary key, 200 against 128 for (run, security, bar start) and 164 against 128 for (file, row), so 257 MB more. In all, about 490 MB, a third of the bars' 1.5 GB. | Ours, from the measurement (M2-T7-4) | Half a gigabyte on a laptop-sized warehouse; in exchange the keys never change between loads, which the run-twice test needs, every row is readable without a join, and no key map has to be kept. | Surrogate whole-number keys, with a key map kept between loads. |
-
-### T10: the aggregates and the data-quality metrics, in SQL
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T10-1 | Returns: log returns on adjusted prices (`adj_close` = close × `adj_factor`), close to close; the overnight move (previous adjusted close to this adjusted open) and the intraday move (this open to this close) are kept apart; the index stays out of cross-stock counts and averages; 252 trading days a year when a later task annualises. | Given · DD Appendix A, conventions | "Log returns on prices made comparable across time; a daily return runs close to close. The overnight move is not an intraday return. Index: excluded from cross-sectional averages unless a metric names it." | None. |
-| M2-T10-2 | `symbol_daily_stats` (10,926 rows: every run, security and trading day with a daily bar): `log_return` = ln(adj_close / the previous day's adj_close), read with `LAG(...) OVER (PARTITION BY run_id, security_id ORDER BY trading_date)`, so weekends and holidays are skipped; `abs_log_return`; `overnight_return`; `intraday_return`; `parkinson_term` = ln(high / low)², the daily ingredient of the Parkinson estimator; `volume` and `bars`. A security's first day in a run (2 January; SEC029's 3 March and SEC030's 12 May listings) has no previous close: its returns are empty, never 0 (93 empty returns: 31 securities × 3 runs). | Ours (M1's null policy) | Every later volatility, correlation and memory measure (T16 to T19) starts from these daily terms; computed once, in one place. Unknown is not zero: a 0 would be a day without a move. | Computing returns in each analysis; 0 on the first day. |
-| M2-T10-3 | `run_daily_market` (369 rows: 3 runs × the 123 trading days of the window): the index's daily return; its intraday volatility as the **realised volatility** of the day, the square root of the sum of its squared minute log returns, each between two adjacent minutes of that day (a return across a missing bar, or from the previous day's close, is left out); `stocks_up` and `stocks_down`, the stocks (index excluded) with a return above or below 0 (0 is neither, and on the first day no stock has a return, so both are 0); `mean_stock_return`, their average, empty on the first day; `regime_ours`, empty until T17. | Ours | Realised volatility is the standard measure of how much a price moved within a day; adjacent minutes only, so a gap does not stretch one return over two minutes and the overnight move stays out (M2-T10-1). | The standard deviation of the minute returns; returns across gaps. |
-| M2-T10-4 | Metric 1, bar completeness = accepted bars / expected bars, per run and for all runs. **Population**: `dw.expected_bars`, every trading day of each run's window, every company listed that day (from its listing date until the day before its delisting date: SEC025 stops after 29 April, SEC029 starts 3 March, SEC030 12 May) and the index; each expects that day's session minutes (390, 210 on 17 April) less any announced halt (1 halt event). **Window**: 2 January to 30 June. **Nulls**: a day with no accepted bar counts 0 bars; a day with bars nobody expected stops the pipeline (none). Metric 2, OHLC validity = bars with low ≤ open, close ≤ high and four prices above 0 / bars checked; **population**: every received row of `bars_1m.parquet` (accepted, and rejected ones read back from their raw JSON with `jsonb`), RUN-TEST included; a bar with a missing price is left out of both counts. Metric 3, reconciliation rate = matched days / days compared (matched + mismatched), on the vendor's conventions (M1's verdicts in `fact_bar_daily`) and as delivered; the days missing at the vendor (95) and in ours (0) are reported apart, over the days on either side. Metric 4, rejected rate = rejected / received rows of `bars_1m.parquet`, RUN-TEST included (260 of 260); late rate = accepted bars received more than 60 s after the bar ended / accepted bars. Every all-runs row is pooled: summed numerators over summed denominators (`GROUPING SETS ((run_id), ())`). Only the batch counts until T13 adds the stream. | Given · DD Appendix A, and Ours (M1's populations and null policy) | Appendix A asks for "the population, the time window, and the null policy" of each metric. M1's populations are kept so the two milestones can be compared number for number (M2-T10-7). Pooling weighs every bar the same, as M1 did. | An unweighted mean of the runs' rates. |
-| M2-T10-5 | M1's vendor comparison is done again in SQL, as the view `dw.vendor_comparison`, from `fact_bar_daily` and `fact_vendor_daily` alone: our prices × `adj_factor` within half a cent of the vendor's, our volume / `adj_factor` / the vendor's unit equal to the vendor's, the unit being the power of ten, at least 1, nearest the median ratio of the two volumes (`percentile_cont(0.5)`), when within one per cent of it; also on the raw values (as delivered). The pipeline stops unless it reaches M1's verdict, and the same mismatched fields, on every day. | Ours | A second, independent computation of metric 3 from the warehouse; the as-delivered rate needs it anyway, as `fact_bar_daily` keeps only the verdict. Two traps handled: PostgreSQL's `round()` on `double precision` rounds half to even as numpy does (on `numeric` it rounds half away from zero), and the half-cent tolerance is computed in `double precision`, as in M1, so an exact half cent is judged the same way. Measured: the same verdict on all 10,926 days; FENM's unit found to be 100, every other 1. | Trusting the stored verdict alone. |
-| M2-T10-6 | The aggregates are rebuilt fully on every run, from the facts, in one transaction: `TRUNCATE`, then `INSERT ... SELECT`, step by step (`warehouse/aggregates.sql`). `regime_ours` is set aside first and put back on its row, so T17's labels survive a rebuild (tested). `run_certification` is left alone (T19). A new pipeline stage, `aggregates`, after `facts`. | Ours | They are derived and small: a full rebuild takes about 10 s and gives the same rows every time (tested with checksums), so no incremental logic is needed. | Upserting the aggregates; recomputing `regime_ours` here. |
-| M2-T10-7 | Metrics 1 to 4 from the warehouse must equal M1's `output/metrics.csv` exactly: every numerator, denominator and value of every run and of all runs (26 rows), written to `output/metrics_vs_m1.csv`; any difference stops the pipeline. M1's file is read with pandas' exact float parser (`float_precision="round_trip"`). | Ours | The roadmap's question: same data and same rules must give the same numbers, so a difference would be a bug on one side. Measured: all 26 rows equal, and the per-day completeness of all 10,926 company-days equals M1's too (tested). The first comparison showed 6 values 1e-16 apart with equal counts: pandas' default CSV parser had read M1's 17-digit values inexactly. | Comparing within a tolerance, which would have hidden that trap and any real one-ulp difference. |
-
-### T11: partitioned Parquet, the CSV benchmark and DuckDB
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T11-1 | The curated bar table is written as partitioned Parquet, benchmarked against CSV and queried directly from DuckDB; the report gives size, query time, and what the partition key did to the file count (`docs/storage_benchmark.md`, `output/storage_benchmark.csv`). | Given · M2 brief, task 2 | The brief's wording (3 marks). | None. |
-| M2-T11-2 | Six layouts of the same 4,240,455 bars: CSV; Parquet in one file (snappy, zstd); Parquet partitioned by run (3 folders), by run and month (18) and by run and trading day (369). Partitioned folders use Hive's names (`run_id=RUN-2025B/trading_month=2025-03/data_0.parquet`), one file per folder, the key left out of the file; `trading_month` (`YYYY-MM`) is added only where it is a key. Every file is sorted by run, security and time. | Ours | The three keys of the roadmap span few large files to many small ones; sorting makes each row group cover a few securities, so a query for one skips the rest (measured: by run, one ticker in 0.10 s against 0.13 s unsorted). | Partitioning by security (31 folders × runs), which no Phase 4 analysis filters on. |
-| M2-T11-3 | The lake keeps the canonical bar's columns with the warehouse's types (M2-T7-9): `bar_start_local` the New York wall clock without a zone, `_utc` columns instants in UTC, `trading_date` a date; every timestamp in microseconds. | Ours | One meaning per column across the warehouse and the lake; Spark cannot read nanosecond Parquet timestamps, which the curated file holds. | The curated file's types (nanoseconds, a zoned local time). |
-| M2-T11-4 | Each layout must hold exactly the curated rows: the same count and the same fingerprint (DuckDB's sum of every row's hash over the 20 columns), and every query must give the same answer on every layout; the benchmark and the pipeline stop otherwise. The CSV writes `quality_flags` quoted and is read with `allow_quoted_nulls = false`. | Ours | A layout that loses or changes a value is not a faster copy. Measured: the first CSV failed, because CSV writes `''` and a missing value alike and the empty flags of most bars came back missing. | Comparing row counts only. |
-| M2-T11-5 | Each timing is the median of 5 runs after one warm-up run, by DuckDB 1.5.6, on four queries: one run's daily OHLCV, one month, one ticker, a full scan. Each query is written as a user of the layout would (where the folders hold the month, the March query also names it). The benchmark runs on two disks: the shared Windows folder `M2/data`, where Spark reads, and the container's own Linux disk. | Ours | The first run includes reading from disk into memory; one run is noise. The two disks separate what a layout costs from what the shared folder costs: 369 files take 5 to 7 s there and 0.05 s on Linux. | One disk; a single run. |
-| M2-T11-6 | The lake for Spark is **partitioned by run**, zstd. Measured on the shared folder: 3 files, 84.7 MB; one run 0.17 s (1 of 3 files read), one month 0.17 s, one ticker 0.10 s, full scan 0.16 s; against CSV 902.6 MB and 6.6 s for every query; by run and month 0.30 to 0.56 s; by run and day 4.9 to 7.1 s. | Ours, from the measurement | The fastest layout for one-run queries, near the fastest for the rest, and the best partitioned layout where Spark reads; Phase 4 certifies each run apart. At 85 MB a finer key only adds small files, each costing an open, a footer and a folder listing (most of all on the shared folder). | By run and month, the roadmap's first guess: as fast on Linux, twice as slow where Spark reads. |
-| M2-T11-7 | zstd for every Parquet layout. | Ours, from the measurement | The same file in 84.6 MB against snappy's 181.7 MB, as fast to query. M1 used it too. | snappy, the default. |
-| M2-T11-8 | A partitioned layout is written one folder at a time, each with its own DuckDB `COPY`, from one temporary table of the rows; not with DuckDB's `PARTITION_BY`. | Ours, from the measurement | Measured: `PARTITION_BY` did not keep the `ORDER BY` inside its files (even with one thread) and, past 100 open files, started new ones (1,098 files for 369 folders); one `COPY` per folder keeps every file sorted, one per folder, and the same files on every rerun. | `PARTITION_BY` with `partitioned_write_max_open_files` raised, which still left the files unsorted. |
-| M2-T11-9 | A new pipeline stage, `parquet`, writes only the chosen layout to `data/lake/canonical_bars/` (Spark: `/opt/m2/data/lake/canonical_bars/`), from the curated bars the curate stage saved, and checks it holds exactly them; only from the real raw zone. The benchmark is its own command (`python -m marketsim_m2.storage --benchmark`, about 10 minutes). The layouts and the lake are rebuilt into `M2/data/` and not committed; the benchmark table, the plans and the report are. | Ours | Every pipeline run, a clean clone's included, gives Spark its input; timings change from run to run and do not belong in the pipeline. The CSV alone is 903 MB, and GitHub refuses files over 100 MB. | Committing the lake; benchmarking on every pipeline run. |
-
-### T12: Kafka topics and producer
-
-The supplied roadmap copy omits the detailed task sections. The raw topic, three partitions and
-keying by ticker follow its available pipeline description and T1's recorded DD App. B decision.
-The remaining choices below are ours, and should be checked against any fuller brief supplied later.
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T12-1 | Raw topic `marketsim.bars`, three partitions, keyed by ticker. | Given · roadmap pipeline and T1's DD App. B reference | Keeps each ticker's messages ordered within one partition. | Round-robin routing for valid tickers. |
-| M2-T12-2 | Prepare `marketsim.bars.curated` and `marketsim.bars.rejected` too; all three topics use three partitions and one replica. Existing incompatible layouts stop the producer; topic setup never deletes or resets data. | Ours | Consistent local topology for T13; one broker can hold only one replica. | Silently resizing or recreating existing topics. |
-| M2-T12-3 | Send all source entries in file order without cleaning or wall-clock pacing. Keep source timestamps and include the zero-based `source_row` header. | Ours | A fast deterministic replay preserves the source evidence; the consumer owns validation and deduplication. | Sorting by timestamp, dropping bad entries or waiting a real hour. |
-| M2-T12-4 | Serialize objects as JSON, but send string entries as their original UTF-8 content, without another JSON encoding. Recover a ticker from the truncated text only for the key; use `__unparseable__` if no key is recoverable. | Ours | The 13 truncated messages must remain unreadable to the consumer; routing does not repair them. | Turning a broken JSON message into a valid JSON string or dropping it. |
-| M2-T12-5 | Validate the final EOS with T2's model before sending; require exactly one source EOS at the end. Confirm all data first, then copy that marker to each partition with key `__EOS__`. | Ours | A single marker cannot establish completion across three independent partitions. T13 must see all three markers. | Stopping the consumer at the first marker. |
-| M2-T12-6 | Enable Kafka producer idempotence and acknowledgements from all replicas; service callbacks, retry a full queue for at most 30 seconds, flush with a timeout and fail on delivery errors, pending messages or missing acknowledgements. | Ours | A successful function return means every data message and all three markers were acknowledged. | Reporting success when messages are merely queued. |
-| M2-T12-7 | Each command invocation appends a replay. Idempotence protects producer retries within a session, not separate invocations. No persistent resume/checkpoint or topic-reset command is added. | Ours | T13 owns duplicate handling; a partial failure must be visible rather than silently skipped. | Claiming exactly-once delivery across independent replays. |
-
-For this pack: 1,814 source entries = 1,813 data entries + one EOS. Kafka receives 1,816 messages:
-1,813 data entries + three EOS copies. Curated/rejected topics are created but not populated by T12.
-The single-broker setup provides no redundancy if the broker's storage is lost.
-
-### T13: consume, clean, save and resume
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T13-1 | Apply T2/T3 shape checks, then M1 cleaning and its one-reason priority; save accepted and rejected records to the warehouse and matching Kafka topics. | Given · available roadmap stream lane | Batch and stream should share their cleaning rules and retain rejects. | Separate price/symbol/dedup rules for the stream. |
-| M2-T13-2 | Buffer one finite replay through all three matching EOS markers, pausing each completed partition; cap the buffer at 10,000 entries and time out after 30 seconds without input. | Ours | M1 chooses the earliest recorded receipt, not the first Kafka arrival; finalizing at EOS preserves this without retracting previously published results. | An unbounded buffer or selecting whichever duplicate Kafka yields first. |
-| M2-T13-3 | Extend the synthetic INDEX lookup only through the supplied calendar's last date in M2. Keep run windows and M1 files unchanged. | Ours | M1 deliberately ends INDEX at June 30, while the supplied stream includes INDEX on July 1. | Incorrectly rejecting all July INDEX bars. |
-| M2-T13-4 | Parse receipt text as UTC ISO time; explicitly mark a nonempty unreadable receipt as MALFORMED_TIMESTAMP. Preserve raw payloads. | Ours | Parquet gave M1 typed receipt times; JSON can contain invalid text. | Letting a failed conversion become an accepted missing timestamp. |
-| M2-T13-5 | Upsert facts and journal the exact outputs in one PostgreSQL transaction; publish outputs and input offsets in one Kafka transaction afterward. Readers use read_committed. | Ours | Retry after a database commit can reuse the saved decisions. Failed database writes roll back; failed Kafka publication cannot advance input progress. | Claiming an atomic transaction spanning both systems, or committing offsets before saving. |
-| M2-T13-6 | One active process, protected by a PostgreSQL advisory lock. Group marketsim-t13 and a stable Kafka transactional ID; explicit three-partition assignment. | Ours | This small local replay does not need a rebalancing consumer cluster; concurrent processes must not race over the same facts. | Multiple independently committing workers without coordination. |
-| M2-T13-7 | Stable source-file/row identities make identical replays idempotent in the database; new replays publish another set of Kafka outputs. No late cutoff before T15. | Ours | Restart retries and deliberate new replays are different. Late data is still flagged under M1. | Treating producer retry protection as deduplication across runs. |
-
-Recovery table: `stream.completed_session`, one row per hash of consumer group, topic and ending
-partition offsets; stores the input fingerprint, JSON output records and database-save timestamp.
-Kept outside `dw` so T7's warehouse model remains intact. Operational detail: [streaming.md](streaming.md).
-
-### T14: late-start and saved-progress proof
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T14-1 | Finish and acknowledge the complete replay before creating the test consumer group; record both times and the retained partition ends. | Ours, implementing the roadmap's late-start requirement | Explicit ordering proves the consumer started after every source message was sent, without an arbitrary sleep. | Starting both programs together and assuming the consumer was late. |
-| M2-T14-2 | Reuse T13's explicit beginning position for fresh partitions and its committed position for restarts. | Ours | Saved progress determines resumption; starting at the end would skip retained messages. | Changing consumer defaults only for the demonstration. |
-| M2-T14-3 | Use temporary raw/output topics and a fresh group; verify all output source rows, committed offsets and unchanged database/output state after restarting; remove the test resources. | Ours | A repeatable proof must not reset the real consumer's progress or append test messages to its output topics. | Deleting real topics or resetting marketsim-t13. |
-
-Evidence: [late_start.json](evidence/late_start.json). This checks consumer start timing while Kafka
-retains the replay, not event lateness, retention expiry or broker storage loss.
-
-### T15: optional event-time cutoff and five-minute windows
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T15-1 | Add an optional 60-second watermark, one-reason late rejection and five-minute tumbling summaries on the curated stream branch, demonstrated with a delayed source record. | Given · available roadmap bonus description | Implements the streaming bonus scope. | Changing the default T13 behavior. |
-| M2-T15-2 | Track maximum valid bar-start event time per run/ticker as Kafka messages arrive. Reject strictly below max minus 60 seconds; allow equality. Invalid records do not advance the clock. | Ours | Keyed Kafka ordering makes the outcome independent of partition interleaving and avoids invalid future times poisoning the cutoff. | Wall-clock delay or Spark's global watermark; neither is this implementation. |
-| M2-T15-3 | Apply LATE_BEYOND_WATERMARK only if no earlier M1 business reason applies; unreadable/structurally invalid records keep T3's reason. | Ours, preserving DD §4 order | Exactly one reason per rejected record, including late duplicates. | Assigning two reasons or discarding the higher-priority reason. |
-| M2-T15-4 | Five-minute UTC intervals are start-inclusive/end-exclusive, grouped by run/security; OHLC, volume and count use only accepted bars. Finalize at the three EOS markers. | Ours | Preserves the finite-session earliest-receipt duplicate policy and gives exact final summaries. | Claiming continuously emitted windows on an unbounded feed, or filling missing minutes. |
-| M2-T15-5 | Group marketsim-t15, separate optional topics and two latest-replay snapshot tables under stream; baseline facts untouched. Journal identity includes watermark-v1. | Ours | Bonus results can be compared with T13 without overwriting its accepted bars or reusing incompatible cached decisions. | Mixing bonus and baseline results in the same tables/topics. |
-
-The roadmap copy does not contain the detailed bonus instructions. Key scope, equality behavior,
-finite-session finalization and Python aggregation are implementation choices, not claims about
-an unseen rubric. Operational details and evidence: [streaming.md](streaming.md#t15-optional-watermark-and-five-minute-windows).
-
-### T16: Spark reads the data, and where activity concentrates
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T16-1 | Find where activity concentrates across runs and symbols, and respond to it explicitly in Spark, before any analysis is written; measured and reported in [`spark_skew.md`](spark_skew.md). | Given · Overview §3, M2 brief task 5 | Needed for the Spark analytics marks, and T20 must explain what the response changed in a plan. | None. |
-| M2-T16-2 | Spark reads the bars from the lake (`/opt/m2/data/lake/canonical_bars`, T11) and the dimensions and rejected records from PostgreSQL over JDBC, each as a query PostgreSQL runs (`marketsim_m2/spark/session.py`). PostgreSQL `time` columns (`dim_date.session_open_local`, `session_close_local`, `dim_time.clock_time_local`) and the `dw.reject_reason` ENUM are sent as text; the rejects are read without their payloads. | Ours | Parquet is Spark's fastest input (column and folder pruning); the dimensions are small and already loaded and checked (T8). Spark has no wall-clock time type: a `time` would arrive as a timestamp on 1 January 1970, which is not what the column means. | Reading dimensions from the raw CSVs again (a second copy of T8's rules); a warehouse table per Spark read through `dbtable`. |
-| M2-T16-3 | "Activity" is measured two ways: rows (Spark's work) and volume (the market's), per run, per security and per run and security, with rejected bars per run; and rows per Spark partition as read and after hashing on each key the analyses use (`run_id`, `security_id`, both, `trading_date`) into the 4 shuffle partitions. Results in `output/spark_skew_concentration.csv` and `output/spark_skew_partitions.csv`. | Ours | Only a concentration of rows slows Spark; a concentration of volume changes what an analysis says. Measured: rows even (each run 33.33 %, each full-window security 3.38 %, none more); volume not (INDEX 50.11 %, DALN 9.36 %, NOVN 4.38 %); rejects not (RUN-2025A 1.25 %, RUN-2025C 0.43 %); hashing 31 securities into 4 partitions gave 716,183 to 1,336,170 rows, and 3 runs into 4 left one partition empty. | Measuring volume only, which would call INDEX a hot key although it has one bar a minute like any stock. |
-| M2-T16-4 | **Our response:** every dimension is broadcast explicitly (`F.broadcast(...)`, or the `BROADCAST` hint in SQL) wherever it is joined with the minute or daily bars, so the bars are never shuffled to meet a dimension. | Ours, from the measurement | Spark cannot size a JDBC query, so it plans a sort-merge join that shuffles all 4,240,455 bars by `security_id` into the uneven partitions above; adaptive execution switches to a broadcast join only after that shuffle has run. Measured on daily volume per run, sector and day (median of 5 after a warm-up): adaptive off 3.71 s, 4,247,497 rows shuffled; Spark's default 1.99 s, 4,243,865 rows shuffled; explicit broadcast 1.43 s, 5,593 rows (64 KB) shuffled (`output/spark_skew_response.csv`, plans in `docs/evidence/spark_skew_plans.txt`). | Salting a hot key (no key holds more than 3.4 % of the rows, so there is none to salt); relying on adaptive execution alone (it shuffles first); raising `spark.sql.autoBroadcastJoinThreshold` (Spark still does not know the JDBC side's size). |
-| M2-T16-5 | Adaptive query execution stays on (Spark 4's default), with its skew join and partition coalescing; `spark.sql.shuffle.partitions` stays 4 (M2-T1-5). | Ours | The safety net for the shuffles we cannot avoid (a `groupBy`, a window); in both variants where it was on, it coalesced the small final shuffle into 1 partition, and it costs nothing. | Turning it off: measured as the slowest variant. |
-| M2-T16-6 | Where minute bars must be shuffled per company (a window over one company's minutes), the key is `run_id, security_id`, never `security_id` or `run_id` alone. | Ours, from the measurement | 93 keys into 4 partitions: largest 1.11 times the mean, none empty; 31 keys: 1.26 times; 3 keys: 1.33 times, one partition empty. | Partitioning by `security_id`, the first key that comes to mind. |
-| M2-T16-7 | The volume concentration is handled in the analyses, not in Spark's plan: INDEX stays out of every cross-stock sum and average, and a volume-weighted result states DALN's weight. | Given · DD Appendix A (index out of cross-stock averages unless a metric names it); Ours for stating DALN's weight | INDEX's volume is the sum of its constituents', so counting it beside them counts every share twice; DALN is about 19 % of the companies' volume, enough to steer a volume-weighted figure. | Excluding DALN, which would change the data instead of describing it. |
-
-### T17: our own regime classification
-
-The rule, its evidence and its checks: [`regime.md`](regime.md).
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T17-1 | The held-out labels are never read by the classifier: its code does not name the file, a test watches every file Python opens while it classifies, and Spark cannot see the raw pack (only `M2/data` is mounted). They are scored once, in T22, and the rule is not changed afterwards. | Given · DD §3.8, Overview §3 | "A rule that reads the label is a failed deliverable." | None. |
-| M2-T17-2 | The evidence for each run-day is the **spread**: ln of the index's volatility per minute minus the mean over the companies of ln of each company's volatility per minute, from adjacent one-minute log returns on `adj_close` (a company counts with at least 30 returns that day), computed in Spark. | Ours | An index moves less than its companies by an amount set by the market's share of their moves, which the simulator sets per climate (`market_weight` 0.12, 0.22, 0.45). Everything else that moves volatility (a run's level, the variance multiplier, news bursts, the open and close boosts, the 17 April short day) moves both alike and cancels. | Index volatility alone with thresholds per run: it needs a baseline per run (RUN-2025C moves about 3.5 times as much as RUN-2025B) and takes news bursts for stress (RUN-2025B's last eight days: companies' volatility up 1.2 to 1.7, spread still normal). |
-| M2-T17-3 | Each climate's predicted spread on each day is ½ ln(m + (1 − m) H), with m the run's `market_weight` for that climate and H the concentration (sum of squared cap weights, last close × shares from `symbol_version`) of that day's companies: about −0.87, −0.66 and −0.36 at H = 0.06 (H ranges 0.056 to 0.076). | Ours | The rule is anchored on the simulator's own settings, so each climate has a name before any data is seen. Measured: the configuration predicts every climate's mean spread within 0.06. | Clustering the spreads (k-means): clusters have no names, and a run with few days of one climate would have that cluster split another. |
-| M2-T17-4 | Each run is decoded as a hidden Markov model: the run's own transition matrix from `sim_runs.json` (not fitted), started from its long-run mix; each climate emits a normal distribution around its predicted spread plus an offset; the three offsets and the noise σ are fitted by EM on the three runs together; the label is the Viterbi path, and each day keeps its forward-backward probabilities. Fitted: σ = 0.052; offsets +0.057, +0.030, +0.036. | Ours | Climates last (95 to 98 % of days stay), while one day's noise (0.05) is a quarter of the gap between calm and normal (0.21): judged alone, days would flip. The transition matrix is configuration, an input we may use. | Each day alone (flips on noise); a rolling average (blurs every change over several days and needs a window length); fitting the transition matrix too (more freedom, less tied to the configuration). |
-| M2-T17-5 | A 2 % outlier floor under every emission. | Ours | One odd day (a market-wide jump) then costs at most a fixed amount and cannot flip a climate on its own; a synthetic test plants one day far above the stressed level inside a normal stretch and it stays normal. | A plain normal emission: one such day costs more than two climate changes and is relabelled. |
-| M2-T17-6 | The labels go into `dw.regime_ours` (one row per run-day: the evidence, the three probabilities and the label) and `dw.run_daily_market.regime_ours`, in one transaction that stores nothing unless every run-day gets exactly one label; T10's rebuild keeps them. `output/regime_ours.csv` is committed. | Ours | Analyses A2 and S3 and metric 11 join on them; the evidence lets anyone see why a day got its label; the committed file is exactly what T22 will score. | Labels only, without the evidence. |
-| M2-T17-7 | One window and one aggregation over the 4.2 million bars (`lag` for the minute returns, `max_by` for the last close), not two windows; and Spark's memory is the setting `SPARK_DRIVER_MEMORY` in `docker-compose.yml` (default `2g`), set to `1g` in a local, git-ignored `.env` where Docker Desktop has 3 GB. | Ours, from the measurement | With Docker at 3 GB, the kernel stopped the Spark container after an hour of jobs: Java keeps its heap once grown, and 2 GB plus overhead did not fit beside the other services. With one window the features took 31 s instead of 53, with identical values; with `1g` the T16 and T17 jobs give the same results. | Asking every member for 8 GB of Docker memory; lowering the default for everyone, which machines with room do not need. |
-| M2-T17-8 | Before T22, the labels are checked only against evidence the rule did not use: the companies' own volatility by climate against the variance multipliers (expected −0.35 and +0.51 against normal; measured −0.59, −0.51, −0.35 and +0.75, +0.44, +0.41 in RUN-2025A, B, C), each climate's share against the run's long-run mix, the number of climate changes against the expected (8, 3, 3 against 4.5, 4.5, 3.8), and a synthetic run with known climates (decoded more than 97 % right). | Ours | The rule must be judged before it is scored, without peeking. | None. |
-
-### T18: five analyses in the DataFrame API
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T18-1 | The left column of Appendix C in Spark's DataFrame API: A1 daily OHLCV, A2 realised against Parkinson volatility per stock and regime, A3 rolling 20-day pairwise correlation (a Window spec), A4 intraday volatility and volume by minute of session, A5 autocorrelation of absolute returns at lags 1, 5 and 20 per run (`marketsim_m2/spark/analyses_df.py`). | Given · DD App. C, M2 brief task 5 | Five per API. | None. |
-| M2-T18-2 | Log returns on adjusted prices (`adj_close`), close to close, a run's first day empty; the overnight move is never a minute return; the index stays out of cross-stock figures but keeps its own rows where a metric names it (realised volatility, volatility memory); annualise with 252. | Given · DD App. A | The conventions every team shares. | None. |
-| M2-T18-3 | Each analysis is written by Spark over JDBC with mode `overwrite` to `analytics.<name>` (`python -m marketsim_m2.spark.run`, or one code: `... run A3`). | Ours | A rerun replaces the table: idempotent. | Append, which doubles every row on a rerun; Spark's JDBC writer has no upsert. |
-| M2-T18-4 | After writing, PostgreSQL gets each table's primary key (its grain) and a comment naming the grain. | Ours | The database itself checks the grain: adding the key fails if any two rows share it (all five passed). | Trusting the code alone. |
-| M2-T18-5 | A1 follows M1's daily rules in minute order (`min_by` for the open and the ticker, `max_by` for the close); `adj_close` = close × the day's `adj_factor`; the return lags over the run and security by date, as T10's SQL does. | Ours, from M1 | One definition of a daily bar everywhere. Measured: all 10,926 bars equal `dw.fact_bar_daily` (M1's pandas) and every return equals T10's to 1e-12. | Redefining the daily bar for Spark. |
-| M2-T18-6 | A2: a daily return carries the regime of the day it ends on (T17's label); one row per run, security and regime, plus `all` days; realised volatility is the sample standard deviation (`stddev_samp`) × √252, Parkinson √(mean ln(H/L)² / (4 ln 2)) × √252 from the same days, and their ratio. A security with no day in a climate has no row (4 combinations); one with a single day has an empty realised volatility (1). | Ours | The close-to-close return is decided at that day's close, in that day's climate. | The regime of the day the return starts. |
-| M2-T18-7 | A3: each pair of companies once (`security_a < security_b`, a self-join on run and date); a window per run and pair ordered by `dim_date.trading_day_number`, frame `rangeBetween(-19, 0)`: the 20 trading days ending that day; the correlation only when both have a return on all 20, so the first 19 days of a pair are empty. | Ours | 30 companies give 435 pairs, not 870 with each twice (434 have days: YARL, delisted 30 April, and DOVV, listed 12 May, never trade together). A range frame on the calendar never reaches past a missing day; a rows frame would. | `rowsBetween(-19, 0)`, which stretches over gaps. |
-| M2-T18-8 | A4: a minute's return is the log change of `adj_close` from the minute before on the same day; per run and minute of session, the companies' mean absolute return and mean volume per bar, and the index's mean absolute return; the 17 April early close is left out. | Ours | Minute 0 has no return, so the overnight move never enters. On the early close, minutes 180 to 209 are its close, but every other day's midday. | Keeping the early close, which would mix a close into midday. |
-| M2-T18-9 | A5: lag k means k trading days of the calendar (a self-join on the trading-day number), and the autocorrelation is Pearson's correlation over every pair of days where both absolute returns exist; one row per run, security (index included) and lag. | Ours | A row offset would make a lag longer across a missing day; metric 8 reads the index's rows, and the companies' rows show whether each stock remembers too. | `lag()` over rows. |
-| M2-T18-10 | A1 is computed once and cached in Spark; A2, A3 and A5 start from it. | Ours | Otherwise the 4.2 million minute bars are aggregated again for each analysis. | None. |
-| M2-T18-11 | Every analysis is recomputed without Spark in `tests/test_analyses_df.py`: A1 against M1's daily bars, A2, A3 and A5 with pandas on T10's returns, A4 with DuckDB on the lake. All agree within 1e-12. T21 adds the formal validation on a sample. | Ours | Same data, another engine: any larger difference would be a bug. | None. |
-
-#### The analytics tables of T18
+Every result is overwritten through JDBC, then receives a primary key and grain comment.
+That makes repeat runs replace results and makes duplicate grain an explicit database failure.
+A1 is computed/cached once and reused, so derived analyses share daily-bar definitions.
 
 | Table | Grain (primary key) | Columns |
 |---|---|---|
@@ -353,22 +236,6 @@ The rule, its evidence and its checks: [`regime.md`](regime.md).
 | `analytics.intraday_profile` (A4, 1,170) | `run_id`, `minute_of_session` | `clock_time_local`, `band_normal_day`, `days`, `company_returns`, `company_mean_abs_return`, `index_mean_abs_return`, `company_mean_volume` (empty returns at minute 0) |
 | `analytics.volatility_memory` (A5, 279) | `run_id`, `security_id`, `lag` (1, 5, 20) | `ticker`, `is_index`, `pairs` (pairs of days used), `autocorrelation` |
 
-### T19: five analyses in Spark SQL, and the certification scorecard
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T19-1 | The right column of Appendix C in Spark SQL on temporary views (`marketsim_m2/spark/analyses_sql.py`): S1 the five most volatile companies per run, S2 the largest index drops and the next day, S3 correlation within and across sectors by regime, S4 completeness and rejects by run, symbol and reason, S5 the certification scorecard. Written by `run.py` like T18's (overwrite, primary key, grain comment). | Given · DD App. C, M2 brief task 5 | Five per API; the scorecard answers the project's question. | None. |
-| M2-T19-2 | The inputs are temporary views: the lake's bars, T18's A1 and A5 (so the SQL and the DataFrame analyses share one daily table and one autocorrelation), the dimensions, our regimes, the rejects and `dw.expected_bars`; dimensions are broadcast with `/*+ BROADCAST(alias) */` hints. | Ours | One definition of each quantity; M2-T16-4's response, in SQL. | Recomputing daily bars in SQL. |
-| M2-T19-3 | S1 ranks companies with at least **60** daily returns (half the 122), by realised volatility (sample standard deviation × √252), with `ROW_NUMBER`; ties broken by security id. | Ours | DOVV (listed 12 May, 33 returns) would otherwise rank on a few weeks; YARL (80) and CELK (82) keep enough. The number left out is a column. | No threshold; 20 days (one rolling window). |
-| M2-T19-4 | S2: the five most negative index returns per run with a following trading day (`LEAD`), the next day's absolute return against the run's median absolute return (`percentile_approx`, accuracy 10,000, relative error 1/10,000) and its range ln(H/L) against the mean range, with both days' regimes. | Ours | "The volatility on the following day" needs a yardstick: the run's typical day. | The next day's raw values only. |
-| M2-T19-5 | S3 is the multi-table join: returns × each company's sector **on that day** (`symbol_version`) × our regimes × the partner's returns. A pair's correlation within one regime needs at least **10** common days; a pair is *within* a sector on the days both share one, *across* on the others; `all` uses every day. S3 averages per run, regime and relation. | Given · M2 brief task 5 (a multi-table join); Ours for the rest | VALX changes sector on 1 May, so a fixed sector would misplace its days; 10 days keep RUN-2025C's 18 calm days usable. | The current sector for all days; requiring 20 days, which drops RUN-2025C's calm climate. |
-| M2-T19-6 | S4: one row per run and symbol, with expected bars (`dw.expected_bars`), accepted bars, completeness = accepted / expected, rejected and received bars, the reject rate, and one column per reason of the closed enum. A rejected bar goes to the security its ticker names (each ticker names one security in `symbol_version`); a ticker naming none, or the unknown run RUN-TEST, keeps its own row with nothing expected; the symbol is the security's latest ticker, or the ticker as delivered. | Ours | Every received bar is counted exactly once, and completeness agrees with M1's metric 1 (0.998975). | Dropping rejects that name no security. |
-| M2-T19-7 | S5: one row per run and stylized fact (overview §1) with Appendix A's measure, the threshold and the verdict. A fact passes only beyond the **one-sided 5 % noise band** (z = 1.645) around the value of a market without it: 1.645/√n for the autocorrelation and the leverage correlation (below), 1.645·√(24/n) for excess kurtosis, the daily ratios' standard error for the intraday ratio (around 1), and the pair rises' standard error for crisis correlation (treating pairs as independent). `docs/certification.md` explains each verdict. | Ours | "Pass" must mean the fact is visible in the run's data; the bank uses passing runs for stress tests. The questions are one-sided. | The roadmap's first idea, the sign alone (kurtosis above 0, leverage below 0): it would pass RUN-2025B on leverage at −0.04, well inside the noise. |
-| M2-T19-8 | The scorecard is written to `analytics.certification_scorecard` and copied into `dw.run_certification` (the warehouse table T7 made for it) in one transaction, its note carrying n and the null model. | Ours | M3's dashboard reads the warehouse; the analytics table keeps every column. | Writing over `dw.run_certification` with Spark's overwrite, which would drop T7's table and its links. |
-| M2-T19-9 | Every SQL analysis is recomputed without Spark in `tests/test_analyses_sql.py` (pandas on the warehouse, DuckDB on the lake for the intraday ratio): all agree within 1e-10, and the copy in `dw.run_certification` equals the scorecard. | Ours | Same data, another engine. | None. |
-
-#### The analytics tables of T19
-
 | Table | Grain (primary key) | Columns |
 |---|---|---|
 | `analytics.most_volatile_stocks` (S1, 15 rows) | `run_id`, `volatility_rank` (1 to 5) | `security_id`, `ticker`, `sector`, `days`, `realised_vol` (annualised), `companies_ranked`, `companies_too_short` |
@@ -377,115 +244,77 @@ The rule, its evidence and its checks: [`regime.md`](regime.md).
 | `analytics.completeness_and_rejects` (S4, 95) | `run_id`, `symbol` | `security_id` (empty when no security), `expected_bars` (empty for RUN-TEST and unknown tickers), `accepted_bars`, `completeness`, `rejected_bars`, `received_bars`, `reject_rate`, and one count per reason: `duplicate_bar`, `unknown_symbol`, `unknown_run`, `malformed_timestamp`, `outside_session`, `invalid_ohlc`, `invalid_numeric_range`, `missing_required_field`, `late_beyond_watermark`, `unparseable_record`, `schema_violation` |
 | `analytics.certification_scorecard` (S5, 15) | `run_id`, `stylized_fact` (`volatility_clustering`, `fat_tails`, `leverage_effect`, `intraday_shape`, `crisis_correlation`) | `measure`, `value`, `threshold`, `passed`, `observations` (n), `null_model`, `note`; copied into `dw.run_certification` |
 
-### T20: Spark's plan for one analysis, explained
+`analytics.required_metrics` is keyed by `(number, metric, run_id, subject)`; values/counts/sample
+size follow [metric-specific null policies](metrics.md). All metric numbers appear among its 385 rows.
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T20-1 | `explain()` for one analysis, with the scans, the join strategy, the shuffles and what the skew response changed, in a short paragraph: [`spark_plan.md`](spark_plan.md). | Given · M2 brief task 5 | 2 marks. | None. |
-| M2-T20-2 | The analysis is S3 (correlation within and across sectors, calm against stressed): from the minute bars through A1 to the self-join of every pair, it has the most joins (14) and shuffles of the ten. | Ours | It shows every kind of step: a scan with pruning, a pushed-down filter, aggregation before a shuffle, a window, joins with dimensions, a self-join and a final aggregation. | A1 (no joins worth explaining); A4 (one join type). |
-| M2-T20-3 | S3 is planned twice from the same code (`marketsim_m2/spark/plan.py`): **before**, every broadcast hint removed (`F.broadcast` in A1, the SQL hints in S3); **after**, our response (M2-T16-4). A1 is not cached, so the plan shows the lake's scan. | Ours | The only difference between the two plans is the response, so the difference in the plans is what it changed. | Comparing with adaptive execution off, which changes a second thing. |
-| M2-T20-4 | Each plan is saved as `explain(mode="formatted")` (the plan before running, every step numbered) together with adaptive execution's final plan read from the Spark UI's REST API (what really ran), in `docs/evidence/explain_before.txt` and `explain_after.txt`; both are run, checked to give the same 27 rows, and timed (median of 5 after one warm-up), and their rows and bytes shuffled read back (`output/spark_plan_effect.csv`). | Ours | `formatted` numbers each operator, which the paragraph cites; with adaptive execution on, the plan before running and the plan that ran differ, and the second is where the effect shows. | `explain()` alone, which shows only the plan before running. |
-| M2-T20-5 | Spark's cache is cleared before S3 is planned (`spark.catalog.clearCache()`). | Ours, from a measurement | T18's build caches A1; with A1 cached, the notebook's plan without hints came out with 10 sort-merge joins and 4 aggregations instead of 14 and 12, because the cached copy replaced A1's steps and its join. Both plans must start from the lake. | Comparing whatever the session happens to hold. |
-| M2-T20-6 | The effect is reported as measured: on S3 the response changes the plan (14 to 2 sort-merge joins, 31 to 15 shuffles, 24 to 8 sorts) and saves five shuffle stages and 836 rows at run time, because adaptive execution rescues the rest; it does not change S3's time measurably (the faster variant alternated over four runs). Its large effect is where a dimension meets the minute bars (T16: 4,240,455 rows shuffled against 5,593). | Ours | The brief asks what the response changed; S3's joins meet daily rows, so the honest answer separates the plan from the time. | Picking the analysis with the largest time effect for the explanation. |
+| Analysis / legacy IDs | Choice and reason |
+|---|---|
+| A1, T18-5 | Minute-order first open/last close, daily split factor and prior-date adjusted close reproduce M1; first daily return remains null. |
+| A2, T18-6 | Assign a return to its ending day's regime. Realised/Parkinson use the same days; absent regime/security combinations have no row, one-return sample volatility is null. |
+| A3, T18-7; T23 | Form unordered company pairs (`a < b`), use calendar trading-day range −19…0, and require 20 paired returns. A row-count frame could bridge missing days. A range self-join independently checks every window; time calculations by summing result columns so optimization cannot discard them. |
+| A4, T18-8 | Adjacent minute returns only; no overnight return at minute zero. Exclude early-close days because their closing minutes occupy normal-day midday positions. |
+| A5, T18-9 | Join on calendar trading-day numbers at lags 1, 5, 20; correlate only valid pairs. Row offsets would change the meaning of a lag across gaps. |
+| S1, T19-3 | Rank top five companies using at least 60 daily returns; break ties by security ID. This prevents a short recent listing dominating on little evidence. |
+| S2, T19-4 | Rank five negative INDEX days with a next trading day; compare next-day absolute return with typical median absolute return and range with mean range. Approximate median accuracy 10,000 states its rank error. |
+| S3, T19-5 | Join date-valid sector versions and our regimes. Require ten common days per pair/regime; within/across relation follows sectors on that day. This retains C's short calm period while respecting VALX's sector change. |
+| S4, T19-6 | Count each received bar once; retain unresolved tickers and RUN-TEST as separate rows with nothing expected. Dropping them would understate rejects. |
+| Plans/validation, T20–T21 | Compare identical S3 with/without broadcast hints, clearing cached A1 first; retain planned and adaptive executed plans. Validate persisted A1/S4 using independent files and fixed seed 2026; counts exact, prices 0.005, ratios 1e-9. Other analyses have independent regression calculations. |
 
-### T21: two analyses validated independently
+### Regime classification
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T21-1 | Validate two persisted analyses against an independent calculation on a sample: [`spark_validation.md`](spark_validation.md), `marketsim_m2/validate.py`. | Given · M2 brief task 5 | Part of the Spark analytics marks. | None. |
-| M2-T21-2 | A1 (daily OHLCV) against M1's `daily_derived.parquet` (pandas, Milestone 1); S4 (completeness and rejects) against one DuckDB query over the course pack (calendar, listings, symbol history, halts, run windows) and M1's `canonical_bars` and `rejects.parquet`. Spark's side is read as PostgreSQL holds it; the independent side reads no warehouse table and runs no Spark. | Ours | Another engine on other files: a mistake in Spark, the warehouse or our SQL would show up as a difference. A1 is every later analysis's input; S4 is the data-quality view M3 shows. | Comparing Spark with the warehouse's own tables, which share their source with Spark. |
-| M2-T21-3 | Tolerances: counts (and the ticker) exact; prices within 0.005; ratios (adjustment factor, log return, completeness, reject rate) within 1e-9. | Given · DD App. A for the half cent; Ours for the rest | Same data and formula on two engines: anything larger is a bug, smaller is rounding. Measured: every difference 0, the largest ratio difference 2.8e-17. | A relative tolerance on prices. |
-| M2-T21-4 | The sample is drawn with `numpy.random.default_rng(2026)`: 1,000 of the 10,926 run-security-days for A1, then 8 of the 31 securities in every run for S4, plus every row that names no company (the ticker ZZZT and the run RUN-TEST). The sample is written to `output/spark_validation_sample.csv`. | Ours | Anyone can repeat it and gets the same rows. The rows naming no company are few and different in kind, so they are always included. | A sample that changes on every run. |
-| M2-T21-5 | The independent query keeps one row per security of `symbols.csv` (the upper-case ticker), as M1's cleaning does. | Ours, from the measurement | Its first run failed for ISTK in all three runs (95,580 bars expected instead of 47,790): `symbols.csv` lists SEC009 twice, once as `istk`. The Spark side was right, because it reads the dimension built with M1's rule. | Leaving the duplicate in, which would compare against a wrong number. |
+Choices T17-1–8. Classifier features use adjacent adjusted-minute returns and at least 30 company
+returns per day. The evidence is index log-volatility minus mean company log-volatility; common
+volatility level/news/intraday effects largely cancel. With market weight `m` and capitalization
+concentration `H = sum(w_i^2)`, predict spread as `0.5 ln(m + (1−m)H)`. This names states from
+configuration rather than arbitrary cluster labels.
 
-### T22: the twelve required metrics, and the one look at the labels
+Decode each run with its configured transition matrix and stationary initial probabilities.
+Fit three emission offsets and shared Gaussian noise by EM across runs; a 2% outlier floor
+prevents one extreme day forcing two climate changes. Viterbi supplies labels and forward/backward
+probabilities quantify uncertainty. Transitions are not fitted: configured persistence reduces
+noise without a chosen smoothing window. Features use one minute window/aggregation to avoid
+duplicated work. Checks use configured volatility multipliers, state shares/change counts and
+synthetic sequences, not truth labels.
 
-Every metric's definition, population, time window, null policy and estimator is in [`metrics.md`](metrics.md) and
-in `marketsim_m2/metrics.py` (`POLICY`).
+Write complete labels/evidence/probabilities to `dw.regime_ours` and the market summary in one
+transaction; reject incomplete run-day coverage. The scorer alone opens held-out truth once.
+Fingerprint checks and label-access tests prevent fitting/rescoring against answers. The scored
+`regime.py` retains its historical `docs/regime.md` comment: changing even that comment would
+invalidate its recorded code fingerprint. This section replaces that former document.
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T22-1 | The twelve metrics of the overview, with Appendix A's definitions; each value with its population, window and null policy; the moment and percentile functions named with their error; differences between Spark and M1's pandas explained. | Given · Overview §4, DD App. A, M2 brief task 5 | 2 marks, and the numbers M3's dashboard shows. | None. |
-| M2-T22-2 | Metrics 1 to 4 and 11 in Spark SQL, 5 to 10 in the DataFrame API, all in one Spark session that reuses T18's and T19's frames (A1, A2, A5, S3's pairs), so a metric and the analysis it comes from are the same numbers. | Ours | One computation per quantity; both APIs used. | Recomputing each metric from scratch. |
-| M2-T22-3 | Metrics 1 to 4 follow T10's definitions in Spark: completeness from `dw.expected_bars`; OHLC validity over every received row, rejected rows' prices read back from their payload (`get_json_object`, `try_cast`); reconciliation on the vendor's conventions and as delivered; rejected and late rates. Per run and `ALL` (pooled, M1's rule), with RUN-TEST where M1 has it. All 26 of M1's rows are equal: counts and values. | Ours, from M1 | The brief asks to compare 1 to 4 with M1; equal numbers prove Spark applies M1's rules. | Using T10's table as Spark's answer. |
-| M2-T22-4 | The vendor-unit volume is rounded half to even (`bround`). | Ours, from the measurement | FENM's vendor volume is in hundreds; on 4 days ours divides to exactly half a hundred (9,238.5 against the vendor's 9,238). The vendor and M1's pandas round halves to even; Spark's `round()` rounds up and made 3 matched days mismatched (7,273 against M1's 7,276). | `round()`. |
-| M2-T22-5 | Metric 7 reported twice: Spark's `skewness()` and `kurtosis()` (population moments, kurtosis already excess), which the scorecard uses, and the sample-adjusted G1 and G2 that pandas' `skew()` and `kurt()` give. Metric 11's median uses `percentile_approx` with accuracy 10,000 (relative error 1/10,000); metric 3's unit the exact `percentile`. | Ours | The brief asks for the estimator and where engines differ: at n = 122 excess kurtosis differs by 5 to 10 % between the two. | One estimator only. |
-| M2-T22-6 | Metric 12 is scored once, by a separate command: it opens `regime_labels.csv` for the first and only time, writes the score and the confusion matrix, records the SHA-256 of the labels, of our labels and of the rule's code, and refuses to run again. Before it ran, git confirmed the rule and our labels were as committed in T17. The tests never open the labels; they check the score and that the fingerprints still match. | Given · DD §3.8 (use the labels once, at the end); Ours for the mechanism | "Score it once" made enforceable: any later change to the rule shows. Result: 368 of 369 run-days right; precision and recall 1.0 for every regime of RUN-2025A and B; RUN-2025C normal recall 0.962, stressed precision 0.988. | Scoring in a notebook cell that could be run again. |
-| M2-T22-7 | Metrics are per run; `ALL` pools the runs only where it means something (1 to 4, 12). Results go to `analytics.required_metrics` (written by Spark, primary key metric, run, subject), `output/required_metrics.csv` (full precision) and `output/required_metrics_vs_m1.csv`. | Ours | Certification is per run; pooling three different markets' volatility or correlation would describe none of them. | Pooling everything. |
+### Certification policy
 
-### T23 (bonus): the rolling correlation with and without a window
+Choice M2-T19-7, revised 27 November. Thresholds are our implementation policy, not supplied
+instructor thresholds. Let `z=1.6449`; observations are those used for each measure.
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T23-1 | A3, the rolling 20-day pair correlation (the analysis Appendix C marks "(window)"), is computed again without a window function: a self-join of each pair-day with the same pair's days 0 to 19 trading days before it, then a `groupBy` and `corr` (`analyses_df.rolling_correlation_without_window`); both start from the same cached daily returns, and A3's pair-building is shared (`_daily_pairs`). | Given · M2 brief bonus | +1 bonus. | pandas `rolling(20).corr` on a sample, which T18's test already does for one run. |
-| M2-T23-2 | The two are compared on every pair and day (144,480), not a sample: the same rows, the same number of days in each frame, empty correlations in the same places, every correlation within 1e-9 (`output/window_check.csv`). | Ours | Same formula, so any difference beyond rounding is a bug; every row is cheap to compare in Spark. Measured: the largest difference is 7.8e-16. | Comparing only the non-empty correlations. |
-| M2-T23-3 | Both versions are timed on a sum of their columns, with what each shuffled read from the Spark UI's REST API. | Ours, from the measurement | A first timing with `count()` let the optimizer drop the unread window column. Measured: the window shuffles 165,416 rows, the self-join 330,830; 2.2 s against 2.6 s in one run each. | `count()`. |
+| Fact | PASS rule | Reason / interpretation |
+|---|---|---|
+| Clustering | Lag-1 absolute-return correlation > `z/sqrt(n)` | Approximate one-sided null band |
+| Fat tails | Population excess kurtosis > `z sqrt(24/n)` | Approximate null band for this estimator |
+| Leverage | Return/next absolute-return correlation < `−z/sqrt(n)` | Direction is negative |
+| Intraday shape | Edge/midday absolute-return ratio > `1 + z sd(daily ratios)/sqrt(days)` | Uses observed day-to-day spread around a flat-day baseline |
+| Crisis correlation | Mean stressed-minus-calm correlation over shared eligible pairs > 0 | Descriptive direction only; overlapping pairs do not justify an independent-pair confidence band |
 
-### T24: one-command workflow
+Missing, zero or negative crisis increases fail. Its paired population can differ from metric
+11's separate regime means. S5 overwrites `analytics.certification_scorecard`, then replaces
+`dw.run_certification` transactionally without dropping warehouse constraints; the note retains
+sample size and interpretation. Values/verdicts are in the [report](report.md#certification).
 
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T24-1 | Add a default Compose workflow service, using the workbench image, mount and service addresses, gated on PostgreSQL/Kafka/Spark health checks. | Ours, implementing the roadmap's one-command Docker requirement | `docker compose up --build` starts both the services and the actual work. | Starting infrastructure alone and requiring a list of manual commands. |
-| M2-T24-2 | Run the existing modules in fourteen sequential stages, each in a fresh Python process. Include the broken-input evidence, storage benchmark, streaming proofs, Spark evidence and both bonuses. | Ours | Dependencies are explicit and Python memory is released between heavy stages. | Reimplementing the calculations in a new pipeline or launching all jobs concurrently. |
-| M2-T24-3 | On the first nonzero exit, stop dependent stages, preserve the exit code and write the current stage and timings to output/workflow_status.json. | Ours | An unfinished run must not report success; child logs remain visible in Compose. | Continuing with missing inputs or requiring the user to inspect every generated table manually. |
-| M2-T24-4 | Send one new replay, then drain pending sessions for both default and watermark consumer groups. Preserve database volumes, topic contents, offsets and source identities. | Ours | A restart after partial streaming work may leave more than one pending replay; the consumers already provide restart recovery. | Clearing Kafka or silently assuming there is exactly one unconsumed session. |
-| M2-T24-5 | Reuse the saved one-time regime score only when the truth-file, predicted-label-file and classifier-code fingerprints match. Score only when no score artifacts exist; partial or stale evidence stops the workflow. | Ours, preserving M2-T22-6 | The workflow must not tune against or repeatedly score held-out labels. | Forcing a rescore, or using a score that belongs to different predictions. |
-| M2-T24-6 | Supporting services remain available after the workflow exits. Document --exit-code-from workflow for an automated invocation that stops the stack and returns the workflow's result. | Ours | Interactive inspection and automated execution need different command lifetimes. | Hiding failures behind a permanently running notebook service. |
+## Runtime and reproducibility
 
-T24 also changes the default Spark heap to 1 GB (M2-T24-7, Ours), already proven by T16–T23,
-to leave more memory for batch work. With Docker at about 6 GB, the first complete run passed,
-but a repeat with Spark's heap still resident was killed by Docker's memory limit. Restarting
-Spark releases that memory without clearing data; about 8 GB remains the recommended allocation.
-Jar downloads now use 30-second network timeouts and three attempts (M2-T24-8, Ours), after a
-Maven download stalled during the first build. Package and jar versions are unchanged.
+Choices T0–T1, T24–T26. Python 3.11 and pinned dependencies reuse M1's working environment and
+course tools; M2 uses pyarrow 26 while M1's artifacts came from an older version, so comparisons
+guard compatibility. Keep code in one importable package; notebooks demonstrate it rather than
+copying implementations. PostgreSQL/Adminer, single-broker KRaft Kafka and Spark Connect run in
+Docker; separate ports/project name avoid M1 conflicts. Use service names inside containers,
+127.0.0.1 outside. Spark mounts only generated M2 data, keeping truth labels out of its filesystem.
 
-This task connects the existing implementations. It does not claim to resolve the earlier audit's
-quarantine/filter ordering or final-validation atomicity findings. T26 separately checks a clean clone.
-
-M2-T24-9 (Ours): wait up to 30 seconds for newly created Kafka topics to appear in broker metadata,
-while still rejecting an incompatible partition/replica layout. A complete-workflow rerun exposed
-the race between a successful creation acknowledgement and the following metadata read. The fix
-is in T12's shared topic helper, with a regression test and a passing live round trip; no topic names,
-partition counts, raw inputs or cleaning rules change.
-
-### T25: final documentation and navigation
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T25-1 | Link inherited policies, schema definitions and analysis-specific definitions rather than copying them into competing documents. Add a shared field guide and the newer stream/metric outputs here. | Ours | One authoritative definition per rule, with an entry point that explains how to read it. | Duplicating all SQL definitions and every M1 policy. |
-| M2-T25-2 | Map each roadmap deliverable to its explanation, implementation and saved proof; distinguish batch, normal stream and optional bonus populations. | Ours | Reviewers can find the evidence without confusing different row counts or modes. | A completion claim without traceable artifacts. |
-| M2-T25-3 | Keep dated verification history, identify the latest generated evidence, and explicitly record untested limits and unresolved audit findings. | Ours | A successful supplied-pack run does not prove every broken-input case, unlimited streaming or a clean clone. | Erasing earlier failures or treating documentation as a code fix. |
-
-Documentation checked against the current code and saved results on 23 November 2026. T25 makes
-no production-code, database or service changes. T26's fresh-clone and full-suite work remains pending.
-
-### T26: clean-clone and full-suite verification
-
-| ID | Decision | Tag | Why | Option not taken |
-|---|---|---|---|---|
-| M2-T26-1 | Test committed revision 44f3f93 in a fresh local clone, independently matching remote HEAD, with no generated data/local environment file and a distinct Docker project/volume. Reuse cached images and state that limit. | Ours | Separates reproducibility of project/data initialization from a cold dependency-download test. | Reusing the working checkout's generated files or warehouse. |
-| M2-T26-2 | Run every committed test file in a fresh process, enable all four optional Kafka test flags, and record failures, errors and skips. | Ours | Limits memory buildup while retaining the actual test definitions and shared database state. | Skipping expensive/live tests or reporting only selected passing checks. |
-| M2-T26-3 | Preserve the first clean-start failure and separately record manual continuation; do not change implementation or T9 tests to turn this verification into a passing result. | Ours | The first command failed on Kafka coordinator readiness; continuation and the eventual data results do not erase that failure. T9 changes also remain outside the user's approved audit scope. | Claiming a clean first-run pass after a retry, or silently changing tests. |
-| M2-T26-4 | The T13 consumer's two start-up calls that a fresh broker can refuse, `consumer.committed(...)` and the transactional producer's `init_transactions(...)`, are retried with growing pauses (0.5 s doubling to at most 8 s) for at most 60 s, only on `NOT_COORDINATOR`, `COORDINATOR_LOAD_IN_PROGRESS` and `COORDINATOR_NOT_AVAILABLE` (`stream/consumer.py`, `retry_until_ready`); a fatal error, any other error, or the deadline raises as before. | Ours, from the T26 failure | Kafka creates `__consumer_offsets` on the first group request and answers "not coordinator" until it is loaded; the health check only proves the broker answers, and Kafka has no volume, so every freshly created stack starts cold. The T26 clean start stopped exactly there, and the same stage passed unchanged minutes later. Offsets are never reset or skipped. | Resetting offsets or skipping the replay (loses or repeats data); a longer health check (still no proof the coordinator is loaded); retrying every error (hides real faults). |
-| M2-T26-5 | The two T9 tests that assumed a batch-only warehouse now count the batch's own slice of each fact (`load.FACT_SLICES`) and measure the stream rows already present; the planted stream bar and reject use keys the real stream can never have (15:59 on 1 July, source row 999,999), checked free before planting. The rollback, repeat-load and preservation checks are unchanged in intent, and now also check that every earlier stream bar survives. | Ours, from the T26 failure | After the T24 workflow the warehouse correctly holds 1,671 stream bars and 142 stream rejects; the tests, not the loader, were wrong (expected 4,240,455 in total; planted a bar the stream already had). | Clearing the stream rows before the test (would test less than the real state). |
-| M2-T26-6 | Only the `workbench` service builds `marketsim_m2-workbench:py3.11`; the `workflow` service reuses that image (`pull_policy: never`). Their shared settings move to an `x-python-service` block, so the resolved configuration is otherwise identical. | Ours, from the T26 failure | On a Docker with no copy of the image (anyone's first run), Compose 2.38 built the two services' identical build in parallel and the second export failed: `image "docker.io/library/marketsim_m2-workbench:py3.11": already exists`; no job ran. Earlier checks reused cached images and never met it. One image is what M2-T24-3 decided. | A second image name for the workflow (two copies of one image); telling users to run the command twice. |
-| M2-T26-7 | `.gitattributes`: `M2/** text=auto eol=lf`, so M2's text files are checked out with LF on every OS. | Ours, from the T26 failure | Git for Windows defaults to `core.autocrlf=true`, so a Windows clone checked `regime.py` out with CRLF. Its SHA-256 then differed from the recorded score's `rule_code_sha256` (the LF bytes), and the workflow rightly refused to rescore: stage 12 stopped. The containers write LF, so the same rule stops a Windows rerun from showing 13 unchanged outputs as modified, as M1's rule does for its outputs. | Hashing the code with line endings normalised (changes T22's record and two modules); asking every user to set `core.autocrlf=false`. |
-| M2-T26-8 | `test_the_batch_replaces_only_its_own_slice` ends the read-only transaction its key checks began (`connection.rollback()`) before it opens its own with `connection.begin()`. | Ours, from the T26 failure | SQLAlchemy 2.0 begins a transaction on a connection's first statement (autobegin). The 25 November rewrite added counts before `begin()`, which then raised `InvalidRequestError`; the rewrite had not yet run against PostgreSQL. | Running the checks on a second connection (two sessions for one test). |
-| M2-T26-9 | Keep the 8 GB Docker guidance and the 1 GB Spark heap; record, not work around, one PostgreSQL backend exit seen in the batch stage on a 7.7 GiB Docker. | Ours | In one of three batch runs a PostgreSQL backend exited (code 2) while `check_facts` read the bars back (`work_mem` 512 MB, the batch process near 4 GB); PostgreSQL recovered by itself and the workflow stopped cleanly at stage 1. The identical rerun passed, peaking at 6.4 GiB for the whole stack. | Lowering memory settings without a failure that can be reproduced and tested. |
-
-Result: [sign-off blocked](clean_clone.md). The full suite recorded 204 tests with one failure,
-one error and no skips; both test problems are batch-only assumptions in T9. The fresh startup
-also needs a transient Kafka coordinator-readiness retry. These findings are distinct from the
-three earlier audit findings, which remain unchanged. Structured evidence and cleanup status are
-in [t26_verification.json](evidence/t26_verification.json).
-
-**25 November: both blockers fixed in code (M2-T26-4, M2-T26-5).** Six new container-free tests
-(`tests/test_kafka_readiness.py`) pass, as do the consumer, workflow and T9 tests that need no services. Not yet
-run: the two rewritten T9 tests against PostgreSQL, and the one-command cold start from a fresh clone. T26 sign-off
-needs that cold start repeated on a machine with about 8 GB for Docker.
-
-**25 November, final check: passed (M2-T26-6 to M2-T26-9).** On a fresh clone of `a17e921` with the three fixes above,
-`docker compose up --build` reached `COMPLETE: all 14 workflow stages passed` in 23 min 12 s, from an empty database,
-Kafka and data folder. All fifteen warehouse tables have T24's row counts and fingerprints, and the 385 metric rows cover
-metrics 1 to 12. The full suite, each file in a fresh process with all four live Kafka flags on: 210 tests, all pass,
-none skipped. All five notebooks run top to bottom with no error (118 code cells). See the [report](clean_clone.md) and [t26_signoff.json](evidence/t26_signoff.json).
+Only workbench builds the shared Python image; workflow reuses it to avoid simultaneous tag
+exports. Fourteen stages run sequentially in fresh processes to release client memory, preserve
+first stage failure and write status. Replay stages drain pending sessions without resetting
+offsets. Reuse the one-time score only when all fingerprints match. Use LF checkouts so Windows
+does not alter the recorded classifier hash. Default Spark heap is 1 GB; about 8 GB Docker memory
+leaves space for batch work. Bounded download retries avoid hanging builds without hiding failure.
+The [verification record](../README.md#verification) distinguishes current workflow results from
+the earlier isolated clean-clone, full-suite and notebook checks. Documentation cannot resolve
+the [open implementation findings](data_quality_findings.md#open-implementation-findings).

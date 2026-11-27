@@ -51,6 +51,14 @@ def curate(raw_dir: Path, door_results: list, verbose: bool = True) -> dict:
     started = time.perf_counter()
 
     def read(name, reader, row_column=None):
+        if name == "events.json":
+            records = readers.event_records(raw_dir / name, door[name])
+            columns = ["event_id", "type", "time", "security_ticker", "details_session",
+                       "details_ratio", "details_duration_minutes"]
+            frame = (pd.json_normalize([event for _, event in records], sep="_").reindex(columns=columns)
+                     if records else pd.DataFrame(columns=columns))
+            frame.insert(0, "source_index", [position for position, _ in records])
+            return frame
         return readers.admitted(_run_m1(f"reading {name}", reader, raw_dir / name), door[name], row_column)
 
     # Reference tables: M1's readers and cleaning, then their curated contracts.

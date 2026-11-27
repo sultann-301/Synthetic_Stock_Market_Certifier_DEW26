@@ -10,7 +10,7 @@ twice from the same SQL and DataFrame code:
 
 A1 is not cached here, so the plan shows the scan of the lake. For each, `explain(mode="formatted")` is saved
 (docs/evidence/explain_before.txt, explain_after.txt) with the plan Spark really ran, read back from its REST API,
-and both are run and timed (median of 5 after one warm-up). docs/spark_plan.md explains the plans.
+and both are run and timed (median of 5 after one warm-up). docs/report.md#spark-analyses-and-plan explains the plans.
 
     docker compose exec workbench python -m marketsim_m2.spark.plan
 """

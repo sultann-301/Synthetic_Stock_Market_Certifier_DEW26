@@ -5,11 +5,22 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from marketsim_m2.workflow import STEPS, check_saved_score, run_steps
+from marketsim_m2.workflow import STEPS, check_saved_score, run_steps, stream
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_stream_does_not_forward_workflow_cli_arguments_to_producer(self):
+        session = {"received": 1813}
+        with patch("sys.argv", ["workflow", "stream"]), \
+                patch("marketsim_m2.stream.producer.main") as produce, \
+                patch("marketsim_m2.stream.consumer.run", side_effect=[
+                    session, {"status": "no new replay"}, session, {"status": "no new replay"}]), \
+                patch("builtins.print"):
+            self.assertEqual(stream(), 0)
+        produce.assert_called_once_with([])
+
     def test_runs_sequentially_and_records_success(self):
         calls = []
         def execute(command, **kwargs):

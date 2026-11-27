@@ -1,0 +1,38 @@
+{
+  "verified_at_utc": "2026-11-27T13:44:14.962433+00:00",
+  "finding": "PACE-1",
+  "status": "fixed",
+  "command": "docker compose exec -T -e T12_KAFKA_TEST=1 workbench python -m unittest tests.test_producer tests.test_workflow -v",
+  "tests": {
+    "run": 20,
+    "passed": 20,
+    "skipped": 0,
+    "seconds": 21.693
+  },
+  "live_kafka": {
+    "rate": 100.0,
+    "replay_seconds": 20.276,
+    "minimum_pacing_seconds": 18.12,
+    "data_messages_verified": 1813,
+    "end_markers_verified": 3,
+    "keys_payloads_and_source_rows_verified": true,
+    "temporary_topic_removed": true
+  },
+  "deterministic_checks": [
+    "default 10 ms data cadence",
+    "custom 10 messages/second cadence",
+    "no catch-up burst after backpressure",
+    "unchanged source order, payloads and event timestamps",
+    "EOS after data confirmation, without extra pacing",
+    "finite positive rate validation before delivery",
+    "CLI rate forwarding",
+    "workflow does not forward its own CLI arguments"
+  ],
+  "scope": "Focused tests only. No production replay, full workflow, full-suite or notebook execution. Existing metrics and workflow evidence retained.",
+  "code_sha256": {
+    "marketsim_m2/stream/producer.py": "35ff5f7d7382c4e1fc7b344adaf9e218b52b29651c00dde63ba4c25587bc21e5",
+    "marketsim_m2/workflow.py": "7a327d12637a088eac09a249772e42c296949c0743f03cb1e7343e81017b70c4",
+    "tests/test_producer.py": "9ddf8fb2412c418f54c521ac2f6f6d60989037d7a5b80ed86c56f0c070e73d7e",
+    "tests/test_workflow.py": "0bc9822373f20f824673e8e7f9694c65d8436375e23ce88f77ccf13fc12950a7"
+  }
+}
