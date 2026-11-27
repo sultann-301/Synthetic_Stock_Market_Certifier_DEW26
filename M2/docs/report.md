@@ -1,11 +1,15 @@
 # MarketSim M2 results
 
-The 27 November 2026 workflow completed its fourteen top-level commands in **8 minutes 10.5 seconds**.
-All **385 metric rows** are unchanged, all **28 independent Spark checks** pass, and certification
-remains **4/5 for RUN-2025A, 3/5 for RUN-2025B, and 4/5 for RUN-2025C**. The
-[result review](evidence/results_review_2026-11-27.json) records the database read-back.
-The freshness-failure demonstration remains incomplete. A subsequent producer fix adds fixed pacing,
-verified separately below. Evidence and implementation risks are in the [findings](data_quality_findings.md).
+The latest targeted verification on 27 November 2026 passes all three warehouse stages and
+preserves counts/checksums across all 17 tables. Final validation now precedes commit, so failures
+roll back the stage. Metric 10 adds three company volume ratios: **388 metric rows** are now stored,
+with the original 385 unchanged within 1e-12. [Fix evidence](evidence/fixes_2_3.json).
+
+The earlier full workflow completed fourteen top-level commands in **8 minutes 10.5 seconds**;
+its [result review](evidence/results_review_2026-11-27.json) records **28 independent Spark checks**
+passing and certification of **4/5 for RUN-2025A, 3/5 for RUN-2025B, and 4/5 for RUN-2025C**.
+The freshness-failure demonstration remains incomplete. Fixed pacing was verified separately
+below. Remaining issues are in the [findings](data_quality_findings.md).
 
 ## Pipeline and contracts
 
@@ -32,10 +36,15 @@ The door quarantined no supplied batch records; the batch rejections come from c
 The [warehouse read-back](../output/warehouse_checks.csv) matches the loaded batch values.
 The [run-twice test](../tests/test_idempotent_load.py) checks counts, checksums, rollback and
 preservation of existing stream rows.
+The pipeline now performs dimension read-back, fact/zone validation and aggregate/M1 comparisons
+inside each stage's write transaction. Regression tests inject late failures and verify rollback.
 
 The deliberately missing `close` column produces the intended contract halt, exit 1. The
 second broken copy reaches curation but is killed with exit `-9` before its expected freshness
-diagnostic. Its wrapper still returns 0, so workflow success does not establish that second proof.
+diagnostic. [Docker inspection](evidence/oom_investigation.json) confirms an out-of-memory event
+in that workflow container. Docker's allocation was about 6 GB at diagnosis and has since been
+raised to 8 GB; the demonstration has not yet been rerun. Its wrapper still returns 0, so
+workflow success does not establish that second proof.
 [Failure log](evidence/failing_run.txt).
 
 ## Storage benchmark
@@ -144,6 +153,11 @@ maximum difference **7.8e-16**, below 1e-9. The Window version shuffles 165,416 
 versus 330,831 in 1.449 seconds for the self-join. [Window proof](../output/window_check.csv).
 
 ## Certification
+
+Metric 10 now also reports company volume ratios of **1.3412, 0.9959 and 1.3607** for A, B and C:
+trading is heavier at the open/close in A and C, and approximately flat in B. These compare mean
+shares per accepted bar on normal-length days; [metrics](metrics.md) defines the population.
+The existing certification rule still uses the INDEX return ratio.
 
 | Run | Clustering | Fat tails | Leverage | Intraday shape | Crisis correlation | Passed |
 |---|---|---|---|---|---|---:|

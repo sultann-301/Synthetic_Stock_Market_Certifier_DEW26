@@ -6,6 +6,7 @@ labels are byte for byte what was scored. Skipped, with the reason, until the me
 """
 import hashlib
 import json
+from datetime import date
 import unittest
 
 import numpy as np
@@ -47,6 +48,27 @@ class TestTheTwelve(unittest.TestCase):
         self.assertEqual(len(compared), 26)
         self.assertTrue(compared["equal_counts"].all())
         self.assertEqual(compared["value_difference"].max(), 0.0)
+
+    def test_intraday_volume_against_independent_duckdb_calculation(self):
+        import duckdb
+
+        lake = str(config.DATA_DIR / "lake/canonical_bars/**/*.parquet").replace("'", "''")
+        calendar = str(config.RAW_DIR / "exchange_calendar.csv").replace("'", "''")
+        with duckdb.connect() as connection:
+            expected = connection.sql(f"""
+                SELECT run_id,
+                       avg(volume) FILTER (WHERE minute_of_session BETWEEN 0 AND 29
+                                               OR minute_of_session BETWEEN 360 AND 389)
+                       / avg(volume) FILTER (WHERE minute_of_session BETWEEN 150 AND 239) AS ratio
+                FROM read_parquet('{lake}', hive_partitioning=true)
+                WHERE security_id <> 'INDEX' AND trading_date IN (
+                    SELECT date::DATE FROM read_csv('{calendar}', all_varchar=true)
+                    WHERE is_trading_day = 'true' AND session_open = '09:30' AND session_close = '16:00')
+                GROUP BY run_id
+            """).df()
+        for row in expected.itertuples():
+            self.assertAlmostEqual(self.value(10, "intraday_volume_shape", row.run_id,
+                                             "companies, (first + last 30 min) / 12:00-13:30"), row.ratio, places=10)
 
     def test_the_moments_population_and_sample_adjusted(self):
         """Spark's population moments, and the sample-adjusted ones, against numpy and pandas on M1's daily bars."""
@@ -120,6 +142,37 @@ class TestTheTable(unittest.TestCase):
         both = csv.merge(stored, on=["number", "metric", "run_id", "subject"], suffixes=("", "_pg"))
         self.assertEqual(len(both), len(csv))
         np.testing.assert_allclose(both["value"], both["value_pg"], rtol=1e-9, equal_nan=True)
+
+
+@needs("spark connect", "pyspark")
+class TestIntradayVolumePolicy(unittest.TestCase):
+    def test_opening_volume_gaps_index_early_close_and_zero_midday(self):
+        from marketsim_m2.spark import session
+
+        spark = session.get_spark()
+        day, short = date(2025, 1, 2), date(2025, 4, 17)
+        try:
+            data = {
+                "bars": spark.createDataFrame([
+                    ("A", "stock", day, 0, 2000), ("A", "stock", day, 389, 4000),
+                    ("A", "stock", day, 150, 1000), ("A", "stock", day, 239, 2000),
+                    ("A", "other", day, 0, 6000), ("A", "INDEX", day, 0, 1000000),
+                    ("A", "stock", short, 0, 1000000),
+                    ("B", "stock", day, 0, 100), ("B", "stock", day, 150, 0),
+                ], ["run_id", "security_id", "trading_date", "minute_of_session", "volume"]),
+                "dim_symbol": spark.createDataFrame([("stock", False), ("other", False), ("INDEX", True)],
+                                                     ["security_id", "is_index"]),
+                "dim_date": spark.createDataFrame([(day, True, False), (short, True, True)],
+                                                   ["date", "is_trading_day", "is_early_close"]),
+                "dim_time": spark.createDataFrame([(0, "open"), (389, "close"), (150, "midday"), (239, "midday")],
+                                                   ["minute_of_session", "band_normal_day"]),
+            }
+            result = metrics.intraday_volume(data).toPandas().set_index("run_id")
+            self.assertAlmostEqual(result.loc["A", "value"], 4000 / 1500)
+            self.assertEqual(result.loc["A", "n"], 1)
+            self.assertTrue(pd.isna(result.loc["B", "value"]))
+        finally:
+            spark.stop()
 
 
 if __name__ == "__main__":

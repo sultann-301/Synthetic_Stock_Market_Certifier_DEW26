@@ -133,12 +133,13 @@ def stage_dimensions(raw_dir: Path, state: dict) -> None:
     engine = warehouse.engine()
     try:
         warehouse.create_schema(engine)
-        report = load.load_dimensions(engine, frames)
+        with engine.begin() as connection:
+            report = load.load_dimensions(connection, frames)
+            checked = load.round_trip(connection, frames)
+            if not checked["identical"].all():
+                raise WarehouseHalt("a dimension read back from PostgreSQL differs from what was loaded:\n"
+                                    + checked.to_string(index=False))
         print("\n".join("  " + line for line in report.to_string(index=False).splitlines()))
-        checked = load.round_trip(engine, frames)
-        if not checked["identical"].all():
-            raise WarehouseHalt("a dimension read back from PostgreSQL differs from what was loaded:\n"
-                                + checked.to_string(index=False))
     finally:
         engine.dispose()
     print(f"  dimensions: {int(report['rows'].sum()):,} rows in {len(report)} tables, each read back identical; "
@@ -147,7 +148,7 @@ def stage_dimensions(raw_dir: Path, state: dict) -> None:
 
 
 def stage_facts(raw_dir: Path, state: dict) -> None:
-    """T9: the batch's slice of the five facts replaced in one transaction, then read back and checked (zone 3).
+    """T9: replace and validate the batch's five fact slices in one transaction (zone 3).
 
     Loading twice gives the same database: each fact's checksum is compared with the one before the load.
     Like the dimensions, the facts are loaded only from the delivered pack.
@@ -163,20 +164,22 @@ def stage_facts(raw_dir: Path, state: dict) -> None:
     tables = [table for table, _, _ in load.FACTS]
     engine = warehouse.engine()
     try:
-        before = load.checksums(engine, tables)
-        report = load.load_facts(engine, frames)
-        after = load.checksums(engine, tables)
-        report["same_as_before"] = report["table"].map(lambda table: "yes" if after[table] == before[table] else "no")
+        with engine.begin() as connection:
+            before = load.checksums(connection, tables)
+            report = load.load_facts(connection, frames)
+            loaded = time.perf_counter() - started
+            checks = load.check_facts(connection, frames, state["curated"])
+            failed = checks[~checks["identical"] | (checks["broken_links"] > 0)
+                            | (checks["rows_without_source"].fillna(0) > 0)]
+            if len(failed):
+                raise WarehouseHalt("a fact read back from PostgreSQL is wrong:\n" + failed.to_string(index=False))
+            after = load.checksums(connection, tables)
+            report["same_as_before"] = report["table"].map(lambda table: "yes" if after[table] == before[table] else "no")
         print("\n".join("  " + line for line in report.to_string(index=False).splitlines()))
-        loaded = time.perf_counter() - started
-        checks = load.check_facts(engine, frames, state["curated"])
     finally:
         engine.dispose()
     print("\n".join("  " + line for line in checks.drop(columns="difference").to_string(index=False).splitlines()))
     checks.to_csv(config.OUTPUT_DIR / "warehouse_checks.csv", index=False, lineterminator="\n")
-    failed = checks[~checks["identical"] | (checks["broken_links"] > 0) | (checks["rows_without_source"].fillna(0) > 0)]
-    if len(failed):
-        raise WarehouseHalt("a fact read back from PostgreSQL is wrong:\n" + failed.to_string(index=False))
     print(f"  facts: {int(report['rows'].sum()):,} rows in {len(report)} tables, replaced in one transaction "
           f"({loaded:.0f} s); each read back identical, zone 3 passed, every link holds, every row names its "
           f"source ({time.perf_counter() - started:.0f} s)")
@@ -193,20 +196,21 @@ def stage_aggregates(raw_dir: Path, state: dict) -> None:
     started = time.perf_counter()
     engine = warehouse.engine()
     try:
-        report = aggregates.build(engine)
+        with engine.begin() as connection:
+            report = aggregates.build(connection)
+            found = aggregates.checks(connection)
+            comparison = aggregates.compare_with_m1(connection)
+            problems = {name: count for name, count in found.items() if name != "days" and count}
+            if problems:
+                raise WarehouseHalt(f"the aggregates disagree with the facts: {problems}")
+            if not comparison["equal"].all():
+                raise WarehouseHalt("a metric differs from M1's:\n" + comparison[~comparison["equal"]].to_string(index=False))
         print("\n".join("  " + line for line in report.to_string(index=False).splitlines()))
-        found = aggregates.checks(engine)
-        comparison = aggregates.compare_with_m1(engine)
     finally:
         engine.dispose()
     comparison.to_csv(config.OUTPUT_DIR / "metrics_vs_m1.csv", index=False, lineterminator="\n")
     shown = comparison[comparison["run_id"] == "ALL"][["metric", "numerator", "denominator", "value", "equal"]]
     print("\n".join("  " + line for line in shown.to_string(index=False).splitlines()))
-    problems = {name: count for name, count in found.items() if name != "days" and count}
-    if problems:
-        raise WarehouseHalt(f"the aggregates disagree with the facts: {problems}")
-    if not comparison["equal"].all():
-        raise WarehouseHalt("a metric differs from M1's:\n" + comparison[~comparison["equal"]].to_string(index=False))
     print(f"  aggregates: rebuilt in one transaction; the vendor comparison done again in SQL agrees with M1's on all "
           f"{found['days']:,} days; all {len(comparison)} metric rows equal M1's exactly "
           f"({time.perf_counter() - started:.1f} s)")

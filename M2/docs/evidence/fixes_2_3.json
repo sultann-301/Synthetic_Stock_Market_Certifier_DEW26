@@ -1,0 +1,218 @@
+{
+  "verified_at_utc": "2026-11-27T14:27:49.913244+00:00",
+  "scope": "warehouse stages on saved prepared real-pack tables; no full workflow or Kafka rerun",
+  "stages": [
+    {
+      "name": "dimensions",
+      "passed": true,
+      "seconds": 0.601
+    },
+    {
+      "name": "facts",
+      "passed": true,
+      "seconds": 95.728
+    },
+    {
+      "name": "aggregates",
+      "passed": true,
+      "seconds": 10.392
+    }
+  ],
+  "seconds": 115.7,
+  "warehouse_unchanged": true,
+  "warehouse_before": {
+    "data_quality_metrics": [
+      34,
+      "-60353149740385056377"
+    ],
+    "dim_date": [
+      129,
+      "58252083044724539931"
+    ],
+    "dim_run": [
+      3,
+      "-2223527875258018907"
+    ],
+    "dim_symbol": [
+      31,
+      "17593002613725447031"
+    ],
+    "dim_time": [
+      390,
+      "-19333364475672471102"
+    ],
+    "fact_bar_1m": [
+      4242126,
+      "8855702226554290724882"
+    ],
+    "fact_bar_daily": [
+      10926,
+      "-743463694393854985702"
+    ],
+    "fact_event": [
+      59,
+      "21145082429531908072"
+    ],
+    "fact_rejected_record": [
+      35865,
+      "664541082131563779425"
+    ],
+    "fact_vendor_daily": [
+      10831,
+      "-578994643651743538648"
+    ],
+    "regime_ours": [
+      369,
+      "31137878308019383788"
+    ],
+    "run_certification": [
+      15,
+      "-24480837415340314326"
+    ],
+    "run_daily_market": [
+      369,
+      "-15363052876690100726"
+    ],
+    "source_file_catalog": [
+      9,
+      "-18909005163477336451"
+    ],
+    "symbol_daily_stats": [
+      10926,
+      "226846488571730484428"
+    ],
+    "symbol_history": [
+      3,
+      "6445318811544944389"
+    ],
+    "symbol_version": [
+      34,
+      "5920861798399847006"
+    ]
+  },
+  "warehouse_after": {
+    "data_quality_metrics": [
+      34,
+      "-60353149740385056377"
+    ],
+    "dim_date": [
+      129,
+      "58252083044724539931"
+    ],
+    "dim_run": [
+      3,
+      "-2223527875258018907"
+    ],
+    "dim_symbol": [
+      31,
+      "17593002613725447031"
+    ],
+    "dim_time": [
+      390,
+      "-19333364475672471102"
+    ],
+    "fact_bar_1m": [
+      4242126,
+      "8855702226554290724882"
+    ],
+    "fact_bar_daily": [
+      10926,
+      "-743463694393854985702"
+    ],
+    "fact_event": [
+      59,
+      "21145082429531908072"
+    ],
+    "fact_rejected_record": [
+      35865,
+      "664541082131563779425"
+    ],
+    "fact_vendor_daily": [
+      10831,
+      "-578994643651743538648"
+    ],
+    "regime_ours": [
+      369,
+      "31137878308019383788"
+    ],
+    "run_certification": [
+      15,
+      "-24480837415340314326"
+    ],
+    "run_daily_market": [
+      369,
+      "-15363052876690100726"
+    ],
+    "source_file_catalog": [
+      9,
+      "-18909005163477336451"
+    ],
+    "symbol_daily_stats": [
+      10926,
+      "226846488571730484428"
+    ],
+    "symbol_history": [
+      3,
+      "6445318811544944389"
+    ],
+    "symbol_version": [
+      34,
+      "5920861798399847006"
+    ]
+  },
+  "metrics": {
+    "verified_at_utc": "2026-11-27T14:31:08.407381+00:00",
+    "command": "python -m marketsim_m2.metrics",
+    "previous_rows": 385,
+    "current_rows": 388,
+    "database_rows": 388,
+    "csv_database_all_fields_match_within_1e_12": true,
+    "all_previous_rows_equal_within_1e_12": true,
+    "new_rows": [
+      {
+        "number": 10,
+        "metric": "intraday_volume_shape",
+        "run_id": "RUN-2025A",
+        "subject": "companies, (first + last 30 min) / 12:00-13:30",
+        "value": 1.3411507530061673,
+        "n": 122.0
+      },
+      {
+        "number": 10,
+        "metric": "intraday_volume_shape",
+        "run_id": "RUN-2025B",
+        "subject": "companies, (first + last 30 min) / 12:00-13:30",
+        "value": 0.9959088376554999,
+        "n": 122.0
+      },
+      {
+        "number": 10,
+        "metric": "intraday_volume_shape",
+        "run_id": "RUN-2025C",
+        "subject": "companies, (first + last 30 min) / 12:00-13:30",
+        "value": 1.3606956723260168,
+        "n": 122.0
+      }
+    ],
+    "protected_files_unchanged_sha256": {
+      "marketsim_m2/regime.py": "fedf382863c3a6576265c42116f31ac920f01ed83e715fdda2744b4efe4b5f2b",
+      "output/regime_ours.csv": "89a9ad20231347f216f5cb1008da596f562a87a17da4bd068586d63b7ff73691",
+      "output/regime_score.csv": "c70cd9bd553775ef8cdabf8401cac8818ab8880b14b00732e9aa234f09143390",
+      "output/regime_confusion.csv": "59c4d503f6992334d4848a8abfb8a6be07300fb20bbe2eea848a9407846bb9a2",
+      "output/regime_score_record.json": "f0b16352ef64d7624e9df6c637f4176a7f8e3a76bd2109c163fc179bd002cafd",
+      "output/workflow_status.json": "45d7f37aa86b100c07ee3747a731cd882d105a6b058509c497e8fbb7ed8cbe35"
+    },
+    "scope": "Metrics regenerated using original one-time regime score; classifier, score and original full-workflow status untouched."
+  },
+  "tests": {
+    "verified_at_utc": "2026-11-27T14:31:44.590085+00:00",
+    "command": "python -m unittest tests.test_pipeline_transactions tests.test_metrics tests.test_dimensions tests.test_aggregates -v",
+    "tests_run": 33,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 27.288,
+    "independent_volume_validation": "DuckDB over lake Parquet with raw calendar; all three Spark ratios match to 10 decimal places",
+    "rollback_validation": "Actual PostgreSQL transaction with isolated marker schema; inject dimension read-back, fact comparison/zone, aggregate consistency/M1 failures after writes; assert rollback; successful fact check commits."
+  }
+}

@@ -10,7 +10,7 @@
     7  skew and excess kurtosis         DataFrame API (Spark's population moments, and the sample-adjusted ones)
     8  volatility memory                DataFrame API (A5's index rows)
     9  leverage effect                  DataFrame API
-    10 intraday shape                   DataFrame API
+    10 intraday price and volume shape  DataFrame API
     11 correlation by regime            Spark SQL     (S3's pairs, our regimes)
     12 regime detection                 pandas, once: our labels (T17) against the held-out labels
 
@@ -85,10 +85,12 @@ POLICY = {
     9: ("leverage_effect", "correlation of today's index return with tomorrow's absolute return",
         "the index's daily log returns, per run, each day with the next trading day", "the window (121 pairs)",
         "the last day has no tomorrow, the first no return", "corr (Pearson)"),
-    10: ("intraday_shape", "mean absolute index minute return in the first and last 30 minutes / the same over "
-         "12:00 to 13:30", "the index's minute log returns between adjacent minutes of a day", "every full "
+    10: ("intraday_shape; intraday_volume_shape", "mean absolute index minute return, and mean company volume "
+         "per accepted minute bar, in the first and last 30 minutes / the same over 12:00 to 13:30",
+         "index adjacent-minute log returns for price; companies only (INDEX excluded) for volume", "every full "
          "trading day of the window (the 17 April early close left out)",
-         "minute 0 has no return (no overnight move); a missing minute breaks a return", "avg (ratio of means)"),
+         "price: minute 0 has no return and gaps break returns; volume: use every accepted bar, including minute 0, "
+         "without filling missing bars; zero or absent midday volume gives no ratio", "avg (ratios of means)"),
     11: ("correlation_by_regime", "mean over pairs of companies of the correlation of their daily log returns "
          "over the days of each regime (our own regimes, T17)", "every pair of companies with at least 10 common "
          "days in the regime, per run (S3)", "the window's days of each regime", "pairs with fewer days are left "
@@ -209,6 +211,23 @@ def _rows(frame, number, metric, subject, value, n=None, **extra) -> pd.DataFram
     return table
 
 
+def intraday_volume(data):
+    """Metric 10: mean company volume per bar at the edges / midday, on full-length days."""
+    from pyspark.sql import functions as F
+
+    companies = F.broadcast(data["dim_symbol"].where("NOT is_index").select("security_id"))
+    full = F.broadcast(data["dim_date"].where("is_trading_day AND NOT is_early_close")
+                       .select(F.col("date").alias("trading_date")))
+    clock = F.broadcast(data["dim_time"].select("minute_of_session", "band_normal_day"))
+    bars = (data["bars"].select("run_id", "security_id", "trading_date", "minute_of_session", "volume")
+            .join(companies, "security_id").join(full, "trading_date").join(clock, "minute_of_session"))
+    means = bars.groupBy("run_id").agg(
+        F.avg(F.when(F.col("band_normal_day").isin("open", "close"), F.col("volume"))).alias("edges"),
+        F.avg(F.when(F.col("band_normal_day") == "midday", F.col("volume"))).alias("midday"),
+        F.countDistinct("trading_date").alias("n"))
+    return means.withColumn("value", F.when(F.col("midday") > 0, F.col("edges") / F.col("midday")))
+
+
 def compute(spark) -> pd.DataFrame:
     """Metrics 1 to 11, one row per metric, run and subject, with their numerators where they are counts."""
     from pyspark.sql import Window
@@ -281,6 +300,9 @@ def compute(spark) -> pd.DataFrame:
                   F.countDistinct("trading_date").alias("n")).toPandas())
     shape["value"] = shape["edges"] / shape["midday"]
     parts.append(shape.assign(number=10, metric="intraday_shape", subject="index, (first + last 30 min) / 12:00-13:30"))
+    volume = intraday_volume(data).toPandas()
+    parts.append(volume.assign(number=10, metric="intraday_volume_shape",
+                               subject="companies, (first + last 30 min) / 12:00-13:30"))
 
     # 11 (Spark SQL on S3's pairs)
     regimes = spark.sql(CORRELATION_BY_REGIME).toPandas()

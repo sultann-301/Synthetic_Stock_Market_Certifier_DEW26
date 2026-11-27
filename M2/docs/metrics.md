@@ -1,8 +1,10 @@
 # The twelve required metrics
 
-Spark writes **385 rows** to `analytics.required_metrics` and
-[required_metrics.csv](../output/required_metrics.csv). The 27 November results are byte-identical
-to the preceding committed CSV; live database values match within floating-point tolerance.
+Spark writes **388 rows** to `analytics.required_metrics` and
+[required_metrics.csv](../output/required_metrics.csv): the original 385 results plus three
+company volume ratios for metric 10. Verification is recorded in
+[fix evidence](evidence/fixes_2_3.json): all original rows agree within 1e-12, and every CSV
+field matches the live database within that tolerance.
 All 26 [M1 comparisons](../output/required_metrics_vs_m1.csv) have identical counts and values.
 Code and complete definitions: [metrics.py](../marketsim_m2/metrics.py), `POLICY`.
 
@@ -25,7 +27,7 @@ metrics 5–11 remain per run. Nothing is filled to manufacture a return or an o
 | 7 | Skew and excess kurtosis of daily INDEX returns. | Batch window; omit first null return. | Spark population `skewness`, `kurtosis`; sample-adjusted versions also reported |
 | 8 | Pearson autocorrelation of absolute INDEX returns at 1, 5, 20 trading days. | Batch window; use pairs with both returns present, with calendar-day lags. | `corr` |
 | 9 | Today's INDEX return against tomorrow's absolute return. | Batch window; valid consecutive trading-day pairs only. | `corr` |
-| 10 | Mean absolute INDEX minute return at first/last 30 minutes divided by midday (12:00–13:30). | Normal-length batch days; early close and non-adjacent/missing minute returns excluded. | Ratio of means; undefined denominator yields null |
+| 10 | Open/close versus midday (12:00–13:30): mean absolute INDEX minute return, plus mean company volume per accepted minute bar (INDEX excluded). | Normal-length batch days. Price excludes minute 0 and returns across gaps; volume includes those accepted bars without filling missing bars. | Two ratios of means; zero/absent midday denominator yields null |
 | 11 | Pairwise company correlation by our calm/normal/stressed regimes, per run. | Batch days in that regime; at least ten common return-days per pair. | Pearson per pair, then mean; median uses `percentile_approx`, accuracy 10,000 |
 | 12 | Regime precision and recall, per run/regime and pooled. | All 369 run-days; one label on each side; no omitted days. | Exact counts, from the recorded one-time score |
 
@@ -66,12 +68,16 @@ all 26 M1 comparisons, including 7,276 matched days overall.
 | 8 | Memory, lag 5 | 0.2323 | 0.1094 | 0.0955 |
 | 8 | Memory, lag 20 | 0.1714 | −0.0799 | −0.0467 |
 | 9 | Leverage correlation | −0.1037 | −0.0419 | 0.0196 |
-| 10 | Open/close versus midday | 1.2102 | 0.9962 | 1.2460 |
+| 10 | Price: open/close versus midday | 1.2102 | 0.9962 | 1.2460 |
+| 10 | Company volume: open/close versus midday | 1.3412 | 0.9959 | 1.3607 |
 | 11 | Mean pair correlation, calm | 0.3269 | 0.0926 | 0.3227 |
 | 11 | Mean pair correlation, normal | 0.2362 | 0.2646 | 0.2888 |
 | 11 | Mean pair correlation, stressed | 0.4415 | 0.4050 | 0.3810 |
 
 Every company's individual volatility and all full-precision outputs remain in the CSV.
+The volume ratios pool accepted company-minute bars over 122 normal-length days per run.
+A and C trade about 34% and 36% more shares per bar at the edges; B is approximately flat.
+Comparing means accounts for the edge period's 60 minutes versus midday's 90 minutes.
 Spark's population moments are `g1` and excess `g2`; pandas adjusts these to
 `G1 = g1 × sqrt(n(n−1))/(n−2)` and `G2 = ((n+1)g2+6)(n−1)/((n−2)(n−3))`.
 At n=122 this explains the reported differences. The scorecard uses Spark's population version.

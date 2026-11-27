@@ -348,18 +348,21 @@ number,metric,run_id,subject,value,numerator,denominator,n
 10,intraday_shape,RUN-2025A,"index, (first + last 30 min) / 12:00-13:30",1.2101578562759252,,,122
 10,intraday_shape,RUN-2025B,"index, (first + last 30 min) / 12:00-13:30",0.99620624611463426,,,122
 10,intraday_shape,RUN-2025C,"index, (first + last 30 min) / 12:00-13:30",1.2460298064580464,,,122
-11,correlation_by_regime,RUN-2025A,calm,0.32691198272844363,,,434
+10,intraday_volume_shape,RUN-2025A,"companies, (first + last 30 min) / 12:00-13:30",1.3411507530061673,,,122
+10,intraday_volume_shape,RUN-2025B,"companies, (first + last 30 min) / 12:00-13:30",0.99590883765549987,,,122
+10,intraday_volume_shape,RUN-2025C,"companies, (first + last 30 min) / 12:00-13:30",1.3606956723260168,,,122
+11,correlation_by_regime,RUN-2025A,calm,0.32691198272844368,,,434
 11,correlation_by_regime,RUN-2025A,normal,0.2362342800650446,,,406
-11,correlation_by_regime,RUN-2025A,stressed,0.44145052742993846,,,378
-11,correlation_by_regime,RUN-2025A,stressed - calm,0.11453854470149483,,,
-11,correlation_by_regime,RUN-2025B,calm,0.092576570158174998,,,378
+11,correlation_by_regime,RUN-2025A,stressed,0.44145052742993857,,,378
+11,correlation_by_regime,RUN-2025A,stressed - calm,0.11453854470149488,,,
+11,correlation_by_regime,RUN-2025B,calm,0.092576570158174942,,,378
 11,correlation_by_regime,RUN-2025B,normal,0.26456236304012287,,,434
-11,correlation_by_regime,RUN-2025B,stressed,0.40503076921489473,,,406
+11,correlation_by_regime,RUN-2025B,stressed,0.40503076921489467,,,406
 11,correlation_by_regime,RUN-2025B,stressed - calm,0.31245419905671973,,,
-11,correlation_by_regime,RUN-2025C,calm,0.32266460386020179,,,406
-11,correlation_by_regime,RUN-2025C,normal,0.28881626541228067,,,406
-11,correlation_by_regime,RUN-2025C,stressed,0.38096666745554308,,,406
-11,correlation_by_regime,RUN-2025C,stressed - calm,0.058302063595341291,,,
+11,correlation_by_regime,RUN-2025C,calm,0.3226646038602019,,,406
+11,correlation_by_regime,RUN-2025C,normal,0.28881626541228061,,,406
+11,correlation_by_regime,RUN-2025C,stressed,0.38096666745554325,,,406
+11,correlation_by_regime,RUN-2025C,stressed - calm,0.058302063595341347,,,
 12,regime_precision,RUN-2025A,calm,1,43,43,
 12,regime_precision,RUN-2025A,normal,1,54,54,
 12,regime_precision,RUN-2025A,stressed,1,26,26,

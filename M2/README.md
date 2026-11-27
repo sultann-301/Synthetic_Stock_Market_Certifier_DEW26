@@ -54,6 +54,13 @@ user/password/database `marketsim`. Spark UI: [localhost:4041](http://localhost:
 
 ## Verification
 
+The latest [targeted verification](docs/evidence/fixes_2_3.json) passes dimensions, facts/zone 3
+and aggregates with validation before commit, preserving all 17 warehouse tables' counts/checksums.
+Metrics were regenerated: **388 CSV/database rows**, including three new company volume ratios;
+the original 385 agree within 1e-12. All **33 focused tests pass, none skipped**, including injected
+rollback failures and independent DuckDB volume checks. Notebook examples use the same transactions;
+stale affected outputs were cleared. The full workflow and complete notebooks were not rerun.
+
 On **27 November 2026**, all fourteen stage commands returned 0 in 490.5 seconds. The
 [read-back review](docs/evidence/results_review_2026-11-27.json) confirms 385 metric rows and the
 refreshed scorecard. A child in the broken-input demonstration exited `-9` despite its wrapper's

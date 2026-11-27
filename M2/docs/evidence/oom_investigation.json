@@ -1,0 +1,81 @@
+{
+  "investigated_at_utc": "2026-11-27T14:11:25.301959+00:00",
+  "finding": "EVIDENCE-1",
+  "conclusion": "Docker confirms an out-of-memory event in the original workflow container. The broken-pack child exited -9 (SIGKILL) during curation in that same run; the evidence wrapper then returned 0.",
+  "original_container": {
+    "name": "marketsim_m2-workflow-1",
+    "state": "exited",
+    "OOMKilled": true,
+    "ExitCode": 0,
+    "StartedAt": "2026-11-27T13:03:49.84129784Z",
+    "FinishedAt": "2026-11-27T13:12:00.565866053Z",
+    "container_memory_limit_bytes": 0
+  },
+  "docker_vm_memory_bytes_at_inspection": 6213177344,
+  "current_service_memory": {
+    "spark": "1.248 GiB",
+    "kafka": "514.5 MiB",
+    "postgres": "237.4 MiB",
+    "workbench": "7.902 MiB",
+    "note": "Inspection-time values, not peak measurements at the failure."
+  },
+  "timestamped_workflow_log": [
+    {
+      "utc": "2026-11-27T13:06:52.676242966Z",
+      "message": "=== broken-input evidence ==="
+    },
+    {
+      "utc": "2026-11-27T13:06:58.166471761Z",
+      "message": "broken_pack_structure: exit code 1"
+    },
+    {
+      "utc": "2026-11-27T13:07:33.913104930Z",
+      "message": "broken_pack: exit code -9"
+    },
+    {
+      "utc": "2026-11-27T13:07:34.521240472Z",
+      "message": "=== storage benchmark ==="
+    }
+  ],
+  "last_child_progress": "raw bars: 4,276,175 rows match section 3.5; killed before the M1 cleaning summary and curated freshness diagnostic.",
+  "code_findings": [
+    "M1 read_bars reads all 4,276,175 records into pandas; cleaning creates full-size intermediate frames.",
+    "Spark, Kafka, PostgreSQL and the Python processes share the Docker VM memory budget; the workflow has no separate container memory cap.",
+    "broken_pack.run_pipeline has no timeout and does not call kill/terminate.",
+    "broken_pack.main records child return codes but returns 0 without checking either code or expected contract diagnostic."
+  ],
+  "limits": [
+    "Historical filtered Docker OOM events were unavailable; container State.OOMKilled remains recorded.",
+    "No retained kernel victim trace identifies the exact allocation or child PID; the container flag, child signal and matching run establish the OOM diagnosis.",
+    "No reproduction was needed and no services were restarted. Source code, Docker memory allocation, original failure log, metrics and database contents were not changed."
+  ],
+  "next_steps": [
+    "Allocate about 8 GB to Docker, as documented, or reduce peak memory in the demonstration.",
+    "Rerun the broken-input demonstration and require exit 1 plus its expected diagnostic for both copies.",
+    "Make the evidence wrapper fail on unexpected child exits, including -9."
+  ],
+  "subsequent_memory_change": {
+    "verified_at_utc": "2026-11-27T14:16:03.500633+00:00",
+    "docker_desktop_memory_limit_mib": 8192,
+    "engine_reported_memory_bytes": 8322904064,
+    "applied_via": "Docker Desktop Resources / Advanced / Memory limit, Apply & restart",
+    "services_restored": [
+      "postgres",
+      "kafka",
+      "spark",
+      "workbench",
+      "adminer"
+    ],
+    "healthy_services": [
+      "postgres",
+      "kafka",
+      "spark"
+    ],
+    "workflow_remains_stopped": true,
+    "warehouse_counts_after_restart": {
+      "minute_bars": 4242126,
+      "rejects": 35865
+    },
+    "broken_input_demonstration_rerun": false
+  }
+}

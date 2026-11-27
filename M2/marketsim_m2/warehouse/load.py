@@ -20,6 +20,7 @@ after, which checks every row in bulk (PostgreSQL's advice for bulk loads; M2-T9
 import csv
 import io
 import json
+from contextlib import nullcontext
 from datetime import date, datetime, time, timedelta
 from time import perf_counter
 from pathlib import Path
@@ -235,10 +236,10 @@ def upsert(connection, table: str, frame: pd.DataFrame, key: list) -> dict:
             "unchanged": len(frame) - len(merged), "kept_not_in_source": stale}
 
 
-def load_dimensions(connectable: sa.Engine, frames: dict) -> pd.DataFrame:
+def load_dimensions(connectable, frames: dict) -> pd.DataFrame:
     """Upsert the catalogue and every dimension in one transaction, in link order; one report row per table."""
     keys = dict(DIMENSIONS)
-    with connectable.begin() as connection:
+    with (connectable.begin() if isinstance(connectable, sa.Engine) else nullcontext(connectable)) as connection:
         report = [upsert(connection, table, frames[table], keys[table]) for table in frames]
     return pd.DataFrame(report)
 
@@ -251,8 +252,8 @@ def checksum(connection, table: str) -> tuple:
         f"SELECT count(*), coalesce(sum(hashtextextended(t::text, 0)), 0) FROM {SCHEMA}.{table} t")).one())
 
 
-def checksums(connectable: sa.Engine, tables) -> dict:
-    with connectable.connect() as connection:
+def checksums(connectable, tables) -> dict:
+    with (connectable.connect() if isinstance(connectable, sa.Engine) else nullcontext(connectable)) as connection:
         return {table: checksum(connection, table) for table in tables}
 
 
@@ -264,11 +265,11 @@ def _comparable(value):
     return value
 
 
-def round_trip(connectable: sa.Engine, frames: dict) -> pd.DataFrame:
+def round_trip(connectable, frames: dict) -> pd.DataFrame:
     """Read every loaded table back and compare it with what was loaded, value for value."""
     keys = dict(DIMENSIONS)
     results = []
-    with connectable.connect() as connection:
+    with (connectable.connect() if isinstance(connectable, sa.Engine) else nullcontext(connectable)) as connection:
         for table, frame in frames.items():
             types = column_types(connection, table)
             columns = list(frame.columns)
@@ -598,11 +599,11 @@ def rows_without_source(connection, table: str):
         f"SELECT count(*) FROM {SCHEMA}.{table} WHERE source_file IS NULL OR source_row IS NULL").scalar()
 
 
-def check_facts(connectable: sa.Engine, frames: dict, curated: dict) -> pd.DataFrame:
+def check_facts(connectable, frames: dict, curated: dict) -> pd.DataFrame:
     """Zone 3: every fact read back from PostgreSQL equals what was loaded and passes T4's contracts again;
     every link holds and every row names its source. The bars are read and checked one run at a time."""
     results = []
-    with connectable.begin() as connection:  # read only; SET LOCAL lasts until it ends
+    with (connectable.begin() if isinstance(connectable, sa.Engine) else nullcontext(connectable)) as connection:
         connection.exec_driver_sql(f"SET LOCAL work_mem = '{LOAD_MEMORY}'")  # the link checks join in memory
         for table, key, _ in FACTS:
             loaded = frames[table]

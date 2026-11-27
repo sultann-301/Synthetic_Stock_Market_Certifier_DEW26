@@ -107,9 +107,9 @@ comes from run configuration.
 | Aggregates, T10-2/3/6 | Rebuild small SQL summaries transactionally. Daily adjusted returns use date-ordered prior closes; first returns are null. Market intraday realised volatility uses adjacent minute returns only. Preserve classified regimes; certification is loaded separately by S5. |
 | Reconciliation, T9-4; T10-5/7 | Keep M1's verdict on daily facts and independently recompute it in SQL. Compare adjusted prices within half a cent and volume in its inferred power-of-ten unit. Missing sides are separate. Use double-precision half-even rounding and exact float parsing so all M1 numerators, denominators and values agree. |
 
-Fact/aggregate final comparisons currently follow commit: loading rollback guarantees do not
-extend to those later failures. The [open findings](data_quality_findings.md#open-implementation-findings)
-record this distinction.
+The pipeline validates dimensions, facts (including zone 3) and aggregates inside each stage's
+write transaction. A failed final comparison rolls back that stage. Low-level helpers also accept
+an existing connection, so notebook examples use the same transaction for writes and checks.
 
 ## Contracts and quarantine
 
@@ -245,7 +245,7 @@ A1 is computed/cached once and reused, so derived analyses share daily-bar defin
 | `analytics.certification_scorecard` (S5, 15) | `run_id`, `stylized_fact` (`volatility_clustering`, `fat_tails`, `leverage_effect`, `intraday_shape`, `crisis_correlation`) | `measure`, `value`, `threshold`, `passed`, `observations` (n), `null_model`, `note`; copied into `dw.run_certification` |
 
 `analytics.required_metrics` is keyed by `(number, metric, run_id, subject)`; values/counts/sample
-size follow [metric-specific null policies](metrics.md). All metric numbers appear among its 385 rows.
+size follow [metric-specific null policies](metrics.md). All metric numbers appear among its 388 rows.
 
 | Analysis / legacy IDs | Choice and reason |
 |---|---|
