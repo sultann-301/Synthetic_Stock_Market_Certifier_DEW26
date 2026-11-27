@@ -1,0 +1,245 @@
+{
+  "started_at_utc": "2026-11-27T13:47:53.904917+00:00",
+  "status": "passed",
+  "steps": [
+    {
+      "name": "stream replay and both consumers",
+      "command": [
+        "-m",
+        "marketsim_m2.workflow",
+        "stream"
+      ],
+      "exit_code": 0,
+      "seconds": 55.5
+    },
+    {
+      "name": "late-start proof",
+      "command": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_late_start.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "seconds": 30.8
+    },
+    {
+      "name": "watermark proof",
+      "command": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_windows.py",
+        "-v"
+      ],
+      "exit_code": 0,
+      "seconds": 12.8
+    }
+  ],
+  "finished_at_utc": "2026-11-27T13:49:32.981872+00:00",
+  "scope": "Kafka stages only after fixed-rate replay change; full workflow status retained.",
+  "before": {
+    "fact_checksums": {
+      "fact_bar_1m": [
+        4242126,
+        "8855702226554290724882"
+      ],
+      "fact_rejected_record": [
+        35865,
+        "664541082131563779425"
+      ],
+      "fact_bar_daily": [
+        10926,
+        "-743463694393854985702"
+      ]
+    },
+    "bar_sources": [
+      {
+        "source_file": "bars_1m.parquet",
+        "rows": 4240455
+      },
+      {
+        "source_file": "stream_bars.json",
+        "rows": 1671
+      }
+    ],
+    "reject_sources": [
+      {
+        "source_file": "bars_1m.parquet",
+        "rows": 35720
+      },
+      {
+        "source_file": "events.json",
+        "rows": 3
+      },
+      {
+        "source_file": "stream_bars.json",
+        "rows": 142
+      }
+    ],
+    "optional_records": [
+      {
+        "kind": "accepted",
+        "rows": 1671
+      },
+      {
+        "kind": "rejected",
+        "rows": 142
+      }
+    ],
+    "optional_windows": {
+      "windows": 360,
+      "volume": "17426735"
+    }
+  },
+  "after": {
+    "fact_checksums": {
+      "fact_bar_1m": [
+        4242126,
+        "8855702226554290724882"
+      ],
+      "fact_rejected_record": [
+        35865,
+        "664541082131563779425"
+      ],
+      "fact_bar_daily": [
+        10926,
+        "-743463694393854985702"
+      ]
+    },
+    "bar_sources": [
+      {
+        "source_file": "bars_1m.parquet",
+        "rows": 4240455
+      },
+      {
+        "source_file": "stream_bars.json",
+        "rows": 1671
+      }
+    ],
+    "reject_sources": [
+      {
+        "source_file": "bars_1m.parquet",
+        "rows": 35720
+      },
+      {
+        "source_file": "events.json",
+        "rows": 3
+      },
+      {
+        "source_file": "stream_bars.json",
+        "rows": 142
+      }
+    ],
+    "optional_records": [
+      {
+        "kind": "accepted",
+        "rows": 1671
+      },
+      {
+        "kind": "rejected",
+        "rows": 142
+      }
+    ],
+    "optional_windows": {
+      "windows": 360,
+      "volume": "17426735"
+    }
+  },
+  "stage_logs": [
+    {
+      "command": [
+        "-m",
+        "marketsim_m2.workflow",
+        "stream"
+      ],
+      "stdout": "{\n  \"topic\": \"marketsim.bars\",\n  \"source_records\": 1814,\n  \"data_messages\": 1813,\n  \"end_markers\": 3,\n  \"delivered\": 1816,\n  \"by_partition\": [\n    782,\n    481,\n    553\n  ],\n  \"rate\": 100.0\n}\nexchange: MarketSim, events: 62\n{\"watermark\": false, \"received\": 1813, \"accepted\": 1671, \"rejected\": 142, \"offsets_committed\": {\"0\": 4692, \"1\": 2886, \"2\": 3318}}\n{\"watermark\": false, \"status\": \"no new replay\"}\nexchange: MarketSim, events: 62\nexchange: MarketSim, events: 62\n{\"watermark\": true, \"received\": 1813, \"accepted\": 1671, \"rejected\": 142, \"offsets_committed\": {\"0\": 4692, \"1\": 2886, \"2\": 3318}, \"late_beyond_watermark\": 0, \"windows\": 360}\nexchange: MarketSim, events: 62\n{\"watermark\": true, \"status\": \"no new replay\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_late_start.py",
+        "-v"
+      ],
+      "stdout": "exchange: MarketSim, events: 62\n{\n  \"producer_finished_utc\": \"2026-11-27T13:49:10.466298+00:00\",\n  \"consumer_started_utc\": \"2026-11-27T13:49:10.533940+00:00\",\n  \"producer_completed_before_consumer\": true,\n  \"source_records\": 1814,\n  \"kafka_messages_retained\": 1816,\n  \"fresh_group_offsets\": {\n    \"0\": -1001,\n    \"1\": -1001,\n    \"2\": -1001\n  },\n  \"retained_end_offsets\": {\n    \"0\": 782,\n    \"1\": 481,\n    \"2\": 553\n  },\n  \"committed_offsets_after_first_run\": {\n    \"0\": 782,\n    \"1\": 481,\n    \"2\": 553\n  },\n  \"accepted_read_back\": 1671,\n  \"rejected_read_back\": 142,\n  \"all_source_rows_accounted_for\": true,\n  \"restart\": {\n    \"status\": \"no new replay\"\n  },\n  \"restart_database_unchanged\": true,\n  \"restart_outputs_unchanged\": true,\n  \"restart_offsets_unchanged\": true,\n  \"temporary_topics_group_and_journal_removed\": true\n}\n",
+      "stderr": "test_retained_replay_and_restart (test_late_start.LateStartTests.test_retained_replay_and_restart) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 30.279s\n\nOK\n"
+    },
+    {
+      "command": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_windows.py",
+        "-v"
+      ],
+      "stdout": "exchange: MarketSim, events: 62\nexchange: MarketSim, events: 62\nexchange: MarketSim, events: 62\nexchange: MarketSim, events: 62\nexchange: MarketSim, events: 62\n",
+      "stderr": "test_delayed_source_record_windows_and_recovery (test_windows.LiveWindowTests.test_delayed_source_record_windows_and_recovery) ... ok\ntest_cutoff_boundary_and_independent_tickers (test_windows.WindowTests.test_cutoff_boundary_and_independent_tickers) ... ok\ntest_duplicate_priority_beats_watermark_and_earliest_copy_still_wins (test_windows.WindowTests.test_duplicate_priority_beats_watermark_and_earliest_copy_still_wins) ... ok\ntest_empty_curated_stream_has_no_windows (test_windows.WindowTests.test_empty_curated_stream_has_no_windows) ... ok\ntest_five_minute_boundaries_and_ohlcv (test_windows.WindowTests.test_five_minute_boundaries_and_ohlcv) ... ok\ntest_invalid_future_record_cannot_advance_clock (test_windows.WindowTests.test_invalid_future_record_cannot_advance_clock) ... ok\n\n----------------------------------------------------------------------\nRan 6 tests in 12.244s\n\nOK\n"
+    }
+  ],
+  "output_files_unchanged": true,
+  "warehouse_unchanged": true,
+  "checks_passed": true,
+  "producer": {
+    "topic": "marketsim.bars",
+    "source_records": 1814,
+    "data_messages": 1813,
+    "end_markers": 3,
+    "delivered": 1816,
+    "by_partition": [
+      782,
+      481,
+      553
+    ],
+    "rate": 100.0
+  },
+  "consumer_results": [
+    {
+      "watermark": false,
+      "received": 1813,
+      "accepted": 1671,
+      "rejected": 142,
+      "offsets_committed": {
+        "0": 4692,
+        "1": 2886,
+        "2": 3318
+      }
+    },
+    {
+      "watermark": true,
+      "received": 1813,
+      "accepted": 1671,
+      "rejected": 142,
+      "offsets_committed": {
+        "0": 4692,
+        "1": 2886,
+        "2": 3318
+      },
+      "late_beyond_watermark": 0,
+      "windows": 360
+    }
+  ],
+  "late_start_tests": {
+    "passed": 1,
+    "skipped": 0
+  },
+  "watermark_tests": {
+    "passed": 6,
+    "skipped": 0
+  }
+}

@@ -72,6 +72,9 @@ delayed records never trigger catch-up bursts. Original event timestamps remain 
 After the recorded full workflow, all **20 focused producer/workflow tests** passed, including a
 temporary-topic live replay in **20.276 seconds**. All 1,813 data payloads, keys and source positions,
 plus three end markers, were verified. [Pacing evidence](evidence/replay_pacing.json).
+The subsequent [Kafka-only rerun](evidence/kafka_rerun.json) passed replay/both consumers,
+late-start and watermark stages. Both modes retain 1,671 accepted and 142 rejected records,
+with 360 optional windows; warehouse fact counts/checksums and saved metric files are unchanged.
 
 The consumer validates each message, then applies M1's business rules and earliest-receipt
 deduplication. It buffers one finite session until all three matching end markers. One database

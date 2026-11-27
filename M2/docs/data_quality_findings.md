@@ -41,7 +41,7 @@ its cutoff, as one `LATE_BEYOND_WATERMARK`. Its three accepted bars produce wind
 |---|---|---|---|
 | HANDOVER-1 | Downstream parsers could inspect already-quarantined malformed events. Found by inspection and [regression fixtures](../tests/test_event_handover.py). | Filter rejected positions before T4/T5 parsing; retain original positions/payloads. Tests cover mixed and all-rejected events. Latest real-pack comparisons remain unchanged. | Three bad events per fixture; no extra supplied-pack rejects |
 | CERT-1 | The crisis confidence band treated overlapping stock pairs as independent. Found in S5 review and [rule fixtures](../tests/test_crisis_rule.py). | Use strictly positive paired increase as a descriptive pass. Both database scorecards now have threshold zero and descriptive notes. | Three scorecard rows; verdicts unchanged |
-| PACE-1 | The producer sent without the fixed pace required by M2 task 4. | Default 100 data messages/second, configurable with `--rate`; monotonic waits prevent catch-up bursts. All 20 focused tests pass, including [live pacing evidence](evidence/replay_pacing.json). | 1,813 original data records and three end markers verified; payloads/timestamps unchanged |
+| PACE-1 | The producer sent without the fixed pace required by M2 task 4. | Default 100 data messages/second, configurable with `--rate`; monotonic waits prevent catch-up bursts. [20 focused tests](evidence/replay_pacing.json) and the [three Kafka stages](evidence/kafka_rerun.json) pass. | 1,813 original data records and three end markers verified; warehouse checksums unchanged after normal and watermark consumption |
 
 ## Open implementation findings
 
@@ -51,8 +51,10 @@ its cutoff, as one `LATE_BEYOND_WATERMARK`. Its three accepted bars produce wind
 | COMMIT-1 | [Pipeline](../marketsim_m2/pipeline.py) performs final comparisons after committing fact/aggregate replacements. | Validate within the transaction before commit. | A failed comparison stops work but cannot restore earlier committed contents |
 | FILES-1 | [Parquet writer](../marketsim_m2/storage.py) removes old generated files before writing replacements. | Validate a temporary replacement before switching it into place. | Interruption can leave incomplete generated data; raw inputs allow rebuilding |
 
-Pacing was verified after the recorded full workflow, using a temporary Kafka topic that the test
-removed. No production replay, metric regeneration or full workflow rerun was performed for this fix.
-The workflow runs the late-start/watermark proofs, not the entire test suite or notebooks.
+After the focused pacing test, the [Kafka-only rerun](evidence/kafka_rerun.json) passed the paced
+replay with both consumers, late-start proof and watermark proof (seven proof tests, none skipped).
+Both modes retain 1,671 accepted/142 rejected records; the optional mode has 360 windows.
+Minute, reject and daily fact counts/checksums are unchanged. Metrics and the earlier full-workflow
+status file are unchanged; the full workflow, full suite and notebooks were not rerun.
 Earlier focused fix tests and the 25 November full verification are distinct from the latest run;
 see the [verification summary](../README.md#verification).

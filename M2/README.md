@@ -58,7 +58,9 @@ On **27 November 2026**, all fourteen stage commands returned 0 in 490.5 seconds
 [read-back review](docs/evidence/results_review_2026-11-27.json) confirms 385 metric rows and the
 refreshed scorecard. A child in the broken-input demonstration exited `-9` despite its wrapper's
 success; its freshness proof remains incomplete. Fixed pacing was subsequently verified in
-[20 focused tests](docs/evidence/replay_pacing.json), including an isolated live Kafka replay. See
+[20 focused tests](docs/evidence/replay_pacing.json), including an isolated live Kafka replay.
+The subsequent [Kafka-only rerun](docs/evidence/kafka_rerun.json) passed all three stream/proof stages
+with unchanged warehouse checksums. See
 [open findings](docs/data_quality_findings.md#open-implementation-findings).
 
 The separate **25 November** [clean-clone evidence](docs/evidence/t26_signoff.json) records
