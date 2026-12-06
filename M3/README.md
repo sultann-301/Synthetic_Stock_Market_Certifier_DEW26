@@ -51,8 +51,9 @@ docker run --rm --network none apache/airflow:3.4.0-python3.11 version
 
 The M3 Compose setup and readiness DAG are now available. Follow the
 [Airflow walkthrough](airflow/README.md) to start the stack, open the UI and trigger
-the service checks. The `marketsim_pipeline` DAG now runs `ingest -> validate`;
-cleaning, warehouse loading and the later stages will be connected next.
+the service checks. The `marketsim_pipeline` DAG now runs
+`ingest -> validate -> clean_integrate`; warehouse loading and the later stages
+will be connected next.
 
 ## Ollama
 

@@ -18,4 +18,5 @@ with DAG(
 ) as pipeline:
     ingest = BashOperator(task_id="ingest", bash_command=f"{RUNNER} ingest", cwd="/work/M2")
     validate = BashOperator(task_id="validate", bash_command=f"{RUNNER} validate", cwd="/work/M2")
-    ingest >> validate
+    clean_integrate = BashOperator(task_id="clean_integrate", bash_command=f"{RUNNER} clean_integrate", cwd="/work/M2")
+    ingest >> validate >> clean_integrate

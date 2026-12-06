@@ -2,7 +2,7 @@
 
 The first checkpoint is implemented: the M3 Docker stack and the manually triggered
 `marketsim_readiness` DAG. The pipeline's Python environment and shared storage are
-also verified. The `marketsim_pipeline` DAG now connects `ingest -> validate`.
+also verified. The `marketsim_pipeline` DAG now connects `ingest -> validate -> clean_integrate`.
 
 ## Run the first checkpoint
 
@@ -126,10 +126,10 @@ and [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
 
 ## Ingest and validate
 
-The manually triggered `marketsim_pipeline` DAG currently has two tasks:
+The manually triggered `marketsim_pipeline` DAG currently has three tasks:
 
 ```text
-ingest -> validate
+ingest -> validate -> clean_integrate
 ```
 
 `ingest` reuses M2's catalogue functions to check all nine required input files
@@ -148,7 +148,7 @@ records in the supported record files are quarantined, retaining their source
 position, original payload and rejection reason. These are structural checks;
 duplicates, price rules, trading sessions and other business rules belong to cleaning.
 
-Both tasks call `run_stage.py` using `/opt/marketsim/bin/python`. Each command runs
+All tasks call `run_stage.py` using `/opt/marketsim/bin/python`. Each command runs
 only its named stage. The DAG is manual, allows one active run, retries failures
 twice with a ten-second delay, and pushes no XCom results. The tasks have a
 twenty-minute execution limit.
@@ -165,7 +165,7 @@ Results are stored in the M3-owned `pipeline_output` volume at `/work/M2/output`
 M3 uses the name `validation_report.csv`; the submitted M2 report retains its original
 name. The adapters reuse M2's internal validator functions without changing M2 code.
 
-The completion marker is removed at the start of either stage. Outputs are staged
+The validation completion marker is removed at the start of ingest or validate. Outputs are staged
 only after all validation checks pass, then each file is atomically replaced and
 the marker is published last. Old report files may remain after a failed attempt:
 downstream stages must require the completion marker and verify its fingerprints
@@ -188,15 +188,36 @@ For an individual stage and its tests:
 ```sh
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py ingest
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py validate
+docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py clean_integrate
 docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/tests -v
 ```
 
-The runner accepts `--raw-dir` and `--output-dir` for isolated fixtures. The tests
+For ingest/validate fixtures, the runner accepts `--raw-dir` and `--output-dir`. The tests
 use small temporary copies of the supplied inputs and cover reruns, failure exit
 codes, bad records, broken schemas, changed inputs, count mismatches and interrupted
 publication. Failed checks never leave a valid completion marker.
 
 Operator reference: [Airflow BashOperator](https://airflow.apache.org/docs/apache-airflow-providers-standard/stable/operators/bash.html).
+
+## Clean and integrate
+
+`clean_integrate` verifies the validation completion marker and its file fingerprints,
+then restores M2's per-file validation results, including quarantined source positions.
+It calls the existing `pipeline.stage_flatten` and `pipeline.stage_curate` functions.
+All cleaning rules, schema checks and comparisons against M1 come from those existing
+functions; the new adapter does not implement financial or cleaning rules.
+
+The functions write flattened tables to `/work/M2/data/flattened/pack/` and cleaned
+tables to `/work/M2/data/curated/pack/` in M3's `pipeline_data` volume. These include
+accepted minute bars, rejects, daily bars, vendor reconciliation and reference tables.
+The existing `flatten_vs_m1.csv`, `curated_vs_m1.csv` and `zone_checks.csv` reports go
+to M3's output volume. `--output-dir` selects the validation handoff to read; these
+reused M2 stages retain their configured data and report output paths.
+
+Airflow marks the task successful only after both existing stages finish, including
+their M1 comparisons. Warehouse loading will depend on that success. The focused
+handoff tests cover restored quarantine records and refusal of missing or modified
+validation results; existing M1/M2 checks cover the cleaning itself.
 
 ## Implementation order
 
@@ -205,9 +226,9 @@ Operator reference: [Airflow BashOperator](https://airflow.apache.org/docs/apach
    task-history database separate from the market warehouse.
 2. **Done:** start Airflow and run the readiness DAG to check service connections and
    task execution before running the full dataset.
-3. **Ingest and validate implemented:** individual stages reuse M1/M2 functions and
+3. **Ingest, validate and clean/integrate implemented:** individual stages reuse M1/M2 functions and
    exchange saved files rather than the M2 runner's in-memory state dictionary.
-   Cleaning/integration and warehouse loading are next. Pass data through files
+   Warehouse loading is next. Pass data through files
    and tables, not XCom.
 4. Connect the full sequence: ingest, validate, clean/integrate, warehouse load,
    stream/analytics, metrics, dashboard preparation, and checks. Put topic creation,
@@ -255,3 +276,13 @@ Review the [validation report](evidence/validation_report.csv),
 [run states and output fingerprints](evidence/ingest_validate.json).
 This proves file-stage repeatability; warehouse run-twice and fail/retry evidence
 will be added when warehouse loading is connected.
+
+The three-stage run `clean_integrate_review_1` passed on 6 December 2026 in about
+76 seconds, with all tasks succeeding on their first attempts. Cleaning produced
+4,240,455 accepted minute bars, 35,723 rejected records and 10,926 daily bars.
+All three existing flattening comparisons and all six existing cleaned-output
+comparisons against M1 passed. One focused handoff test was added and the existing
+quarantine test extended; the full M3 stage suite has 12 passing tests.
+Review the [cleaned-output comparison](evidence/curated_vs_m1.csv),
+[flattening comparison](evidence/flatten_vs_m1.csv), and
+[run and row-count evidence](evidence/clean_integrate.json).

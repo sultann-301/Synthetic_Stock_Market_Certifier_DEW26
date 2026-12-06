@@ -1,0 +1,4 @@
+table,rows,m1_rows,columns,equal
+sim_runs,3,3,38,True
+events,62,62,10,True
+symbol_history,3,3,5,True

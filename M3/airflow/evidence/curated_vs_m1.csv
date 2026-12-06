@@ -1,0 +1,7 @@
+table,rows,m1_rows,equal
+canonical_bars RUN-2025A,1413522,1413522,True
+canonical_bars RUN-2025B,1413467,1413467,True
+canonical_bars RUN-2025C,1413466,1413466,True
+rejects,35723,35723,True
+daily_derived,10926,10926,True
+reconciliation,10926,10926,True

@@ -111,6 +111,20 @@ class TestStages(unittest.TestCase):
         self.assertEqual((rejected.source_file, rejected.source_row, rejected.reject_reason),
                          ("vendor_daily.csv", 1, "SCHEMA_VIOLATION"))
         self.assertEqual(json.loads(rejected.raw_payload)["volume"], "not-a-number")
+        restored = stages.load_validation(self.raw, self.output)
+        vendor_result = next(r for r in restored["door_results"] if r.source_file == "vendor_daily.csv")
+        self.assertEqual((vendor_result.records, vendor_result.passed), (2, 1))
+        self.assertEqual(vendor_result.quarantine["source_row"].tolist(), [1])
+
+    def test_cleaning_requires_a_complete_unchanged_validation(self):
+        stages.ingest(self.raw, self.output)
+        with self.assertRaisesRegex(ContractHalt, "Run validate successfully first"):
+            stages.clean_integrate(self.raw, self.output)
+        self.run_both()
+        report = self.output / stages.REPORT
+        report.write_text(report.read_text() + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ContractHalt, "Validation output changed: validation_report.csv"):
+            stages.clean_integrate(self.raw, self.output)
 
     def test_broken_reference_file_stops_validation_without_publishing(self):
         calendar = self.raw / "exchange_calendar.csv"

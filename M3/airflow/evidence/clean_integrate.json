@@ -1,0 +1,111 @@
+{
+  "verified_on": "2026-12-06",
+  "status": "passed",
+  "dag_id": "marketsim_pipeline",
+  "run": {
+    "run_id": "clean_integrate_review_1",
+    "state": "success",
+    "started_at": "2026-12-06T17:51:56.185152+00:00",
+    "finished_at": "2026-12-06T17:53:12.591345+00:00",
+    "tasks": [
+      {
+        "task_id": "clean_integrate",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "ingest",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "validate",
+        "state": "success",
+        "try_number": 1
+      }
+    ]
+  },
+  "tests_passed": 12,
+  "new_handoff_tests": 1,
+  "curated_rows": {
+    "canonical_bars": 4240455,
+    "daily_bars": 10926,
+    "events": 62,
+    "exchange_calendar": 129,
+    "expected_company_days": 10926,
+    "reconciliation": 10926,
+    "rejects": 35723,
+    "sim_runs": 3,
+    "symbol_history": 3,
+    "symbol_versions": 34,
+    "symbols": 30,
+    "vendor": 10831
+  },
+  "flattened_rows": {
+    "events": 62,
+    "sim_runs": 3,
+    "symbol_history": 3
+  },
+  "curated_comparison": [
+    {
+      "table": "canonical_bars RUN-2025A",
+      "rows": 1413522,
+      "m1_rows": 1413522,
+      "equal": true
+    },
+    {
+      "table": "canonical_bars RUN-2025B",
+      "rows": 1413467,
+      "m1_rows": 1413467,
+      "equal": true
+    },
+    {
+      "table": "canonical_bars RUN-2025C",
+      "rows": 1413466,
+      "m1_rows": 1413466,
+      "equal": true
+    },
+    {
+      "table": "rejects",
+      "rows": 35723,
+      "m1_rows": 35723,
+      "equal": true
+    },
+    {
+      "table": "daily_derived",
+      "rows": 10926,
+      "m1_rows": 10926,
+      "equal": true
+    },
+    {
+      "table": "reconciliation",
+      "rows": 10926,
+      "m1_rows": 10926,
+      "equal": true
+    }
+  ],
+  "flattened_comparison": [
+    {
+      "table": "sim_runs",
+      "rows": 3,
+      "m1_rows": 3,
+      "columns": 38,
+      "equal": true
+    },
+    {
+      "table": "events",
+      "rows": 62,
+      "m1_rows": 62,
+      "columns": 10,
+      "equal": true
+    },
+    {
+      "table": "symbol_history",
+      "rows": 3,
+      "m1_rows": 3,
+      "columns": 5,
+      "equal": true
+    }
+  ],
+  "scope": "Existing M2 flattening and cleaning reused; warehouse loading is not connected yet."
+}

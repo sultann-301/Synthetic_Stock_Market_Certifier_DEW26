@@ -1,4 +1,4 @@
-"""Run one M3 pipeline stage using M2's existing catalogue and record checks."""
+"""Run one M3 pipeline stage using the existing M1/M2 processing functions."""
 import argparse
 import json
 import os
@@ -76,15 +76,51 @@ def validate(raw_dir: Path, output_dir: Path) -> dict:
     return summary
 
 
+def load_validation(raw_dir: Path, output_dir: Path) -> dict:
+    import pandas as pd
+
+    marker = output_dir / COMPLETE
+    if not marker.is_file():
+        raise ContractHalt("Run validate successfully first: validation_complete.json is missing")
+    summary = json.loads(marker.read_text(encoding="utf-8"))
+    if summary.get("status") != "passed":
+        raise ContractHalt("The saved validation did not pass")
+    for name, field in [(CATALOG, "source_catalog_sha256"), (REPORT, "validation_report_sha256"),
+                        (QUARANTINE, "quarantine_sha256")]:
+        if catalog.sha256(output_dir / name) != summary.get(field):
+            raise ContractHalt(f"Validation output changed: {name}; rerun validate")
+    table = catalog.read_catalog(output_dir / CATALOG)
+    _check_sources(raw_dir, table)
+    report = pd.read_csv(output_dir / REPORT, keep_default_na=False)
+    quarantine = pd.read_parquet(output_dir / QUARANTINE)
+    results = [readers.DoorResult(row.source_file, row.on_failure, int(row.records),
+                                 quarantine[quarantine["source_file"] == row.source_file].copy(), 0.0)
+               for row in report.itertuples()]
+    return {"catalog": table, "door_results": results}
+
+
+def clean_integrate(raw_dir: Path, output_dir: Path) -> dict:
+    from marketsim_m2 import pipeline
+
+    state = load_validation(raw_dir, output_dir)
+    pipeline.stage_flatten(raw_dir, state)
+    pipeline.stage_curate(raw_dir, state)
+    tables = state["curated"]
+    return {"stage": "clean_integrate", "status": "passed",
+            "accepted_bars": len(tables["canonical_bars"]), "rejected_records": len(tables["rejects"]),
+            "daily_bars": len(tables["daily_bars"]), "flattened_tables": list(state["flattened"])}
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("ingest", "validate"))
+    stages = {"ingest": ingest, "validate": validate, "clean_integrate": clean_integrate}
+    parser.add_argument("stage", choices=stages)
     parser.add_argument("--raw-dir", type=Path, default=config.RAW_DIR)
     # Avoid defaulting to the submitted M2/output if this Docker runner is invoked on the host.
     parser.add_argument("--output-dir", type=Path, default=Path("/work/M2/output"))
     args = parser.parse_args(argv)
     try:
-        summary = {"ingest": ingest, "validate": validate}[args.stage](args.raw_dir, args.output_dir)
+        summary = stages[args.stage](args.raw_dir, args.output_dir)
     except (ContractHalt, OSError, ValueError) as error:
         print(f"{args.stage} failed: {error}", file=sys.stderr, flush=True)
         return 1
