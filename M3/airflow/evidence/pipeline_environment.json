@@ -1,0 +1,55 @@
+{
+  "verified_on": "2026-12-06",
+  "status": "passed",
+  "python": "3.11.18",
+  "airflow": "3.4.0",
+  "pipeline_environment": "/opt/marketsim",
+  "airflow_isolated": true,
+  "packages": {
+    "pandas": "2.3.3",
+    "numpy": "2.2.6",
+    "SQLAlchemy": "2.0.54",
+    "psycopg": "3.3.5",
+    "ipykernel": "7.3.0",
+    "pyarrow": "26.0.0",
+    "pydantic": "2.13.5",
+    "pandera": "0.33.1",
+    "duckdb": "1.5.6",
+    "confluent-kafka": "2.16.1",
+    "pyspark-client": "4.2.1"
+  },
+  "package_pins_match": true,
+  "raw_files_visible": 9,
+  "source_mounts_read_only": true,
+  "shared_data_volume": "marketsim_m3_pipeline_data",
+  "shared_output_volume": "marketsim_m3_pipeline_output",
+  "spark_version": "4.2.1",
+  "spark_read_values": [
+    1,
+    2,
+    3
+  ],
+  "output_writable": true,
+  "readiness": {
+    "run_id": "pipeline_environment_review",
+    "state": "success",
+    "tasks": [
+      {
+        "task_id": "kafka_port",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "postgres_query",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "spark_port",
+        "state": "success",
+        "try_number": 1
+      }
+    ]
+  },
+  "scope": "Environment setup and temporary shared-file checks only; market-processing stages were not executed."
+}

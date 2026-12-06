@@ -1,7 +1,8 @@
 # Milestone 3 setup
 
-Use Python 3.11 for the dashboard and MCP tools. The M2 pipeline keeps its existing
-Docker environment; Airflow runs in its own image so its dependencies stay separate.
+Use Python 3.11 for the dashboard and MCP tools. The M3 Airflow image also contains
+a separate Python environment for the existing M1/M2 pipeline code, keeping its
+dependencies separate from Airflow's packages.
 
 ## Layout
 

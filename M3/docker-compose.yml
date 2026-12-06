@@ -1,7 +1,7 @@
 name: marketsim_m3
 
 x-airflow: &airflow
-  image: apache/airflow:3.4.0-python3.11
+  image: marketsim_m3-airflow:3.4.0-python3.11
   environment:
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-db:5432/airflow
     AIRFLOW__CORE__EXECUTOR: LocalExecutor
@@ -13,9 +13,23 @@ x-airflow: &airflow
     AIRFLOW__API_AUTH__JWT_SECRET: marketsim-m3-local-development-signing-key-shared-by-scheduler-and-api
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: 'true'
     MARKETSIM_POSTGRES_DSN: postgresql://marketsim:marketsim@postgres:5432/marketsim
+    POSTGRES_USER: marketsim
+    POSTGRES_PASSWORD: marketsim
+    POSTGRES_DB: marketsim
+    MARKETSIM_POSTGRES_URL: postgresql+psycopg://marketsim:marketsim@postgres:5432/marketsim
+    MARKETSIM_KAFKA_BOOTSTRAP: kafka:19092
+    MARKETSIM_SPARK_REMOTE: sc://spark:15002
+    PYTHONPATH: /work/M2:/work/M1
+    PYTHONDONTWRITEBYTECODE: '1'
   volumes:
     - ./airflow/dags:/opt/airflow/dags:ro
     - airflow_logs:/opt/airflow/logs
+    - ../M1:/work/M1:ro
+    - ../M2:/work/M2:ro
+    - ./airflow:/work/M3/airflow:ro
+    # M2's fixed output paths point to M3-owned storage inside these containers.
+    - pipeline_data:/work/M2/data
+    - pipeline_output:/work/M2/output
 
 services:
   # Reuse M2's service definitions, with separate M3 volumes and internal ports.
@@ -40,6 +54,12 @@ services:
       file: ../M2/docker-compose.yml
       service: spark
     ports: !reset []
+    volumes:
+      - pipeline_data:/opt/m2/data:ro
+    # Initialize the volumes from the Airflow image's writable directories first.
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
 
   airflow-db:
     image: postgres:17.11
@@ -57,6 +77,10 @@ services:
 
   airflow-init:
     <<: *airflow
+    # One service builds the shared image; the remaining Airflow services reuse it.
+    build:
+      context: ..
+      dockerfile: M3/airflow/Dockerfile
     command: db migrate
     depends_on:
       airflow-db:
@@ -113,3 +137,5 @@ volumes:
   pgdata:
   airflow_metadata:
   airflow_logs:
+  pipeline_data:
+  pipeline_output:

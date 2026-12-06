@@ -1,19 +1,21 @@
 # Airflow
 
 The first checkpoint is implemented: the M3 Docker stack and the manually triggered
-`marketsim_readiness` DAG. The full market pipeline is the next checkpoint.
+`marketsim_readiness` DAG. The pipeline's Python environment and shared storage are
+also verified. Connecting individual market-processing stages is the next checkpoint.
 
 ## Run the first checkpoint
 
 With Docker Desktop running, from `M3/`:
 
 ```sh
-docker compose up -d
+docker compose up -d --build
 docker compose ps -a
 ```
 
 Use Docker Compose 2.24 or newer (the configuration uses `!reset` to remove inherited
-host ports). The first run builds the M2 Spark image if it is not already available.
+host ports). The first run builds the M3 Airflow image and the M2 Spark image.
+Later builds reuse cached layers when their inputs have not changed.
 Allow time for Airflow's database initialization and service health checks.
 `airflow-init` should finish with exit code 0; the other seven services should be healthy.
 
@@ -60,20 +62,67 @@ and logs, so use it only when intentionally resetting this stack.
 
 The configuration lives in `M3/docker-compose.yml` because it will also coordinate
 the dashboard and MCP server. DAG code lives in `airflow/dags/`. Airflow's packages
-remain in its official image, separate from the dashboard/MCP virtual environment.
+remain in its base image, separate from the pipeline environment described below
+and the dashboard/MCP virtual environment.
 No Docker socket is mounted into Airflow.
 
 There is no triggerer service at this checkpoint because these tasks are synchronous.
 Airflow's health endpoint consequently reports the triggerer as down; this is expected.
 Add a triggerer if later DAGs use deferrable operators.
 
-M3 has separate warehouse, metadata and log volumes. The Spark service still mounts
-M2's generated files read-only. This checkpoint does not execute the M2 workflow,
-load market facts, or change submitted M1/M2 code.
+M3 has separate warehouse, metadata, log and pipeline-file volumes. This checkpoint
+does not execute the M2 workflow, load market facts, or change submitted M1/M2 code.
 
 Configuration references: [Airflow in Docker](https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html),
 [Simple auth manager](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/auth-manager/simple/index.html),
 and [Docker Compose extends](https://docs.docker.com/compose/how-tos/multiple-compose-files/extends/).
+
+## Pipeline environment and shared files
+
+`Dockerfile` extends the official Airflow image with a separate Python 3.11 virtual
+environment at `/opt/marketsim`. It installs the exact packages in
+`M2/requirements.txt` without installing them into Airflow's interpreter. Only
+`airflow-init` builds this shared image, avoiding competing builds of the same tag.
+Its Dockerfile-specific ignore file limits the build context to M2's requirements.
+
+Pipeline tasks will use `/opt/marketsim/bin/python`. Code edits remain live through
+read-only source mounts; changing dependencies requires rebuilding the image.
+
+| Host source / Docker volume | Path inside Airflow | Access |
+|---|---|---|
+| `M1/` | `/work/M1` | Read-only code, raw inputs and reference outputs |
+| `M2/` | `/work/M2` | Read-only code and reference files |
+| `M3/airflow/` | `/work/M3/airflow` | Read-only M3 orchestration code |
+| `marketsim_m3_pipeline_data` | `/work/M2/data` | Writable generated intermediate files |
+| `marketsim_m3_pipeline_output` | `/work/M2/output` | Writable generated reports and results |
+
+The two writable volumes cover M2's fixed output paths inside the containers, so
+the existing code writes to M3 storage while host files under M2 remain unchanged.
+Spark reads the same `pipeline_data` volume at `/opt/m2/data`, read-only. It waits
+for Airflow initialization so the volume is first populated from directories owned
+by the Airflow user. Docker manages these volumes across host operating systems.
+`docker compose down` retains them; `docker compose down -v` deletes them along with
+the M3 databases and logs.
+
+Run the environment check after the services are healthy, from `M3/`:
+
+```sh
+docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/check_environment.py
+```
+
+The check imports the M1/M2 pipeline, verifies every pinned package and all nine
+input paths, writes three temporary Parquet values, and asks Spark to read those
+exact values. It also checks output writes and removes its temporary files.
+It does not execute any market-processing stage.
+
+To inspect generated files on the host, copy a selected directory out, for example:
+
+```sh
+docker compose cp airflow-scheduler:/work/M2/output ./output-review
+```
+
+Setup references: [extending the Airflow image](https://airflow.apache.org/docs/docker-stack/build.html)
+and [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
 
 ## Implementation order
 
@@ -109,3 +158,12 @@ all three tasks passed on their first attempt in about five seconds overall.
 The host-facing API confirmed the successful run and healthy scheduler, metadata
 database and DAG processor. Saved task states: [readiness evidence](evidence/readiness.json).
 Browser rendering was not inspected because browser automation was unavailable.
+
+The pipeline-environment checkpoint also passed on 6 December 2026: the custom
+image built successfully and pip found no broken requirements. All 11 direct package
+pins match M2, all nine raw input paths are visible, and the source mounts are
+read-only. Spark 4.2.1 read exactly `[1, 2, 3]` from the temporary shared Parquet
+file; output writes also passed. The unchanged readiness DAG then passed all three
+tasks on their first attempts under the custom image, with no DAG import errors.
+All seven long-running services were healthy and initialization exited 0.
+Saved results: [pipeline environment evidence](evidence/pipeline_environment.json).
