@@ -1,0 +1,403 @@
+{
+  "verified_on": "2026-12-06",
+  "dag_id": "marketsim_pipeline",
+  "retry_run": {
+    "run_id": "warehouse_retry_review",
+    "state": "success",
+    "started_at": "2026-12-06T18:19:28.828833+00:00",
+    "finished_at": "2026-12-06T18:26:34.839323+00:00",
+    "tasks": [
+      {
+        "task_id": "clean_integrate",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "ingest",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "validate",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "warehouse_load",
+        "state": "failed",
+        "try_number": 1
+      },
+      {
+        "task_id": "warehouse_load",
+        "state": "success",
+        "try_number": 2
+      }
+    ]
+  },
+  "focused_stage_tests": {
+    "passed": 13
+  },
+  "existing_m2_run_twice_test": {
+    "passed": true,
+    "log": "warehouse_run_twice.txt"
+  },
+  "comparison": {
+    "baseline": "warehouse_baseline.json",
+    "tables_compared": 17,
+    "failed_attempt_rolled_back": true,
+    "retry_matches_baseline": true,
+    "compared_fields": [
+      "row_count",
+      "checksum"
+    ]
+  },
+  "attempts": [
+    {
+      "stage": "warehouse_load",
+      "run_id": "warehouse_retry_review",
+      "try_number": 1,
+      "failure_requested": true,
+      "before": {
+        "data_quality_metrics": [
+          0,
+          "0"
+        ],
+        "dim_date": [
+          129,
+          "58252083044724539931"
+        ],
+        "dim_run": [
+          3,
+          "-2223527875258018907"
+        ],
+        "dim_symbol": [
+          31,
+          "17593002613725447031"
+        ],
+        "dim_time": [
+          390,
+          "-19333364475672471102"
+        ],
+        "fact_bar_1m": [
+          4240455,
+          "8881331688485262857350"
+        ],
+        "fact_bar_daily": [
+          10926,
+          "-743463694393854985702"
+        ],
+        "fact_event": [
+          59,
+          "21145082429531908072"
+        ],
+        "fact_rejected_record": [
+          35723,
+          "724913558908311930205"
+        ],
+        "fact_vendor_daily": [
+          10831,
+          "-578994643651743538648"
+        ],
+        "regime_ours": [
+          0,
+          "0"
+        ],
+        "run_certification": [
+          0,
+          "0"
+        ],
+        "run_daily_market": [
+          0,
+          "0"
+        ],
+        "source_file_catalog": [
+          9,
+          "22684089023696989279"
+        ],
+        "symbol_daily_stats": [
+          0,
+          "0"
+        ],
+        "symbol_history": [
+          3,
+          "6445318811544944389"
+        ],
+        "symbol_version": [
+          34,
+          "5920861798399847006"
+        ]
+      },
+      "facts_written": {
+        "fact_bar_1m": 4240455,
+        "fact_bar_daily": 10926,
+        "fact_vendor_daily": 10831,
+        "fact_event": 59,
+        "fact_rejected_record": 35723
+      },
+      "status": "injected_failure",
+      "after": {
+        "data_quality_metrics": [
+          0,
+          "0"
+        ],
+        "dim_date": [
+          129,
+          "58252083044724539931"
+        ],
+        "dim_run": [
+          3,
+          "-2223527875258018907"
+        ],
+        "dim_symbol": [
+          31,
+          "17593002613725447031"
+        ],
+        "dim_time": [
+          390,
+          "-19333364475672471102"
+        ],
+        "fact_bar_1m": [
+          4240455,
+          "8881331688485262857350"
+        ],
+        "fact_bar_daily": [
+          10926,
+          "-743463694393854985702"
+        ],
+        "fact_event": [
+          59,
+          "21145082429531908072"
+        ],
+        "fact_rejected_record": [
+          35723,
+          "724913558908311930205"
+        ],
+        "fact_vendor_daily": [
+          10831,
+          "-578994643651743538648"
+        ],
+        "regime_ours": [
+          0,
+          "0"
+        ],
+        "run_certification": [
+          0,
+          "0"
+        ],
+        "run_daily_market": [
+          0,
+          "0"
+        ],
+        "source_file_catalog": [
+          9,
+          "22684089023696989279"
+        ],
+        "symbol_daily_stats": [
+          0,
+          "0"
+        ],
+        "symbol_history": [
+          3,
+          "6445318811544944389"
+        ],
+        "symbol_version": [
+          34,
+          "5920861798399847006"
+        ]
+      },
+      "rollback_unchanged": true
+    },
+    {
+      "stage": "warehouse_load",
+      "run_id": "warehouse_retry_review",
+      "try_number": 2,
+      "failure_requested": false,
+      "before": {
+        "data_quality_metrics": [
+          0,
+          "0"
+        ],
+        "dim_date": [
+          129,
+          "58252083044724539931"
+        ],
+        "dim_run": [
+          3,
+          "-2223527875258018907"
+        ],
+        "dim_symbol": [
+          31,
+          "17593002613725447031"
+        ],
+        "dim_time": [
+          390,
+          "-19333364475672471102"
+        ],
+        "fact_bar_1m": [
+          4240455,
+          "8881331688485262857350"
+        ],
+        "fact_bar_daily": [
+          10926,
+          "-743463694393854985702"
+        ],
+        "fact_event": [
+          59,
+          "21145082429531908072"
+        ],
+        "fact_rejected_record": [
+          35723,
+          "724913558908311930205"
+        ],
+        "fact_vendor_daily": [
+          10831,
+          "-578994643651743538648"
+        ],
+        "regime_ours": [
+          0,
+          "0"
+        ],
+        "run_certification": [
+          0,
+          "0"
+        ],
+        "run_daily_market": [
+          0,
+          "0"
+        ],
+        "source_file_catalog": [
+          9,
+          "22684089023696989279"
+        ],
+        "symbol_daily_stats": [
+          0,
+          "0"
+        ],
+        "symbol_history": [
+          3,
+          "6445318811544944389"
+        ],
+        "symbol_version": [
+          34,
+          "5920861798399847006"
+        ]
+      },
+      "facts_written": {
+        "fact_bar_1m": 4240455,
+        "fact_bar_daily": 10926,
+        "fact_vendor_daily": 10831,
+        "fact_event": 59,
+        "fact_rejected_record": 35723
+      },
+      "status": "passed",
+      "after": {
+        "data_quality_metrics": [
+          0,
+          "0"
+        ],
+        "dim_date": [
+          129,
+          "58252083044724539931"
+        ],
+        "dim_run": [
+          3,
+          "-2223527875258018907"
+        ],
+        "dim_symbol": [
+          31,
+          "17593002613725447031"
+        ],
+        "dim_time": [
+          390,
+          "-19333364475672471102"
+        ],
+        "fact_bar_1m": [
+          4240455,
+          "8881331688485262857350"
+        ],
+        "fact_bar_daily": [
+          10926,
+          "-743463694393854985702"
+        ],
+        "fact_event": [
+          59,
+          "21145082429531908072"
+        ],
+        "fact_rejected_record": [
+          35723,
+          "724913558908311930205"
+        ],
+        "fact_vendor_daily": [
+          10831,
+          "-578994643651743538648"
+        ],
+        "regime_ours": [
+          0,
+          "0"
+        ],
+        "run_certification": [
+          0,
+          "0"
+        ],
+        "run_daily_market": [
+          0,
+          "0"
+        ],
+        "source_file_catalog": [
+          9,
+          "22684089023696989279"
+        ],
+        "symbol_daily_stats": [
+          0,
+          "0"
+        ],
+        "symbol_history": [
+          3,
+          "6445318811544944389"
+        ],
+        "symbol_version": [
+          34,
+          "5920861798399847006"
+        ]
+      }
+    }
+  ],
+  "resource_note": "The initial normal run had a memory-related SIGKILL (-9), then succeeded on automatic attempt 2. Read-back was subsequently changed to release the full minute-bar input and check one simulation run at a time. Both controlled demonstration attempts used this fix; the scheduler memory.events oom_kill counter remained at 1.",
+  "services": [
+    {
+      "service": "airflow-api",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "airflow-dag-processor",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "airflow-db",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "airflow-scheduler",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "kafka",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "postgres",
+      "state": "running",
+      "health": "healthy"
+    },
+    {
+      "service": "spark",
+      "state": "running",
+      "health": "healthy"
+    }
+  ]
+}

@@ -2,7 +2,8 @@
 
 The first checkpoint is implemented: the M3 Docker stack and the manually triggered
 `marketsim_readiness` DAG. The pipeline's Python environment and shared storage are
-also verified. The `marketsim_pipeline` DAG now connects `ingest -> validate -> clean_integrate`.
+also verified. The `marketsim_pipeline` DAG now connects
+`ingest -> validate -> clean_integrate -> warehouse_load`.
 
 ## Run the first checkpoint
 
@@ -70,8 +71,9 @@ There is no triggerer service at this checkpoint because these tasks are synchro
 Airflow's health endpoint consequently reports the triggerer as down; this is expected.
 Add a triggerer if later DAGs use deferrable operators.
 
-M3 has separate warehouse, metadata, log and pipeline-file volumes. This checkpoint
-does not execute the M2 workflow, load market facts, or change submitted M1/M2 code.
+M3 has separate warehouse, metadata, log and pipeline-file volumes. The readiness
+checkpoint only tests service connections; the pipeline DAG below loads market
+facts using the unchanged M1/M2 code.
 
 Configuration references: [Airflow in Docker](https://airflow.apache.org/docs/apache-airflow/stable/howto/docker-compose/index.html),
 [Simple auth manager](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/auth-manager/simple/index.html),
@@ -126,10 +128,10 @@ and [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
 
 ## Ingest and validate
 
-The manually triggered `marketsim_pipeline` DAG currently has three tasks:
+The manually triggered `marketsim_pipeline` DAG currently has four tasks:
 
 ```text
-ingest -> validate -> clean_integrate
+ingest -> validate -> clean_integrate -> warehouse_load
 ```
 
 `ingest` reuses M2's catalogue functions to check all nine required input files
@@ -189,6 +191,7 @@ For an individual stage and its tests:
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py ingest
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py validate
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py clean_integrate
+docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py warehouse_load
 docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/tests -v
 ```
 
@@ -215,9 +218,51 @@ to M3's output volume. `--output-dir` selects the validation handoff to read; th
 reused M2 stages retain their configured data and report output paths.
 
 Airflow marks the task successful only after both existing stages finish, including
-their M1 comparisons. Warehouse loading will depend on that success. The focused
+their M1 comparisons. Warehouse loading depends on that success. The focused
 handoff tests cover restored quarantine records and refusal of missing or modified
 validation results; existing M1/M2 checks cover the cleaning itself.
+
+## Warehouse load and retry demonstration
+
+`warehouse_load` reloads the cleaned Parquet tables and uses M2's existing dimension
+and fact loaders, dimension read-back checks and fact read-back checks. One database
+transaction covers both the reference information and the five fact tables. A
+failure inside that transaction rolls back its writes. M2's fact loader also keeps
+existing stream rows when replacing the batch slice.
+
+Read-back releases the full minute-bar input after writing it, then reloads one
+simulation run at a time for M2's existing checks. The smaller fact tables are
+checked alongside each run. This bounds peak memory on the 8 GB Docker allocation;
+it does not change the values, schemas or cleaning rules.
+
+Normal runs have `fail_warehouse_once=false`. To demonstrate recovery, enable this
+boolean in Airflow's trigger form, or from a terminal in `M3/`:
+
+```sh
+docker compose exec airflow-scheduler airflow dags trigger marketsim_pipeline --conf '{"fail_warehouse_once":true}'
+```
+
+On the first warehouse attempt, the task writes and checks all rows, then deliberately
+raises an error before commit. After rollback, it records that every table's row count
+and checksum equals the pre-attempt snapshot, using M2's existing `load.snapshot`.
+Airflow waits ten seconds and retries. The second attempt commits normally. The
+parameter applies only to that DAG run and remains false for ordinary runs.
+
+Attempt number, run ID and the validated boolean are passed through environment
+variables, not interpolated into a shell command. Attempt evidence is written to
+`output/warehouse_runs/<run-id-hash>/attempt_<number>.json`; the full run ID is stored
+inside each file. Successful read-back results are saved as `warehouse_checks.csv`
+only after commit. Checksums are stored as strings to preserve their full precision.
+
+The existing M2 run-twice test can be run directly, after the first successful load:
+
+```sh
+docker compose exec -w /work/M2/tests airflow-scheduler /opt/marketsim/bin/python -m unittest test_idempotent_load.TestRunTwice.test_loading_twice_changes_nothing -v
+```
+
+Run this separately from active pipeline runs. It performs real loads against M3's
+warehouse and compares every warehouse table's row count and checksum. The final
+`checks` DAG task will reuse this test when the remaining stages are connected.
 
 ## Implementation order
 
@@ -226,18 +271,19 @@ validation results; existing M1/M2 checks cover the cleaning itself.
    task-history database separate from the market warehouse.
 2. **Done:** start Airflow and run the readiness DAG to check service connections and
    task execution before running the full dataset.
-3. **Ingest, validate and clean/integrate implemented:** individual stages reuse M1/M2 functions and
+3. **Ingest, validate, clean/integrate and warehouse loading implemented:** individual stages reuse M1/M2 functions and
    exchange saved files rather than the M2 runner's in-memory state dictionary.
-   Warehouse loading is next. Pass data through files
+   Streaming and analytics are next. Pass data through files
    and tables, not XCom.
 4. Connect the full sequence: ingest, validate, clean/integrate, warehouse load,
    stream/analytics, metrics, dashboard preparation, and checks. Put topic creation,
    replay through end-of-stream, consumption, and Spark analyses inside the
    required `stream_analytics` TaskGroup. Run regime classification before analyses
    that depend on its labels.
-5. Add retries and reuse M2's run-twice test in the checks task. Compare warehouse
-   row counts and checksums across full runs, then demonstrate a warehouse-load
-   failure followed by a successful automatic retry with the same final results.
+5. **Warehouse retry verified:** the existing M2 run-twice test passed, and a deliberate
+   warehouse-load failure rolled back before a successful automatic retry with the
+   same final results. Reuse the test in the final checks task and compare complete
+   pipeline runs once the remaining stages are connected.
 6. Save the successful DAG graph and retry evidence. Dashboard preparation must
    refresh its summaries and save the pipeline finish time for "data as of".
 
@@ -274,8 +320,7 @@ with zero quarantined. All four saved output files are byte-identical across run
 Review the [validation report](evidence/validation_report.csv),
 [source catalogue](evidence/source_catalog.csv), and
 [run states and output fingerprints](evidence/ingest_validate.json).
-This proves file-stage repeatability; warehouse run-twice and fail/retry evidence
-will be added when warehouse loading is connected.
+This proves file-stage repeatability; warehouse evidence is recorded below.
 
 The three-stage run `clean_integrate_review_1` passed on 6 December 2026 in about
 76 seconds, with all tasks succeeding on their first attempts. Cleaning produced
@@ -286,3 +331,25 @@ quarantine test extended; the full M3 stage suite has 12 passing tests.
 Review the [cleaned-output comparison](evidence/curated_vs_m1.csv),
 [flattening comparison](evidence/flatten_vs_m1.csv), and
 [run and row-count evidence](evidence/clean_integrate.json).
+
+Warehouse loading and its retry demonstration passed on 6 December 2026. The normal
+run `warehouse_load_review` initially hit Docker's memory limit during read-back
+(SIGKILL, exit -9); its automatic second attempt succeeded. Read-back was then changed
+to release the full minute-bar input and check one simulation run at a time. The
+13 focused M3 tests pass, including a regression test for that memory behavior.
+
+The existing M2 `TestRunTwice.test_loading_twice_changes_nothing` test passed against
+the real M3 warehouse, without skips. Its final snapshot matched the normal-load
+baseline. In `warehouse_retry_review`, attempt 1 deliberately failed after all five
+fact tables were written and checked, before commit. All 17 warehouse tables then
+matched their pre-attempt row counts and checksums, confirming rollback. Airflow
+automatically retried; attempt 2 and the overall DAG succeeded. Its final snapshot
+exactly matched the baseline across all 17 tables. No further memory kills occurred,
+and all seven long-running services remained healthy.
+
+Review the [normal-load baseline](evidence/warehouse_baseline.json),
+[run-twice test log](evidence/warehouse_run_twice.txt),
+[retry states and snapshot comparisons](evidence/warehouse_retry.json),
+[failed attempt log](evidence/warehouse_retry_attempt_1.txt),
+[successful retry log](evidence/warehouse_retry_attempt_2.txt), and
+[read-back report](evidence/warehouse_checks.csv).

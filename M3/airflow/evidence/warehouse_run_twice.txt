@@ -1,0 +1,7 @@
+test_loading_twice_changes_nothing (test_idempotent_load.TestRunTwice.test_loading_twice_changes_nothing)
+The brief's test: load again, and every table's row count and checksum stay the same. ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 157.976s
+
+OK

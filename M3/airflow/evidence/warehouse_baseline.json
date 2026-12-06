@@ -1,0 +1,154 @@
+{
+  "stage": "warehouse_load",
+  "run_id": "warehouse_load_review",
+  "try_number": 2,
+  "failure_requested": false,
+  "before": {
+    "data_quality_metrics": [
+      0,
+      "0"
+    ],
+    "dim_date": [
+      0,
+      "0"
+    ],
+    "dim_run": [
+      0,
+      "0"
+    ],
+    "dim_symbol": [
+      0,
+      "0"
+    ],
+    "dim_time": [
+      0,
+      "0"
+    ],
+    "fact_bar_1m": [
+      0,
+      "0"
+    ],
+    "fact_bar_daily": [
+      0,
+      "0"
+    ],
+    "fact_event": [
+      0,
+      "0"
+    ],
+    "fact_rejected_record": [
+      0,
+      "0"
+    ],
+    "fact_vendor_daily": [
+      0,
+      "0"
+    ],
+    "regime_ours": [
+      0,
+      "0"
+    ],
+    "run_certification": [
+      0,
+      "0"
+    ],
+    "run_daily_market": [
+      0,
+      "0"
+    ],
+    "source_file_catalog": [
+      0,
+      "0"
+    ],
+    "symbol_daily_stats": [
+      0,
+      "0"
+    ],
+    "symbol_history": [
+      0,
+      "0"
+    ],
+    "symbol_version": [
+      0,
+      "0"
+    ]
+  },
+  "facts_written": {
+    "fact_bar_1m": 4240455,
+    "fact_bar_daily": 10926,
+    "fact_vendor_daily": 10831,
+    "fact_event": 59,
+    "fact_rejected_record": 35723
+  },
+  "status": "passed",
+  "after": {
+    "data_quality_metrics": [
+      0,
+      "0"
+    ],
+    "dim_date": [
+      129,
+      "58252083044724539931"
+    ],
+    "dim_run": [
+      3,
+      "-2223527875258018907"
+    ],
+    "dim_symbol": [
+      31,
+      "17593002613725447031"
+    ],
+    "dim_time": [
+      390,
+      "-19333364475672471102"
+    ],
+    "fact_bar_1m": [
+      4240455,
+      "8881331688485262857350"
+    ],
+    "fact_bar_daily": [
+      10926,
+      "-743463694393854985702"
+    ],
+    "fact_event": [
+      59,
+      "21145082429531908072"
+    ],
+    "fact_rejected_record": [
+      35723,
+      "724913558908311930205"
+    ],
+    "fact_vendor_daily": [
+      10831,
+      "-578994643651743538648"
+    ],
+    "regime_ours": [
+      0,
+      "0"
+    ],
+    "run_certification": [
+      0,
+      "0"
+    ],
+    "run_daily_market": [
+      0,
+      "0"
+    ],
+    "source_file_catalog": [
+      9,
+      "22684089023696989279"
+    ],
+    "symbol_daily_stats": [
+      0,
+      "0"
+    ],
+    "symbol_history": [
+      3,
+      "6445318811544944389"
+    ],
+    "symbol_version": [
+      34,
+      "5920861798399847006"
+    ]
+  }
+}

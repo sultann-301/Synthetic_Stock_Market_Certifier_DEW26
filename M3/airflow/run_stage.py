@@ -1,5 +1,6 @@
 """Run one M3 pipeline stage using the existing M1/M2 processing functions."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,10 @@ CATALOG = "source_catalog.csv"
 REPORT = "validation_report.csv"
 QUARANTINE = "quarantine.parquet"
 COMPLETE = "validation_complete.json"
+
+
+class InjectedWarehouseFailure(ContractHalt):
+    """The opt-in retry demonstration failed after writing rows, before commit."""
 
 
 def ingest(raw_dir: Path, output_dir: Path) -> dict:
@@ -111,9 +116,91 @@ def clean_integrate(raw_dir: Path, output_dir: Path) -> dict:
             "daily_bars": len(tables["daily_bars"]), "flattened_tables": list(state["flattened"])}
 
 
+def _save_warehouse_attempt(output_dir: Path, summary: dict) -> None:
+    # DAG run IDs arrive through an environment variable, never through shell interpolation or paths.
+    run_key = hashlib.sha256(summary["run_id"].encode()).hexdigest()[:16]
+    folder = output_dir / "warehouse_runs" / run_key
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"attempt_{summary['try_number']}.json"
+    with tempfile.TemporaryDirectory(dir=folder) as staging:
+        pending = Path(staging) / target.name
+        pending.write_text(json.dumps(summary, indent=2, default=str) + "\n", encoding="utf-8")
+        os.replace(pending, target)
+    print(f"Warehouse attempt evidence: {target}", flush=True)
+
+
+def _check_loaded_facts(connection, facts: dict, curated: dict):
+    import gc
+    import pandas as pd
+    from marketsim_m2.warehouse import load
+
+    # Release the full input table before M2 allocates its per-run read-back copies.
+    runs = sorted(facts["fact_bar_1m"]["run_id"].unique())
+    del facts["fact_bar_1m"], curated["canonical_bars"]
+    gc.collect()
+    reports = []
+    for run in runs:
+        facts["fact_bar_1m"] = pd.read_parquet(
+            config.DATA_DIR / "curated/pack/canonical_bars.parquet", filters=[("run_id", "=", run)])
+        found = load.check_facts(connection, facts, curated)
+        found["bar_run_checked"] = run
+        reports.append(found)
+        del facts["fact_bar_1m"]
+        gc.collect()
+    return pd.concat(reports, ignore_index=True)
+
+
+def warehouse_load(raw_dir: Path, output_dir: Path) -> dict:
+    from marketsim_m2 import warehouse
+    from marketsim_m2.warehouse import load
+
+    state = load_validation(raw_dir, output_dir)
+    curated, flattened = load.saved_tables()
+    dimensions = load.dimension_frames(state["catalog"], flattened, curated, raw_dir)
+    facts = load.fact_frames(curated, flattened)
+    attempt = int(os.environ.get("MARKETSIM_TRY_NUMBER", "1"))
+    fail_first = os.environ.get("MARKETSIM_FAIL_WAREHOUSE_ONCE", "false").lower() == "true" and attempt == 1
+    summary = {"stage": "warehouse_load", "run_id": os.environ.get("MARKETSIM_RUN_ID", "manual"),
+               "try_number": attempt, "failure_requested": fail_first}
+    engine = warehouse.engine()
+    try:
+        warehouse.create_schema(engine)
+        summary["before"] = load.snapshot(engine)
+        try:
+            # Both existing loaders support a connection, so one transaction covers the whole load.
+            with engine.begin() as connection:
+                print("warehouse_load: loading dimensions and facts in one transaction", flush=True)
+                load.load_dimensions(connection, dimensions)
+                if not load.round_trip(connection, dimensions)["identical"].all():
+                    raise warehouse.WarehouseHalt("Loaded dimensions differ from their source tables")
+                report = load.load_facts(connection, facts)
+                summary["facts_written"] = {row.table: int(row.inserted) for row in report.itertuples()}
+                print(json.dumps({"facts_written": summary["facts_written"]}), flush=True)
+                checks = _check_loaded_facts(connection, facts, curated)
+                if ((~checks["identical"]) | (checks["broken_links"] > 0)
+                        | (checks["rows_without_source"].fillna(0) > 0)).any():
+                    raise warehouse.WarehouseHalt("Loaded facts failed M2's read-back checks")
+                if fail_first:
+                    raise InjectedWarehouseFailure("Deliberate warehouse failure after writes, before commit")
+        except InjectedWarehouseFailure:
+            summary.update(status="injected_failure", after=load.snapshot(engine))
+            summary["rollback_unchanged"] = summary["after"] == summary["before"]
+            _save_warehouse_attempt(output_dir, summary)
+            if not summary["rollback_unchanged"]:
+                raise warehouse.WarehouseHalt("The failed load did not restore the previous warehouse")
+            raise
+        checks.to_csv(output_dir / "warehouse_checks.csv", index=False, lineterminator="\n")
+        summary.update(status="passed", after=load.snapshot(engine))
+        _save_warehouse_attempt(output_dir, summary)
+        return summary
+    finally:
+        engine.dispose()
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    stages = {"ingest": ingest, "validate": validate, "clean_integrate": clean_integrate}
+    stages = {"ingest": ingest, "validate": validate, "clean_integrate": clean_integrate,
+              "warehouse_load": warehouse_load}
     parser.add_argument("stage", choices=stages)
     parser.add_argument("--raw-dir", type=Path, default=config.RAW_DIR)
     # Avoid defaulting to the submitted M2/output if this Docker runner is invoked on the host.
@@ -124,7 +211,7 @@ def main(argv=None) -> int:
     except (ContractHalt, OSError, ValueError) as error:
         print(f"{args.stage} failed: {error}", file=sys.stderr, flush=True)
         return 1
-    print(json.dumps(summary, indent=2), flush=True)
+    print(json.dumps(summary, indent=2, default=str), flush=True)
     return 0
 
 

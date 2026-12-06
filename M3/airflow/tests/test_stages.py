@@ -66,6 +66,28 @@ class TestStages(unittest.TestCase):
         with self.assertRaisesRegex(ContractHalt, "Run ingest first"):
             stages.validate(self.raw, self.output)
 
+    def test_warehouse_readback_releases_full_input_and_reads_one_run_at_a_time(self):
+        from marketsim_m2.warehouse import load
+
+        folder = Path(self.temporary.name) / "data/curated/pack"
+        folder.mkdir(parents=True)
+        bars = pd.DataFrame({"run_id": ["A", "A", "B", "B"], "n": [1, 2, 3, 4]})
+        bars.to_parquet(folder / "canonical_bars.parquet", index=False)
+        facts, curated, seen = {"fact_bar_1m": bars}, {"canonical_bars": bars}, []
+
+        def check_partition(connection, current, references):
+            self.assertNotIn("canonical_bars", references)
+            self.assertEqual(len(current["fact_bar_1m"]), 2)
+            seen.append(current["fact_bar_1m"]["run_id"].unique().tolist())
+            return pd.DataFrame({"table": ["fact_bar_1m"], "identical": [True]})
+
+        with patch.object(config, "DATA_DIR", folder.parents[1]), \
+                patch.object(load, "check_facts", side_effect=check_partition):
+            report = stages._check_loaded_facts(None, facts, curated)
+        self.assertEqual(seen, [["A"], ["B"]])
+        self.assertEqual(report["bar_run_checked"].tolist(), ["A", "B"])
+        self.assertNotIn("fact_bar_1m", facts)
+
     def test_cli_failure_has_a_nonzero_exit_for_airflow(self):
         result = subprocess.run([sys.executable, stages.__file__, "validate", "--raw-dir", str(self.raw),
                                  "--output-dir", str(self.output)], capture_output=True, text=True)
