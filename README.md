@@ -6,7 +6,7 @@ MarketSim: certifying a synthetic stock market. Data Engineering (CSEN 1095), Wi
 |---|---|---|
 | [`M1/`](M1/) | Sources, containers, cleaning | Done, submitted 19 October 2026 |
 | [`M2/`](M2/) | Contracts, warehouse, storage, Kafka, Spark | Latest workflow completed; [verification and open issues](M2/README.md#verification). Due 27 November 2026 |
-| `M3/` | Dashboard and agent | Not started |
+| [`M3/`](M3/) | Orchestration, dashboard and warehouse tools | Dependency setup added |
 
 Each milestone folder has its own README with setup and run instructions. M2 builds on M1 without
 changing it: it reads the course pack from `M1/data/raw` and imports M1's cleaning module, so

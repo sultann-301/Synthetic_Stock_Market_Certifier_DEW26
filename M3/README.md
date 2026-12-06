@@ -1,0 +1,68 @@
+# Milestone 3 setup
+
+Use Python 3.11 for the dashboard and MCP tools. The M2 pipeline keeps its existing
+Docker environment; Airflow runs in its own image so its dependencies stay separate.
+
+## Layout
+
+```text
+M3/
+  airflow/       Airflow services, DAG and orchestration evidence
+  streamlit/     Dashboard pages, charts and database queries
+  mcp/           Warehouse tools, query guards and bonus agent
+  requirements.txt
+```
+
+The dashboard and MCP tools share the Python environment described below. Airflow
+keeps its separate Docker runtime. Component notes: [Airflow](airflow/README.md),
+[Streamlit](streamlit/README.md), [MCP](mcp/README.md).
+
+## Python environment
+
+From `M3/`, on macOS or Linux:
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip check
+```
+
+On Windows PowerShell:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m pip check
+```
+
+The requirements include Streamlit and Altair for the dashboard, the official MCP
+SDK with its development CLI, SQLGlot for SQL parsing, and the data/database libraries
+shared with M2. The `.venv` folder is ignored by Git.
+
+## Airflow
+
+The pinned image is `apache/airflow:3.4.0-python3.11`. With Docker Desktop running:
+
+```sh
+docker pull apache/airflow:3.4.0-python3.11
+docker run --rm --network none apache/airflow:3.4.0-python3.11 version
+```
+
+The M3 Compose setup and readiness DAG are now available. Follow the
+[Airflow walkthrough](airflow/README.md) to start the stack, open the UI and trigger
+the service checks. The full market pipeline will be connected in the next step.
+
+## Ollama
+
+Ollama runs on the host computer and manages models outside this repository.
+The current machine already has Ollama installed and downloaded models.
+
+```sh
+ollama --version
+ollama list
+```
+
+The default API address is `http://127.0.0.1:11434` for programs running on the
+host. Docker Desktop containers reach it at `http://host.docker.internal:11434`.
+Choose a local model from `ollama list` when implementing the bonus agent.
+For another machine, install Ollama from <https://ollama.com/download> first.
