@@ -1,0 +1,64 @@
+{
+  "verified_on": "2026-12-06",
+  "dag_id": "marketsim_pipeline",
+  "status": "passed",
+  "tests_passed": 11,
+  "runs": [
+    {
+      "run_id": "ingest_validate_review_1",
+      "state": "success",
+      "started_at": "2026-12-06T17:40:25.71052+00:00",
+      "finished_at": "2026-12-06T17:40:45.928506+00:00",
+      "tasks": [
+        {
+          "task_id": "ingest",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "validate",
+          "state": "success",
+          "try_number": 1
+        }
+      ]
+    },
+    {
+      "run_id": "ingest_validate_review_2",
+      "state": "success",
+      "started_at": "2026-12-06T17:41:19.122078+00:00",
+      "finished_at": "2026-12-06T17:41:39.198169+00:00",
+      "tasks": [
+        {
+          "task_id": "ingest",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "validate",
+          "state": "success",
+          "try_number": 1
+        }
+      ]
+    }
+  ],
+  "outputs_byte_identical": true,
+  "hashes": {
+    "source_catalog.csv": "9b28c9907c6bcae01debd355dbe99504a4e0069f7fe98142edd314157ce138e8",
+    "validation_report.csv": "b637d6d68dedf7649941d1bda3afd3011306d0663054148496c6415203a52b06",
+    "quarantine.parquet": "cfb796241c86d9aa9a0192b5e3766b577d201f24e7836e85b17047b2cb8aa520",
+    "validation_complete.json": "6d6d27ec20978c00a3654233d4d9e0c713deb5e87aeacbe976bb6067d852acde"
+  },
+  "source_files": 9,
+  "validation": {
+    "stage": "validate",
+    "status": "passed",
+    "files": 7,
+    "records": 4287235,
+    "passed": 4287235,
+    "quarantined": 0,
+    "source_catalog_sha256": "9b28c9907c6bcae01debd355dbe99504a4e0069f7fe98142edd314157ce138e8",
+    "validation_report_sha256": "b637d6d68dedf7649941d1bda3afd3011306d0663054148496c6415203a52b06",
+    "quarantine_sha256": "cfb796241c86d9aa9a0192b5e3766b577d201f24e7836e85b17047b2cb8aa520"
+  },
+  "scope": "Ingest and structural validation only. No cleaning or warehouse-load stages executed."
+}

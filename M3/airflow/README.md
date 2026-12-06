@@ -2,7 +2,7 @@
 
 The first checkpoint is implemented: the M3 Docker stack and the manually triggered
 `marketsim_readiness` DAG. The pipeline's Python environment and shared storage are
-also verified. Connecting individual market-processing stages is the next checkpoint.
+also verified. The `marketsim_pipeline` DAG now connects `ingest -> validate`.
 
 ## Run the first checkpoint
 
@@ -124,6 +124,80 @@ docker compose cp airflow-scheduler:/work/M2/output ./output-review
 Setup references: [extending the Airflow image](https://airflow.apache.org/docs/docker-stack/build.html)
 and [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
 
+## Ingest and validate
+
+The manually triggered `marketsim_pipeline` DAG currently has two tasks:
+
+```text
+ingest -> validate
+```
+
+`ingest` reuses M2's catalogue functions to check all nine required input files
+against `SHA256SUMS` and save their fingerprints, sizes, formats and record counts.
+Unchanged content retains its first ingestion timestamp on reruns. Missing inputs,
+missing fingerprints and mismatched fingerprints fail the task.
+
+`validate` reloads the saved catalogue from disk and checks the seven batch inputs
+with M2's existing record validators. It checks counts against the catalogue and
+verifies that the input bytes still match their ingested fingerprints before and
+after scanning. The stream file and held-out evaluation labels are catalogued here
+and consumed in their later streaming and evaluation stages.
+
+Broken reference files or whole-file structures halt validation. Bad individual
+records in the supported record files are quarantined, retaining their source
+position, original payload and rejection reason. These are structural checks;
+duplicates, price rules, trading sessions and other business rules belong to cleaning.
+
+Both tasks call `run_stage.py` using `/opt/marketsim/bin/python`. Each command runs
+only its named stage. The DAG is manual, allows one active run, retries failures
+twice with a ten-second delay, and pushes no XCom results. The tasks have a
+twenty-minute execution limit.
+
+Results are stored in the M3-owned `pipeline_output` volume at `/work/M2/output`:
+
+| File | Meaning |
+|---|---|
+| `source_catalog.csv` | Inventory of all nine input files and their fingerprints. |
+| `validation_report.csv` | Per-file counts of checked, passed and quarantined records. |
+| `quarantine.parquet` | Structurally rejected records and their original source information. |
+| `validation_complete.json` | Successful validation totals and fingerprints of the three files above. |
+
+M3 uses the name `validation_report.csv`; the submitted M2 report retains its original
+name. The adapters reuse M2's internal validator functions without changing M2 code.
+
+The completion marker is removed at the start of either stage. Outputs are staged
+only after all validation checks pass, then each file is atomically replaced and
+the marker is published last. Old report files may remain after a failed attempt:
+downstream stages must require the completion marker and verify its fingerprints
+before consuming any output. Run commands sequentially; do not use the CLI against
+the default outputs while the DAG is active.
+
+From `M3/`, trigger the DAG with:
+
+```sh
+docker compose exec airflow-scheduler airflow dags unpause marketsim_pipeline
+docker compose exec airflow-scheduler airflow dags trigger marketsim_pipeline
+```
+
+Or open <http://localhost:8083>, select `marketsim_pipeline`, unpause and trigger it.
+New DAG discovery can take a few minutes. After adding a new DAG file, refresh it
+immediately with `docker compose restart airflow-dag-processor` if needed.
+
+For an individual stage and its tests:
+
+```sh
+docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py ingest
+docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py validate
+docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/tests -v
+```
+
+The runner accepts `--raw-dir` and `--output-dir` for isolated fixtures. The tests
+use small temporary copies of the supplied inputs and cover reruns, failure exit
+codes, bad records, broken schemas, changed inputs, count mismatches and interrupted
+publication. Failed checks never leave a valid completion marker.
+
+Operator reference: [Airflow BashOperator](https://airflow.apache.org/docs/apache-airflow-providers-standard/stable/operators/bash.html).
+
 ## Implementation order
 
 1. **Done:** add the M3 Docker Compose setup with Airflow, its metadata database, and the
@@ -131,10 +205,10 @@ and [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
    task-history database separate from the market warehouse.
 2. **Done:** start Airflow and run the readiness DAG to check service connections and
    task execution before running the full dataset.
-3. Add individual pipeline stages by reusing M1/M2 functions. The current M2
-   batch runner passes an in-memory state dictionary between stages; separate
-   Airflow tasks need adapters that read the saved intermediate files and tables.
-   Pass data through those files and tables, not XCom.
+3. **Ingest and validate implemented:** individual stages reuse M1/M2 functions and
+   exchange saved files rather than the M2 runner's in-memory state dictionary.
+   Cleaning/integration and warehouse loading are next. Pass data through files
+   and tables, not XCom.
 4. Connect the full sequence: ingest, validate, clean/integrate, warehouse load,
    stream/analytics, metrics, dashboard preparation, and checks. Put topic creation,
    replay through end-of-stream, consumption, and Spark analyses inside the
@@ -167,3 +241,17 @@ file; output writes also passed. The unchanged readiness DAG then passed all thr
 tasks on their first attempts under the custom image, with no DAG import errors.
 All seven long-running services were healthy and initialization exited 0.
 Saved results: [pipeline environment evidence](evidence/pipeline_environment.json).
+
+The ingest/validate checkpoint passed on 6 December 2026. Eleven focused tests pass,
+including failure exit codes and interrupted publication. Airflow imported the new
+DAG without errors, and its dependency, retry and no-XCom settings were checked.
+Both `ingest_validate_review_1` and `ingest_validate_review_2` succeeded on their
+first task attempts in about twenty seconds each. The catalogue has nine files;
+validation checked 4,287,235 records across seven batch files, all structurally valid,
+with zero quarantined. All four saved output files are byte-identical across runs.
+
+Review the [validation report](evidence/validation_report.csv),
+[source catalogue](evidence/source_catalog.csv), and
+[run states and output fingerprints](evidence/ingest_validate.json).
+This proves file-stage repeatability; warehouse run-twice and fail/retry evidence
+will be added when warehouse loading is connected.

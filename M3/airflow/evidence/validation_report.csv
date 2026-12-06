@@ -1,0 +1,8 @@
+source_file,on_failure,records,passed,quarantined,reasons
+exchange_calendar.csv,halt,129,129,0,
+symbols.csv,halt,31,31,0,
+symbol_history.csv,halt,3,3,0,
+sim_runs.json,halt,4,4,0,
+events.json,quarantine,62,62,0,
+vendor_daily.csv,quarantine,10831,10831,0,
+bars_1m.parquet,quarantine,4276175,4276175,0,
