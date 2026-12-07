@@ -1,0 +1,19 @@
+{
+  "topic": "marketsim.bars",
+  "source_records": 1814,
+  "data_messages": 1813,
+  "end_markers": 3,
+  "delivered": 1816,
+  "by_partition": [
+    782,
+    481,
+    553
+  ],
+  "rate": 100.0,
+  "status": "passed",
+  "end_offsets": {
+    "0": 3128,
+    "1": 1924,
+    "2": 2212
+  }
+}

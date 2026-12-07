@@ -1,0 +1,50 @@
+{
+  "status": "passed",
+  "modes": {
+    "marketsim-t13": {
+      "sessions_consumed": [
+        {
+          "received": 1813,
+          "accepted": 1671,
+          "rejected": 142,
+          "offsets_committed": {
+            "0": 3128,
+            "1": 1924,
+            "2": 2212
+          }
+        }
+      ],
+      "committed_offsets": {
+        "0": 3128,
+        "1": 1924,
+        "2": 2212
+      }
+    },
+    "marketsim-t15": {
+      "sessions_consumed": [
+        {
+          "received": 1813,
+          "accepted": 1671,
+          "rejected": 142,
+          "offsets_committed": {
+            "0": 3128,
+            "1": 1924,
+            "2": 2212
+          },
+          "late_beyond_watermark": 0,
+          "windows": 360
+        }
+      ],
+      "committed_offsets": {
+        "0": 3128,
+        "1": 1924,
+        "2": 2212
+      }
+    }
+  },
+  "baseline": {
+    "accepted": 1671,
+    "rejected": 142,
+    "late_accepted": 0
+  }
+}

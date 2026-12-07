@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 
@@ -14,6 +15,7 @@ CATALOG = "source_catalog.csv"
 REPORT = "validation_report.csv"
 QUARANTINE = "quarantine.parquet"
 COMPLETE = "validation_complete.json"
+REFERENCE_OUTPUT = Path("/work/M2_reference_output")
 
 
 class InjectedWarehouseFailure(ContractHalt):
@@ -197,10 +199,157 @@ def warehouse_load(raw_dir: Path, output_dir: Path) -> dict:
         engine.dispose()
 
 
+def _stream_offsets(group=None) -> dict:
+    from confluent_kafka import Consumer, TopicPartition
+    from marketsim_m2.stream import consumer, topics
+
+    reader = Consumer({"bootstrap.servers": config.KAFKA_BOOTSTRAP,
+                       "group.id": group or "marketsim-m3-observer", "enable.auto.commit": False})
+    try:
+        partitions = [TopicPartition(topics.RAW_TOPIC, p) for p in range(topics.PARTITIONS)]
+        if group:
+            committed = consumer.retry_until_ready(lambda: reader.committed(partitions, timeout=30),
+                                                    f"group {group}'s committed offsets")
+            return {str(p.partition): p.offset for p in committed}
+        return {str(p.partition): reader.get_watermark_offsets(p, timeout=30, cached=False)[1]
+                for p in partitions}
+    finally:
+        reader.close()
+
+
+def stream_replay(raw_dir: Path, output_dir: Path) -> dict:
+    from confluent_kafka import Producer
+    from marketsim_m2.stream import producer
+
+    (output_dir / "stream_replay.json").unlink(missing_ok=True)
+    (output_dir / "stream_consume.json").unlink(missing_ok=True)
+    sender = Producer({"bootstrap.servers": config.KAFKA_BOOTSTRAP, "enable.idempotence": True,
+                       "acks": "all", "message.timeout.ms": 30000})
+    report = producer.replay(sender, path=raw_dir / "stream_bars.json")
+    report.update(status="passed", end_offsets=_stream_offsets())
+    (output_dir / "stream_replay.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def stream_consume(raw_dir: Path, output_dir: Path) -> dict:
+    from marketsim_m2 import warehouse
+    from marketsim_m2.stream import consumer
+
+    replay = json.loads((output_dir / "stream_replay.json").read_text(encoding="utf-8"))
+    report = {"status": "passed", "modes": {}}
+    for group, watermark in [(consumer.GROUP, False), ("marketsim-t15", True)]:
+        sessions = []
+        while True:
+            result = consumer.run(group=group, watermark=watermark, idle_timeout=2)
+            print(json.dumps({"group": group, **result}), flush=True)
+            if result.get("status") == "no new replay":
+                break
+            sessions.append(result)
+        committed = _stream_offsets(group)
+        # A retry may find no new messages because the prior attempt already committed them.
+        if any(committed.get(p, -1) < end for p, end in replay["end_offsets"].items()):
+            raise ContractHalt(f"Consumer {group} did not commit through this replay's EOS")
+        report["modes"][group] = {"sessions_consumed": sessions, "committed_offsets": committed}
+    engine = warehouse.engine()
+    try:
+        with engine.connect() as connection:
+            report["baseline"] = dict(connection.exec_driver_sql("""
+                SELECT (SELECT count(*) FROM dw.fact_bar_1m WHERE source_file='stream_bars.json') AS accepted,
+                       (SELECT count(*) FROM dw.fact_rejected_record WHERE source_file='stream_bars.json') AS rejected,
+                       (SELECT count(*) FROM dw.fact_bar_1m WHERE source_file='stream_bars.json'
+                           AND lateness_s > 60) AS late_accepted
+            """).mappings().one())
+    finally:
+        engine.dispose()
+    (output_dir / "stream_consume.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    return report
+
+
+def prepare_analysis(raw_dir: Path, output_dir: Path) -> dict:
+    from marketsim_m2 import pipeline, storage
+
+    pipeline.stage_aggregates(raw_dir, {})
+    lake = storage.write_lake()
+    if not lake["same_rows_as_curated"]:
+        raise ContractHalt("Spark's Parquet data differs from the cleaned bars")
+    return {"stage": "prepare_analysis", "status": "passed", **lake}
+
+
+def classify_regimes(raw_dir: Path, output_dir: Path) -> dict:
+    from marketsim_m2 import regime, warehouse
+
+    if regime.main([]):
+        raise ContractHalt("M2's regime classification failed")
+    engine = warehouse.engine()
+    try:
+        with engine.begin() as connection:
+            columns = ["index_log_vol", "stock_log_vol", "spread", "herfindahl", "p_calm", "p_normal", "p_stressed"]
+            assignments = ", ".join(f"{c} = round({c}::numeric, 12)::double precision" for c in columns)
+            connection.exec_driver_sql(f"UPDATE dw.regime_ours SET {assignments}")
+    finally:
+        engine.dispose()
+    return {"stage": "classify_regimes", "status": "passed"}
+
+
+def spark_analyses(raw_dir: Path, output_dir: Path) -> dict:
+    from marketsim_m2 import warehouse
+    from marketsim_m2.spark import run
+
+    if run.main([]):
+        raise ContractHalt("M2's Spark analyses failed")
+    engine = warehouse.engine()
+    try:
+        with engine.begin() as connection:
+            # Spark's unordered floating-point averages drift at ~1e-16; persist these summaries at 12 decimals.
+            connection.exec_driver_sql("UPDATE analytics.sector_correlation "
+                "SET mean_correlation = round(mean_correlation::numeric, 12)::double precision")
+            connection.exec_driver_sql("UPDATE analytics.certification_scorecard "
+                "SET value = round(value::numeric, 12)::double precision WHERE stylized_fact = 'crisis_correlation'")
+            connection.exec_driver_sql("UPDATE analytics.intraday_profile SET "
+                "company_mean_abs_return = round(company_mean_abs_return::numeric, 14)::double precision, "
+                "index_mean_abs_return = round(index_mean_abs_return::numeric, 14)::double precision")
+            for statement in run.CERTIFICATION:
+                connection.exec_driver_sql(statement)
+    finally:
+        engine.dispose()
+    return {"stage": "spark_analyses", "status": "passed", "analyses": len(run.catalogue())}
+
+
+def metrics(raw_dir: Path, output_dir: Path) -> dict:
+    import pandas as pd
+    from marketsim_m2 import metrics as existing, warehouse, workflow
+
+    rule = config.M2_DIR / "marketsim_m2/regime.py"
+    if not workflow.check_saved_score(REFERENCE_OUTPUT, raw_dir, rule):
+        raise ContractHalt("M2's saved one-time regime score is missing")
+    record = json.loads((REFERENCE_OUTPUT / "regime_score_record.json").read_text())
+    if catalog.sha256(output_dir / "regime_ours.csv") != record["our_labels_sha256"]:
+        raise ContractHalt("Recomputed regimes differ from M2's scored labels; refusing to rescore")
+    # Copy the same evidence on every attempt, including after an interrupted copy.
+    for name in ("regime_score.csv", "regime_confusion.csv", "regime_score_record.json"):
+        shutil.copyfile(REFERENCE_OUTPUT / name, output_dir / name)
+    if existing.main([]):
+        raise ContractHalt("M2's metrics comparison failed")
+    engine = warehouse.engine()
+    try:
+        with engine.begin() as connection:
+            # Metric 11 repeats Spark's unordered correlation average; retain M1's exact metrics 1–4.
+            connection.exec_driver_sql("UPDATE analytics.required_metrics "
+                "SET value = round(value::numeric, 12)::double precision WHERE number = 11")
+            table = pd.read_sql("SELECT * FROM analytics.required_metrics "
+                                "ORDER BY number, metric, run_id, subject", connection)
+        table.to_csv(output_dir / "required_metrics.csv", index=False, float_format="%.17g", lineterminator="\n")
+    finally:
+        engine.dispose()
+    return {"stage": "metrics", "status": "passed", "regime_score": "reused M2's one-time evaluation"}
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     stages = {"ingest": ingest, "validate": validate, "clean_integrate": clean_integrate,
-              "warehouse_load": warehouse_load}
+              "warehouse_load": warehouse_load, "stream_replay": stream_replay,
+              "stream_consume": stream_consume, "prepare_analysis": prepare_analysis,
+              "classify_regimes": classify_regimes, "spark_analyses": spark_analyses, "metrics": metrics}
     parser.add_argument("stage", choices=stages)
     parser.add_argument("--raw-dir", type=Path, default=config.RAW_DIR)
     # Avoid defaulting to the submitted M2/output if this Docker runner is invoked on the host.

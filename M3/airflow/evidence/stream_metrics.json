@@ -1,0 +1,631 @@
+{
+  "verified_on": "2026-12-07",
+  "dag_id": "marketsim_pipeline",
+  "final_run": {
+    "run_id": "stream_metrics_review_5",
+    "state": "success",
+    "started_at": "2026-12-07T20:48:28.637282+00:00",
+    "finished_at": "2026-12-07T20:48:41.455839+00:00",
+    "tasks": [
+      {
+        "task_id": "ingest",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "validate",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "clean_integrate",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "warehouse_load",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "stream_analytics.create_topics",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "stream_analytics.replay",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "stream_analytics.consume",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "stream_analytics.prepare_analysis",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "stream_analytics.classify_regimes",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "stream_analytics.spark_analyses",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "metrics",
+        "state": "success",
+        "try_number": 1
+      },
+      {
+        "task_id": "metrics",
+        "state": "success",
+        "try_number": 2
+      }
+    ]
+  },
+  "note": "The original full run succeeded on all 11 first attempts. Metrics was intentionally cleared and run again, producing a second successful attempt; it was not a failure retry.",
+  "tests": {
+    "focused_m3": {
+      "passed": 17,
+      "log": "stream_stage_tests.txt"
+    },
+    "existing_m2_analyses_and_metrics": {
+      "passed": 24,
+      "skipped": 0,
+      "log": "stream_m2_tests.txt"
+    }
+  },
+  "full_dag_warehouse_repeat": {
+    "baseline": "stream_metrics_stable_baseline.json",
+    "tables": 17,
+    "compared_fields": [
+      "row_count",
+      "checksum"
+    ],
+    "identical": true
+  },
+  "metrics_repeat": {
+    "tables_compared": 28,
+    "all_counts_and_checksums_identical": true,
+    "rows": 388,
+    "before_rows_sha256": "544d64d532bd3b0c4bddd601392e6a125fd45e190af201cd7b3bfdf3d86a1c01",
+    "after_rows_sha256": "544d64d532bd3b0c4bddd601392e6a125fd45e190af201cd7b3bfdf3d86a1c01",
+    "canonical_rows_identical": true
+  },
+  "outputs": {
+    "replay": {
+      "topic": "marketsim.bars",
+      "source_records": 1814,
+      "data_messages": 1813,
+      "end_markers": 3,
+      "delivered": 1816,
+      "by_partition": [
+        782,
+        481,
+        553
+      ],
+      "rate": 100,
+      "status": "passed",
+      "end_offsets": {
+        "0": 3128,
+        "1": 1924,
+        "2": 2212
+      }
+    },
+    "consume": {
+      "status": "passed",
+      "modes": {
+        "marketsim-t13": {
+          "sessions_consumed": [
+            {
+              "received": 1813,
+              "accepted": 1671,
+              "rejected": 142,
+              "offsets_committed": {
+                "0": 3128,
+                "1": 1924,
+                "2": 2212
+              }
+            }
+          ],
+          "committed_offsets": {
+            "0": 3128,
+            "1": 1924,
+            "2": 2212
+          }
+        },
+        "marketsim-t15": {
+          "sessions_consumed": [
+            {
+              "received": 1813,
+              "accepted": 1671,
+              "rejected": 142,
+              "offsets_committed": {
+                "0": 3128,
+                "1": 1924,
+                "2": 2212
+              },
+              "late_beyond_watermark": 0,
+              "windows": 360
+            }
+          ],
+          "committed_offsets": {
+            "0": 3128,
+            "1": 1924,
+            "2": 2212
+          }
+        }
+      },
+      "baseline": {
+        "accepted": 1671,
+        "rejected": 142,
+        "late_accepted": 0
+      }
+    }
+  },
+  "final_snapshots": {
+    "warehouse": {
+      "data_quality_metrics": [
+        34,
+        "-60353149740385056377"
+      ],
+      "dim_date": [
+        129,
+        "58252083044724539931"
+      ],
+      "dim_run": [
+        3,
+        "-2223527875258018907"
+      ],
+      "dim_symbol": [
+        31,
+        "17593002613725447031"
+      ],
+      "dim_time": [
+        390,
+        "-19333364475672471102"
+      ],
+      "fact_bar_1m": [
+        4242126,
+        "8855702226554290724882"
+      ],
+      "fact_bar_daily": [
+        10926,
+        "-743463694393854985702"
+      ],
+      "fact_event": [
+        59,
+        "21145082429531908072"
+      ],
+      "fact_rejected_record": [
+        35865,
+        "664541082131563779425"
+      ],
+      "fact_vendor_daily": [
+        10831,
+        "-578994643651743538648"
+      ],
+      "regime_ours": [
+        369,
+        "-154091124506197880803"
+      ],
+      "run_certification": [
+        15,
+        "-26388810232910082180"
+      ],
+      "run_daily_market": [
+        369,
+        "-15363052876690100726"
+      ],
+      "source_file_catalog": [
+        9,
+        "22684089023696989279"
+      ],
+      "symbol_daily_stats": [
+        10926,
+        "226846488571730484428"
+      ],
+      "symbol_history": [
+        3,
+        "6445318811544944389"
+      ],
+      "symbol_version": [
+        34,
+        "5920861798399847006"
+      ]
+    },
+    "analytics": {
+      "daily_ohlcv": [
+        10926,
+        "495320506534534540703"
+      ],
+      "volatility_by_regime": [
+        368,
+        "127409683944345987911"
+      ],
+      "rolling_correlation": [
+        144480,
+        "-2494081185642873003953"
+      ],
+      "intraday_profile": [
+        1170,
+        "-165463421388506586586"
+      ],
+      "volatility_memory": [
+        279,
+        "72370555767583475545"
+      ],
+      "most_volatile_stocks": [
+        15,
+        "19268522636459108546"
+      ],
+      "index_drops": [
+        15,
+        "2542778980454158825"
+      ],
+      "sector_correlation": [
+        27,
+        "4003281366665539692"
+      ],
+      "completeness_and_rejects": [
+        95,
+        "-105321676750083971515"
+      ],
+      "certification_scorecard": [
+        15,
+        "-17487587992408696433"
+      ],
+      "required_metrics": [
+        388,
+        "-63452229377630253664"
+      ]
+    },
+    "score_valid": true,
+    "metrics_rows_sha256": "544d64d532bd3b0c4bddd601392e6a125fd45e190af201cd7b3bfdf3d86a1c01"
+  },
+  "precision_policy": {
+    "classification_features_and_probabilities_decimals": 12,
+    "sector_mean_correlation_decimals": 12,
+    "crisis_scorecard_value_decimals": 12,
+    "intraday_mean_absolute_returns_decimals": 14,
+    "metric_11_correlation_values_decimals": 12,
+    "metrics_1_to_4": "exact M1 values; not rounded"
+  },
+  "resource_verification": {
+    "docker_allocation_gb": 10,
+    "user_applied_change": true,
+    "final_dag_memory_kills": 0,
+    "warm_original_cleaning": "passed with all M1 comparisons; no batching or Spark heap/worker overrides retained",
+    "log": "stream_warm_cleaning.txt",
+    "earlier_8gb_failure_log": "stream_memory_failure.txt"
+  },
+  "earlier_trials": {
+    "first_complete_run": {
+      "run_id": "stream_metrics_review_1",
+      "state": "success",
+      "started_at": "2026-12-07T19:50:46.247519+00:00",
+      "finished_at": "2026-12-07T19:55:36.311801+00:00",
+      "tasks": [
+        {
+          "task_id": "ingest",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:50:46.441977+00:00",
+          "finished_at": "2026-12-07T19:50:49.114621+00:00"
+        },
+        {
+          "task_id": "validate",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:50:49.584335+00:00",
+          "finished_at": "2026-12-07T19:51:08.158942+00:00"
+        },
+        {
+          "task_id": "clean_integrate",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:51:08.537551+00:00",
+          "finished_at": "2026-12-07T19:52:03.191684+00:00"
+        },
+        {
+          "task_id": "warehouse_load",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:52:04.086174+00:00",
+          "finished_at": "2026-12-07T19:53:37.423054+00:00"
+        },
+        {
+          "task_id": "stream_analytics.create_topics",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:53:38.211251+00:00",
+          "finished_at": "2026-12-07T19:53:38.527484+00:00"
+        },
+        {
+          "task_id": "stream_analytics.replay",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:53:39.339107+00:00",
+          "finished_at": "2026-12-07T19:54:00.346363+00:00"
+        },
+        {
+          "task_id": "stream_analytics.consume",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:54:00.533171+00:00",
+          "finished_at": "2026-12-07T19:54:38.77715+00:00"
+        },
+        {
+          "task_id": "stream_analytics.prepare_analysis",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:54:39.754846+00:00",
+          "finished_at": "2026-12-07T19:54:53.892799+00:00"
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:54:54.879541+00:00",
+          "finished_at": "2026-12-07T19:55:07.173768+00:00"
+        },
+        {
+          "task_id": "stream_analytics.spark_analyses",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:55:07.466352+00:00",
+          "finished_at": "2026-12-07T19:55:23.490734+00:00"
+        },
+        {
+          "task_id": "metrics",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:55:24.098037+00:00",
+          "finished_at": "2026-12-07T19:55:35.849129+00:00"
+        }
+      ]
+    },
+    "second_complete_run": {
+      "run_id": "stream_metrics_review_2",
+      "state": "success",
+      "started_at": "2026-12-07T19:56:37.74044+00:00",
+      "finished_at": "2026-12-07T20:01:31.542209+00:00",
+      "tasks": [
+        {
+          "task_id": "ingest",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:56:37.795702+00:00",
+          "finished_at": "2026-12-07T19:56:38.310534+00:00"
+        },
+        {
+          "task_id": "validate",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:56:38.907375+00:00",
+          "finished_at": "2026-12-07T19:56:57.521048+00:00"
+        },
+        {
+          "task_id": "clean_integrate",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:56:57.878446+00:00",
+          "finished_at": "2026-12-07T19:57:51.766941+00:00"
+        },
+        {
+          "task_id": "warehouse_load",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:57:52.409777+00:00",
+          "finished_at": "2026-12-07T19:59:38.832913+00:00"
+        },
+        {
+          "task_id": "stream_analytics.create_topics",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:59:39.777109+00:00",
+          "finished_at": "2026-12-07T19:59:40.18882+00:00"
+        },
+        {
+          "task_id": "stream_analytics.replay",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T19:59:40.882558+00:00",
+          "finished_at": "2026-12-07T20:00:02.14939+00:00"
+        },
+        {
+          "task_id": "stream_analytics.consume",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T20:00:02.403865+00:00",
+          "finished_at": "2026-12-07T20:00:39.32902+00:00"
+        },
+        {
+          "task_id": "stream_analytics.prepare_analysis",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T20:00:40.206352+00:00",
+          "finished_at": "2026-12-07T20:00:53.073053+00:00"
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T20:00:53.835536+00:00",
+          "finished_at": "2026-12-07T20:01:01.487343+00:00"
+        },
+        {
+          "task_id": "stream_analytics.spark_analyses",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T20:01:01.596756+00:00",
+          "finished_at": "2026-12-07T20:01:19.592193+00:00"
+        },
+        {
+          "task_id": "metrics",
+          "state": "success",
+          "try_number": 1,
+          "started_at": "2026-12-07T20:01:20.518507+00:00",
+          "finished_at": "2026-12-07T20:01:31.48927+00:00"
+        }
+      ]
+    },
+    "memory_failed_run": {
+      "run_id": "stream_metrics_review_3",
+      "state": "failed",
+      "started_at": "2026-12-07T20:04:56.783733+00:00",
+      "finished_at": "2026-12-07T20:07:16.893695+00:00",
+      "tasks": [
+        {
+          "task_id": "ingest",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "validate",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "clean_integrate",
+          "state": "failed",
+          "try_number": 1
+        },
+        {
+          "task_id": "clean_integrate",
+          "state": "failed",
+          "try_number": 2
+        },
+        {
+          "task_id": "clean_integrate",
+          "state": "failed",
+          "try_number": 3
+        },
+        {
+          "task_id": "warehouse_load",
+          "state": "upstream_failed",
+          "try_number": 0
+        },
+        {
+          "task_id": "stream_analytics.create_topics",
+          "state": "upstream_failed",
+          "try_number": 0
+        },
+        {
+          "task_id": "stream_analytics.replay",
+          "state": "upstream_failed",
+          "try_number": 0
+        },
+        {
+          "task_id": "stream_analytics.consume",
+          "state": "upstream_failed",
+          "try_number": 0
+        },
+        {
+          "task_id": "stream_analytics.prepare_analysis",
+          "state": "upstream_failed",
+          "try_number": 0
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "state": "upstream_failed",
+          "try_number": 0
+        },
+        {
+          "task_id": "stream_analytics.spark_analyses",
+          "state": "upstream_failed",
+          "try_number": 0
+        },
+        {
+          "task_id": "metrics",
+          "state": "upstream_failed",
+          "try_number": 0
+        }
+      ]
+    },
+    "smaller_heap_trial": {
+      "run_id": "stream_metrics_review_4",
+      "state": "success",
+      "started_at": "2026-12-07T20:09:17.456255+00:00",
+      "finished_at": "2026-12-07T20:16:50.203001+00:00",
+      "tasks": [
+        {
+          "task_id": "ingest",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "validate",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "clean_integrate",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "warehouse_load",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "stream_analytics.create_topics",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "stream_analytics.replay",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "stream_analytics.consume",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "stream_analytics.prepare_analysis",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "state": "failed",
+          "try_number": 1
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "state": "failed",
+          "try_number": 2
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "state": "success",
+          "try_number": 3
+        },
+        {
+          "task_id": "stream_analytics.spark_analyses",
+          "state": "success",
+          "try_number": 1
+        },
+        {
+          "task_id": "metrics",
+          "state": "success",
+          "try_number": 1
+        }
+      ]
+    }
+  },
+  "scope_remaining": [
+    "dashboard_prep",
+    "checks"
+  ],
+  "services": "airflow-api running healthy\nairflow-dag-processor running healthy\nairflow-db running healthy\nairflow-scheduler running healthy\nkafka running healthy\npostgres running healthy\nspark running healthy\nlow 0\nhigh 0\nmax 0\noom 0\noom_kill 0\noom_group_kill 0\n"
+}

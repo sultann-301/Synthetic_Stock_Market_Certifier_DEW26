@@ -1,0 +1,204 @@
+test_bad_record_is_quarantined_with_original_payload_and_position (test_stages.TestStages.test_bad_record_is_quarantined_with_original_payload_and_position) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          2              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 2 checked, 1 passed, 1 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+ok
+test_broken_reference_file_stops_validation_without_publishing (test_stages.TestStages.test_broken_reference_file_stops_validation_without_publishing) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+ok
+test_changed_input_after_ingest_invalidates_previous_success (test_stages.TestStages.test_changed_input_after_ingest_invalidates_previous_success) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+ok
+test_cleaning_requires_a_complete_unchanged_validation (test_stages.TestStages.test_cleaning_requires_a_complete_unchanged_validation) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+          source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+ok
+test_cli_failure_has_a_nonzero_exit_for_airflow (test_stages.TestStages.test_cli_failure_has_a_nonzero_exit_for_airflow) ... ok
+test_failed_publication_never_leaves_a_success_marker (test_stages.TestStages.test_failed_publication_never_leaves_a_success_marker) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+ok
+test_missing_bar_column_stops_validation_without_publishing (test_stages.TestStages.test_missing_bar_column_stops_validation_without_publishing) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+ok
+test_missing_fingerprint_is_not_silently_accepted (test_stages.TestStages.test_missing_fingerprint_is_not_silently_accepted) ... ok
+test_missing_or_changed_inputs_fail_ingest (test_stages.TestStages.test_missing_or_changed_inputs_fail_ingest) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+ok
+test_persisted_handoff_and_rerun_are_identical (test_stages.TestStages.test_persisted_handoff_and_rerun_are_identical) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+          source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+ok
+test_record_count_mismatch_stops_publication (test_stages.TestStages.test_record_count_mismatch_stops_publication) ...           source_file  format  row_count  matches_delivery
+          symbols.csv     csv         31              True
+   symbol_history.csv     csv          3              True
+exchange_calendar.csv     csv        129              True
+        sim_runs.json    json          4              True
+      bars_1m.parquet parquet          3              True
+     vendor_daily.csv     csv          1              True
+          events.json    json         62              True
+     stream_bars.json    json       1814              True
+    regime_labels.csv     csv        369              True
+validate: exchange_calendar.csv: 129 checked, 129 passed, 0 quarantined
+validate: symbols.csv: 31 checked, 31 passed, 0 quarantined
+validate: symbol_history.csv: 3 checked, 3 passed, 0 quarantined
+validate: sim_runs.json: 4 checked, 4 passed, 0 quarantined
+validate: events.json: 62 checked, 62 passed, 0 quarantined
+validate: vendor_daily.csv: 1 checked, 1 passed, 0 quarantined
+validate: bars_1m.parquet: 3 checked, 3 passed, 0 quarantined
+ok
+test_validate_requires_ingest (test_stages.TestStages.test_validate_requires_ingest) ... ok
+test_warehouse_readback_releases_full_input_and_reads_one_run_at_a_time (test_stages.TestStages.test_warehouse_readback_releases_full_input_and_reads_one_run_at_a_time) ... ok
+test_changed_predictions_stop_before_copy_or_calculation (test_stream_metrics.TestScoreReuse.test_changed_predictions_stop_before_copy_or_calculation) ... ok
+test_reuses_original_score_and_recovers_an_interrupted_copy (test_stream_metrics.TestScoreReuse.test_reuses_original_score_and_recovers_an_interrupted_copy) ... ok
+test_consumer_retry_accepts_already_committed_replay (test_stream_metrics.TestStreamHandoff.test_consumer_retry_accepts_already_committed_replay) ... {"group": "marketsim-t13", "status": "no new replay"}
+{"group": "marketsim-t15", "status": "no new replay"}
+ok
+test_idle_consumer_cannot_pass_before_this_replays_end (test_stream_metrics.TestStreamHandoff.test_idle_consumer_cannot_pass_before_this_replays_end) ... {"group": "marketsim-t13", "status": "no new replay"}
+ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 1.130s
+
+OK

@@ -1,10 +1,11 @@
 """The M3 market pipeline, built one reviewable stage at a time."""
 from datetime import datetime, timedelta, timezone
 
-from airflow.sdk import DAG, Param
+from airflow.sdk import DAG, Param, TaskGroup
 from airflow.providers.standard.operators.bash import BashOperator
 
 RUNNER = "exec /opt/marketsim/bin/python -u /work/M3/airflow/run_stage.py"
+PYTHON = "exec /opt/marketsim/bin/python -u -m"
 
 with DAG(
     dag_id="marketsim_pipeline",
@@ -27,4 +28,13 @@ with DAG(
              "MARKETSIM_TRY_NUMBER": "{{ ti.try_number }}", "MARKETSIM_RUN_ID": "{{ run_id }}"},
         append_env=True,
     )
-    ingest >> validate >> clean_integrate >> warehouse_load
+    with TaskGroup("stream_analytics", tooltip="Replay market updates, consume them, and run M2 analyses") as stream_analytics:
+        create_topics = BashOperator(task_id="create_topics", bash_command=f"{PYTHON} marketsim_m2.stream.topics", cwd="/work/M2")
+        replay = BashOperator(task_id="replay", bash_command=f"{RUNNER} stream_replay", cwd="/work/M2")
+        consume = BashOperator(task_id="consume", bash_command=f"{RUNNER} stream_consume", cwd="/work/M2")
+        prepare = BashOperator(task_id="prepare_analysis", bash_command=f"{RUNNER} prepare_analysis", cwd="/work/M2")
+        regimes = BashOperator(task_id="classify_regimes", bash_command=f"{RUNNER} classify_regimes", cwd="/work/M2")
+        analyses = BashOperator(task_id="spark_analyses", bash_command=f"{RUNNER} spark_analyses", cwd="/work/M2")
+        create_topics >> replay >> consume >> prepare >> regimes >> analyses
+    metrics = BashOperator(task_id="metrics", bash_command=f"{RUNNER} metrics", cwd="/work/M2")
+    ingest >> validate >> clean_integrate >> warehouse_load >> stream_analytics >> metrics

@@ -3,7 +3,7 @@
 The first checkpoint is implemented: the M3 Docker stack and the manually triggered
 `marketsim_readiness` DAG. The pipeline's Python environment and shared storage are
 also verified. The `marketsim_pipeline` DAG now connects
-`ingest -> validate -> clean_integrate -> warehouse_load`.
+`ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics`.
 
 ## Run the first checkpoint
 
@@ -13,6 +13,12 @@ With Docker Desktop running, from `M3/`:
 docker compose up -d --build
 docker compose ps -a
 ```
+
+On the local 16 GB Mac, Docker's allocation was increased from 8 GB to 10 GB for
+the expanded stack. At 8 GB, repeated full runs could exhaust memory in the existing
+pandas cleaning stage after Spark warmed up, especially with another project's
+container running. Set this in Docker Desktop's Resources settings; changing the
+allocation restarts Docker. M3 continues to inherit M2's original Spark settings.
 
 Use Docker Compose 2.24 or newer (the configuration uses `!reset` to remove inherited
 host ports). The first run builds the M3 Airflow image and the M2 Spark image.
@@ -94,6 +100,7 @@ read-only source mounts; changing dependencies requires rebuilding the image.
 |---|---|---|
 | `M1/` | `/work/M1` | Read-only code, raw inputs and reference outputs |
 | `M2/` | `/work/M2` | Read-only code and reference files |
+| `M2/output/` | `/work/M2_reference_output` | Read-only original evaluation evidence |
 | `M3/airflow/` | `/work/M3/airflow` | Read-only M3 orchestration code |
 | `marketsim_m3_pipeline_data` | `/work/M2/data` | Writable generated intermediate files |
 | `marketsim_m3_pipeline_output` | `/work/M2/output` | Writable generated reports and results |
@@ -128,10 +135,10 @@ and [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
 
 ## Ingest and validate
 
-The manually triggered `marketsim_pipeline` DAG currently has four tasks:
+The manually triggered `marketsim_pipeline` DAG currently runs through metrics:
 
 ```text
-ingest -> validate -> clean_integrate -> warehouse_load
+ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics
 ```
 
 `ingest` reuses M2's catalogue functions to check all nine required input files
@@ -195,6 +202,9 @@ docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow
 docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/tests -v
 ```
 
+Run pipeline tests in this container environment. The dashboard/MCP `.venv` does
+not contain every pipeline-only package, such as Pandera.
+
 For ingest/validate fixtures, the runner accepts `--raw-dir` and `--output-dir`. The tests
 use small temporary copies of the supplied inputs and cover reruns, failure exit
 codes, bad records, broken schemas, changed inputs, count mismatches and interrupted
@@ -208,7 +218,7 @@ Operator reference: [Airflow BashOperator](https://airflow.apache.org/docs/apach
 then restores M2's per-file validation results, including quarantined source positions.
 It calls the existing `pipeline.stage_flatten` and `pipeline.stage_curate` functions.
 All cleaning rules, schema checks and comparisons against M1 come from those existing
-functions; the new adapter does not implement financial or cleaning rules.
+functions; the adapter does not implement financial or cleaning rules.
 
 The functions write flattened tables to `/work/M2/data/flattened/pack/` and cleaned
 tables to `/work/M2/data/curated/pack/` in M3's `pipeline_data` volume. These include
@@ -264,6 +274,71 @@ Run this separately from active pipeline runs. It performs real loads against M3
 warehouse and compares every warehouse table's row count and checksum. The final
 `checks` DAG task will reuse this test when the remaining stages are connected.
 
+## Stream, analyse and compute metrics
+
+`stream_analytics` is an expandable Airflow TaskGroup with six sequential tasks:
+
+```text
+create_topics -> replay -> consume -> prepare_analysis -> classify_regimes -> spark_analyses
+```
+
+Their full task IDs begin with `stream_analytics.`. Topic creation reuses M2's
+create-if-missing logic and preserves existing Kafka data. Replay calls M2's
+producer at its existing 100-message/second rate and waits for confirmed delivery
+of the data and all three partition end markers. `stream_replay.json` records
+the delivery counts and the partition end offsets after replay.
+
+The consumer task uses M2's baseline consumer, then its existing optional watermark
+consumer. Each drains complete replays through EOS. Baseline accepted and rejected
+records go to the warehouse; the optional 60-second cutoff and five-minute summaries
+remain in M2's separate `stream` schema. Consumers retain their existing groups,
+transactional publication and recovery journal. The adapter checks that both groups
+committed through this replay's end offsets. A retry can therefore recognize work
+already committed by a previous attempt. `stream_consume.json` records the consumed
+sessions, committed offsets and baseline accepted, rejected and late-accepted counts.
+Run this DAG and its CLI stages sequentially; do not start another producer against
+the same topics while it is active.
+
+`prepare_analysis` reuses M2's aggregate stage and `storage.write_lake`. The summaries
+use the batch slice, preserving M1 comparisons even after stream rows are loaded.
+The Parquet lake contains the cleaned batch bars; Spark reads it through the shared
+data volume. M2 checks its fingerprint against the cleaned table before swapping it
+into place. `classify_regimes` calls the existing classifier, which labels 369 batch
+run-days calm, normal or stressed. Those labels are stored before the ten existing
+Spark analyses run. Analyses replace their named `analytics` tables using M2's
+runner. Its unordered floating-point averages showed roughly 1e-16 drift between
+replays. M3 persists the classification's numeric features/probabilities, sector
+mean correlations and the scorecard's crisis-correlation value to twelve decimal
+places. Intraday mean absolute returns use fourteen decimal places because their
+values are much smaller. These adjustments affect stored precision only; M2's
+calculations, labels, scored CSV and verdicts are unchanged. The existing independent
+comparisons still apply. M3 reuses M2's certification copy statements after normalizing
+the saved summaries, keeping the warehouse scorecard consistent with its source.
+
+The following `metrics` task calls M2's existing twelve-metric calculation. Before
+that, it verifies M2's original one-time evaluation fingerprints and requires the
+regenerated `regime_ours.csv` to match the scored predictions exactly. It copies
+the original score, confusion table and score record into M3's output volume, keeping
+the original scoring timestamp. It never calls the scorer. Missing or changed
+evidence stops the task. Repeating the copy also recovers an interrupted earlier copy.
+Metrics are saved to `analytics.required_metrics` and `required_metrics.csv`, with
+the existing M1 comparison in `required_metrics_vs_m1.csv`. Metric 11's correlation
+values are persisted to twelve decimal places, matching the correlation-summary
+policy above; the CSV is then exported from the saved table. Metrics 1–4 retain
+their exact M1 values. The original one-time evaluation files are copied unchanged.
+
+No dependencies or M1/M2 source changes were needed. The extra read-only mount at
+`/work/M2_reference_output` makes the original score accessible while `/work/M2/output`
+continues to hold M3's generated files. Apply the Compose change with
+`docker compose up -d` before triggering the expanded DAG.
+
+An end-to-end run checks that tasks work together: file paths, schemas, consumer
+progress and ordering can fail even when each task passed separately. It uses the
+same calculations and checks already present. Dashboard preparation and the final
+checks task will be added separately; this checkpoint ends at metrics.
+
+TaskGroup reference: [Airflow Task SDK](https://airflow.apache.org/docs/task-sdk/stable/api.html#airflow.sdk.TaskGroup).
+
 ## Implementation order
 
 1. **Done:** add the M3 Docker Compose setup with Airflow, its metadata database, and the
@@ -271,15 +346,13 @@ warehouse and compares every warehouse table's row count and checksum. The final
    task-history database separate from the market warehouse.
 2. **Done:** start Airflow and run the readiness DAG to check service connections and
    task execution before running the full dataset.
-3. **Ingest, validate, clean/integrate and warehouse loading implemented:** individual stages reuse M1/M2 functions and
+3. **Implemented through metrics:** individual stages reuse M1/M2 functions and
    exchange saved files rather than the M2 runner's in-memory state dictionary.
-   Streaming and analytics are next. Pass data through files
+   Streaming, analyses and metrics are connected. Pass data through files
    and tables, not XCom.
-4. Connect the full sequence: ingest, validate, clean/integrate, warehouse load,
-   stream/analytics, metrics, dashboard preparation, and checks. Put topic creation,
-   replay through end-of-stream, consumption, and Spark analyses inside the
-   required `stream_analytics` TaskGroup. Run regime classification before analyses
-   that depend on its labels.
+4. Add dashboard preparation and checks after metrics. The `stream_analytics`
+   TaskGroup now contains topic creation, replay through end-of-stream, consumption,
+   analysis preparation, regime classification and Spark analyses in dependency order.
 5. **Warehouse retry verified:** the existing M2 run-twice test passed, and a deliberate
    warehouse-load failure rolled back before a successful automatic retry with the
    same final results. Reuse the test in the final checks task and compare complete
@@ -353,3 +426,38 @@ Review the [normal-load baseline](evidence/warehouse_baseline.json),
 [failed attempt log](evidence/warehouse_retry_attempt_1.txt),
 [successful retry log](evidence/warehouse_retry_attempt_2.txt), and
 [read-back report](evidence/warehouse_checks.csv).
+
+The streaming/analytics/metrics checkpoint passed on 7 December 2026. The complete
+`stream_metrics_review_5` run succeeded through all eleven tasks. Its first execution
+of every task succeeded on attempt 1; after the metric-11 precision adjustment, the
+metrics task was deliberately repeated and also succeeded. This second successful
+attempt is an idempotence check, not recovery from a failed metrics task.
+
+Replay delivered 1,813 updates and three partition end markers. Both consumer modes
+committed through the replay's end offsets. The baseline warehouse holds 1,671 accepted
+stream rows and 142 stream rejects, with no late-accepted rows in this supplied replay.
+The optional watermark branch produced 360 five-minute windows. Classification saved
+369 run-day labels, the ten Spark analyses populated their tables, and the metrics
+table contains 388 rows covering all twelve required metrics. The original one-time
+classification score and its timestamp were reused unchanged.
+
+All 17 warehouse tables have identical row counts and checksums before and after the
+complete DAG rerun. After the final metric-11 precision change, repeating the metrics
+task left all 28 warehouse/analytics table snapshots unchanged, including the canonical
+row fingerprint of all 388 metrics. Seventeen focused M3 tests and 24 existing M2
+analysis/metrics tests passed, with no skips in the latter suite. M1/M2 source files
+and their submitted outputs are unchanged.
+
+At 8 GB, warm full reruns exposed memory kills in the existing cleaning stage. The
+user increased Docker to 10 GB. The final complete run and a separate run of the
+original cleaning stage with Spark fully warm both passed, including all M1 comparisons.
+No memory kills occurred after the restart, and all seven services were healthy.
+The temporary row-batching and smaller Spark heap/worker experiments were removed.
+
+Review the [final task states, snapshots and repeatability evidence](evidence/stream_metrics.json),
+[replay report](evidence/stream_replay.json), [consumer report](evidence/stream_consume.json),
+[required metrics](evidence/required_metrics.csv),
+[M1 metric comparison](evidence/required_metrics_vs_m1.csv),
+[Spark task log](evidence/stream_analyses.txt), [repeated metrics task log](evidence/stream_metrics_task.txt),
+[warm cleaning log](evidence/stream_warm_cleaning.txt),
+[focused tests](evidence/stream_stage_tests.txt), and [existing M2 tests](evidence/stream_m2_tests.txt).

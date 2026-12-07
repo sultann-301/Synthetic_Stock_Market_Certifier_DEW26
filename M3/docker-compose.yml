@@ -26,6 +26,8 @@ x-airflow: &airflow
     - airflow_logs:/opt/airflow/logs
     - ../M1:/work/M1:ro
     - ../M2:/work/M2:ro
+    # Preserve access to M2's one-time evaluation evidence underneath M3's output mount.
+    - ../M2/output:/work/M2_reference_output:ro
     - ./airflow:/work/M3/airflow:ro
     # M2's fixed output paths point to M3-owned storage inside these containers.
     - pipeline_data:/work/M2/data

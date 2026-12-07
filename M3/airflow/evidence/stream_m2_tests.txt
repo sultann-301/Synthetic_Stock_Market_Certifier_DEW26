@@ -1,0 +1,33 @@
+test_a1_equals_m1s_daily_bars (test_analyses_df.TestAnalysesDF.test_a1_equals_m1s_daily_bars)
+Every daily bar equals the one M1 derived in pandas (dw.fact_bar_daily), and every return T10's SQL one. ... ok
+test_a2_realised_and_parkinson_volatility (test_analyses_df.TestAnalysesDF.test_a2_realised_and_parkinson_volatility) ... ok
+test_a3_rolling_correlation_against_pandas (test_analyses_df.TestAnalysesDF.test_a3_rolling_correlation_against_pandas)
+Every pair and day of one run, against pandas' rolling(20).corr on the trading-day calendar. ... ok
+test_a4_intraday_profile_against_duckdb (test_analyses_df.TestAnalysesDF.test_a4_intraday_profile_against_duckdb) ... ok
+test_a5_volatility_memory_against_pandas (test_analyses_df.TestAnalysesDF.test_a5_volatility_memory_against_pandas) ... ok
+test_every_table_has_its_key_and_grain (test_analyses_df.TestAnalysesDF.test_every_table_has_its_key_and_grain) ... ok
+test_every_table_has_its_key_and_grain (test_analyses_sql.TestAnalysesSQL.test_every_table_has_its_key_and_grain) ... ok
+test_run_certification_is_the_scorecard (test_analyses_sql.TestAnalysesSQL.test_run_certification_is_the_scorecard) ... ok
+test_s1_most_volatile_companies (test_analyses_sql.TestAnalysesSQL.test_s1_most_volatile_companies) ... ok
+test_s2_largest_index_drops (test_analyses_sql.TestAnalysesSQL.test_s2_largest_index_drops) ... ok
+test_s3_correlation_by_regime (test_analyses_sql.TestAnalysesSQL.test_s3_correlation_by_regime) ... ok
+test_s4_completeness_and_rejects (test_analyses_sql.TestAnalysesSQL.test_s4_completeness_and_rejects) ... ok
+test_s5_intraday_shape_against_duckdb (test_analyses_sql.TestAnalysesSQL.test_s5_intraday_shape_against_duckdb) ... ok
+test_s5_scorecard_recomputed (test_analyses_sql.TestAnalysesSQL.test_s5_scorecard_recomputed) ... ok
+test_opening_volume_gaps_index_early_close_and_zero_midday (test_metrics.TestIntradayVolumePolicy.test_opening_volume_gaps_index_early_close_and_zero_midday) ... ok
+test_the_rule_is_what_was_scored (test_metrics.TestTheOneLook.test_the_rule_is_what_was_scored) ... ok
+test_the_score (test_metrics.TestTheOneLook.test_the_score) ... ok
+test_the_scorer_refuses_a_second_look (test_metrics.TestTheOneLook.test_the_scorer_refuses_a_second_look) ... ok
+test_postgres_holds_the_same_rows (test_metrics.TestTheTable.test_postgres_holds_the_same_rows) ... ok
+test_all_twelve_with_their_policy (test_metrics.TestTheTwelve.test_all_twelve_with_their_policy) ... ok
+test_consistent_with_the_scorecard (test_metrics.TestTheTwelve.test_consistent_with_the_scorecard)
+Metrics 7 to 11 are the very numbers the certification scorecard (T19) judged. ... ok
+test_intraday_volume_against_independent_duckdb_calculation (test_metrics.TestTheTwelve.test_intraday_volume_against_independent_duckdb_calculation) ... ok
+test_metrics_1_to_4_equal_m1 (test_metrics.TestTheTwelve.test_metrics_1_to_4_equal_m1) ... ok
+test_the_moments_population_and_sample_adjusted (test_metrics.TestTheTwelve.test_the_moments_population_and_sample_adjusted)
+Spark's population moments, and the sample-adjusted ones, against numpy and pandas on M1's daily bars. ... ok
+
+----------------------------------------------------------------------
+Ran 24 tests in 5.733s
+
+OK

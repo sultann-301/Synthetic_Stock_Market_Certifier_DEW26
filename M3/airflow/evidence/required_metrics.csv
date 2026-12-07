@@ -1,0 +1,389 @@
+number,metric,run_id,subject,value,numerator,denominator,n
+1,bar_completeness,ALL,all bars,0.99897521794287369,4240455,4244805,
+1,bar_completeness,RUN-2025A,all bars,0.99900136755398661,1413522,1414935,
+1,bar_completeness,RUN-2025B,all bars,0.99896249651044045,1413467,1414935,
+1,bar_completeness,RUN-2025C,all bars,0.99896178976419414,1413466,1414935,
+2,ohlc_validity_rate,ALL,all bars,0.99970013947490721,4274039,4275321,
+2,ohlc_validity_rate,RUN-2025A,all bars,0.99970092371248709,1430645,1431073,
+2,ohlc_validity_rate,RUN-2025B,all bars,0.99969958735375064,1424279,1424707,
+2,ohlc_validity_rate,RUN-2025C,all bars,0.99969984802163914,1418855,1419281,
+2,ohlc_validity_rate,RUN-TEST,all bars,1,260,260,
+3,reconciliation_missing_at_vendor,ALL,all bars,0.0086948563060589412,95,10926,
+3,reconciliation_missing_at_vendor,RUN-2025A,all bars,0.0082372322899505763,30,3642,
+3,reconciliation_missing_at_vendor,RUN-2025B,all bars,0.010159253157605712,37,3642,
+3,reconciliation_missing_at_vendor,RUN-2025C,all bars,0.0076880834706205383,28,3642,
+3,reconciliation_missing_in_ours,ALL,all bars,0,0,10926,
+3,reconciliation_missing_in_ours,RUN-2025A,all bars,0,0,3642,
+3,reconciliation_missing_in_ours,RUN-2025B,all bars,0,0,3642,
+3,reconciliation_missing_in_ours,RUN-2025C,all bars,0,0,3642,
+3,reconciliation_rate,ALL,all bars,0.67177545932970173,7276,10831,
+3,reconciliation_rate,RUN-2025A,all bars,0.67774086378737541,2448,3612,
+3,reconciliation_rate,RUN-2025B,all bars,0.66990291262135926,2415,3605,
+3,reconciliation_rate,RUN-2025C,all bars,0.66768123962368564,2413,3614,
+3,reconciliation_rate_as_delivered,ALL,all bars,0.63890684147354815,6920,10831,
+3,reconciliation_rate_as_delivered,RUN-2025A,all bars,0.64424141749723141,2327,3612,
+3,reconciliation_rate_as_delivered,RUN-2025B,all bars,0.63689320388349513,2296,3605,
+3,reconciliation_rate_as_delivered,RUN-2025C,all bars,0.63558384061981188,2297,3614,
+4,late_rate,ALL,all bars,0.0049992276772186,21199,4240455,
+4,late_rate,RUN-2025A,all bars,0.0050059355284176685,7076,1413522,
+4,late_rate,RUN-2025B,all bars,0.0049941031520368004,7059,1413467,
+4,late_rate,RUN-2025C,all bars,0.0049976440890689977,7064,1413466,
+4,rejected_rate,ALL,all bars,0.0083532596303939853,35720,4276175,
+4,rejected_rate,RUN-2025A,all bars,0.012460893780591578,17836,1431358,
+4,rejected_rate,RUN-2025B,all bars,0.0080870686200825125,11524,1424991,
+4,rejected_rate,RUN-2025C,all bars,0.0042970879832286771,6100,1419566,
+4,rejected_rate,RUN-TEST,all bars,1,260,260,
+5,realised_volatility,RUN-2025A,ARVT,0.64049294109419763,,,122
+5,realised_volatility,RUN-2025A,ASTR,0.58376902110970452,,,122
+5,realised_volatility,RUN-2025A,BELX,0.46406329199119317,,,122
+5,realised_volatility,RUN-2025A,BRIS,0.58272744898917817,,,122
+5,realised_volatility,RUN-2025A,CELK,0.23675744577871816,,,82
+5,realised_volatility,RUN-2025A,companies (mean),0.51578817124462129,,,30
+5,realised_volatility,RUN-2025A,CORB,0.6129239512672594,,,122
+5,realised_volatility,RUN-2025A,DALN,0.71202581915887442,,,122
+5,realised_volatility,RUN-2025A,DOVV,0.3305405995096064,,,33
+5,realised_volatility,RUN-2025A,ERTL,0.65599822366466898,,,122
+5,realised_volatility,RUN-2025A,FENM,0.39048008614103485,,,122
+5,realised_volatility,RUN-2025A,GALR,0.63927028389929874,,,122
+5,realised_volatility,RUN-2025A,HALS,0.47656830685622525,,,122
+5,realised_volatility,RUN-2025A,INDEX,0.32745774131773497,,,122
+5,realised_volatility,RUN-2025A,ISTK,0.37935921178288173,,,122
+5,realised_volatility,RUN-2025A,JORV,0.4039200879949934,,,122
+5,realised_volatility,RUN-2025A,KELT,0.59472359686150411,,,122
+5,realised_volatility,RUN-2025A,LUMX,0.43024281023882016,,,122
+5,realised_volatility,RUN-2025A,MARB,0.41967355602534845,,,122
+5,realised_volatility,RUN-2025A,NOVN,0.59303976465649999,,,122
+5,realised_volatility,RUN-2025A,ORBL,0.48366787934323668,,,122
+5,realised_volatility,RUN-2025A,ORBX,0.68987838039028426,,,122
+5,realised_volatility,RUN-2025A,PYRM,0.55336508398182815,,,122
+5,realised_volatility,RUN-2025A,ROSS,0.48425412164874437,,,122
+5,realised_volatility,RUN-2025A,SOLK,0.28988528819194748,,,122
+5,realised_volatility,RUN-2025A,TAVV,0.49527268282896247,,,122
+5,realised_volatility,RUN-2025A,UMBT,0.82414049964920699,,,122
+5,realised_volatility,RUN-2025A,VALX,0.312205093733676,,,122
+5,realised_volatility,RUN-2025A,WESB,0.45840320110236071,,,122
+5,realised_volatility,RUN-2025A,XERN,0.31151362088267087,,,122
+5,realised_volatility,RUN-2025A,YARL,0.60495554239707017,,,80
+5,realised_volatility,RUN-2025A,ZENM,0.8195272961686445,,,122
+5,realised_volatility,RUN-2025B,ARVT,0.32684323844853103,,,122
+5,realised_volatility,RUN-2025B,ASTR,0.31623858334104604,,,122
+5,realised_volatility,RUN-2025B,BELX,0.30140717053631327,,,122
+5,realised_volatility,RUN-2025B,BRIS,0.38998214981421619,,,122
+5,realised_volatility,RUN-2025B,CELK,0.21936835243661743,,,82
+5,realised_volatility,RUN-2025B,companies (mean),0.2889594441809174,,,30
+5,realised_volatility,RUN-2025B,CORB,0.26294680676306342,,,122
+5,realised_volatility,RUN-2025B,DALN,0.36665426032922016,,,122
+5,realised_volatility,RUN-2025B,DOVV,0.43492712334842937,,,33
+5,realised_volatility,RUN-2025B,ERTL,0.35383198033193203,,,122
+5,realised_volatility,RUN-2025B,FENM,0.25279904918462281,,,122
+5,realised_volatility,RUN-2025B,GALR,0.28043915375680772,,,122
+5,realised_volatility,RUN-2025B,HALS,0.257275507083286,,,122
+5,realised_volatility,RUN-2025B,INDEX,0.16175556241141878,,,122
+5,realised_volatility,RUN-2025B,ISTK,0.2015190999137185,,,122
+5,realised_volatility,RUN-2025B,JORV,0.24546583954751594,,,122
+5,realised_volatility,RUN-2025B,KELT,0.36950679597119834,,,122
+5,realised_volatility,RUN-2025B,LUMX,0.25851788374406709,,,122
+5,realised_volatility,RUN-2025B,MARB,0.24796176725597835,,,122
+5,realised_volatility,RUN-2025B,NOVN,0.33933692628452267,,,122
+5,realised_volatility,RUN-2025B,ORBL,0.23680787950196514,,,122
+5,realised_volatility,RUN-2025B,ORBX,0.41322751124750284,,,122
+5,realised_volatility,RUN-2025B,PYRM,0.30074293789464579,,,122
+5,realised_volatility,RUN-2025B,ROSS,0.23403298257256622,,,122
+5,realised_volatility,RUN-2025B,SOLK,0.17929227749334994,,,122
+5,realised_volatility,RUN-2025B,TAVV,0.23464995548404774,,,122
+5,realised_volatility,RUN-2025B,UMBT,0.37555818594346629,,,122
+5,realised_volatility,RUN-2025B,VALX,0.19739030204195709,,,122
+5,realised_volatility,RUN-2025B,WESB,0.2533989555397087,,,122
+5,realised_volatility,RUN-2025B,XERN,0.21627331602158928,,,122
+5,realised_volatility,RUN-2025B,YARL,0.21426823225765809,,,80
+5,realised_volatility,RUN-2025B,ZENM,0.38811910133797906,,,122
+5,realised_volatility,RUN-2025C,ARVT,0.90938740845170452,,,122
+5,realised_volatility,RUN-2025C,ASTR,0.79484166604278994,,,122
+5,realised_volatility,RUN-2025C,BELX,0.75452836969151471,,,122
+5,realised_volatility,RUN-2025C,BRIS,1.0541740796620298,,,122
+5,realised_volatility,RUN-2025C,CELK,0.50699982402403898,,,82
+5,realised_volatility,RUN-2025C,companies (mean),0.80404259803728728,,,30
+5,realised_volatility,RUN-2025C,CORB,0.82545453383861145,,,122
+5,realised_volatility,RUN-2025C,DALN,1.0398971656814635,,,122
+5,realised_volatility,RUN-2025C,DOVV,0.82303284169260593,,,33
+5,realised_volatility,RUN-2025C,ERTL,1.0113172304890978,,,122
+5,realised_volatility,RUN-2025C,FENM,0.61186077307840414,,,122
+5,realised_volatility,RUN-2025C,GALR,0.96636909431828411,,,122
+5,realised_volatility,RUN-2025C,HALS,0.68310433761156053,,,122
+5,realised_volatility,RUN-2025C,INDEX,0.51580539639130807,,,122
+5,realised_volatility,RUN-2025C,ISTK,0.6445662165860061,,,122
+5,realised_volatility,RUN-2025C,JORV,0.69780903388206938,,,122
+5,realised_volatility,RUN-2025C,KELT,1.1772177650126567,,,122
+5,realised_volatility,RUN-2025C,LUMX,0.65819002270251215,,,122
+5,realised_volatility,RUN-2025C,MARB,0.74162350944889666,,,122
+5,realised_volatility,RUN-2025C,NOVN,0.93653059620601986,,,122
+5,realised_volatility,RUN-2025C,ORBL,0.76243375164993787,,,122
+5,realised_volatility,RUN-2025C,ORBX,1.0113390877596569,,,122
+5,realised_volatility,RUN-2025C,PYRM,0.90472342218052615,,,122
+5,realised_volatility,RUN-2025C,ROSS,0.79907712247899254,,,122
+5,realised_volatility,RUN-2025C,SOLK,0.50115632946168875,,,122
+5,realised_volatility,RUN-2025C,TAVV,0.66350919249527984,,,122
+5,realised_volatility,RUN-2025C,UMBT,1.0043024639158249,,,122
+5,realised_volatility,RUN-2025C,VALX,0.56378994275256034,,,122
+5,realised_volatility,RUN-2025C,WESB,0.68872779371456017,,,122
+5,realised_volatility,RUN-2025C,XERN,0.51579882715171577,,,122
+5,realised_volatility,RUN-2025C,YARL,0.84473688889624554,,,80
+5,realised_volatility,RUN-2025C,ZENM,1.0247786502413601,,,122
+6,parkinson_to_realised,RUN-2025A,ARVT,0.94708666581517986,,,122
+6,parkinson_to_realised,RUN-2025A,ASTR,1.0060403476665987,,,122
+6,parkinson_to_realised,RUN-2025A,BELX,0.95595297998140505,,,122
+6,parkinson_to_realised,RUN-2025A,BRIS,1.1520767272253187,,,122
+6,parkinson_to_realised,RUN-2025A,CELK,0.8608845521610986,,,82
+6,parkinson_to_realised,RUN-2025A,companies (mean),1.0015388006617523,,,30
+6,parkinson_to_realised,RUN-2025A,CORB,0.95372756319170748,,,122
+6,parkinson_to_realised,RUN-2025A,DALN,0.9649519762309825,,,122
+6,parkinson_to_realised,RUN-2025A,DOVV,1.0427350756034723,,,33
+6,parkinson_to_realised,RUN-2025A,ERTL,0.95240405130900541,,,122
+6,parkinson_to_realised,RUN-2025A,FENM,1.0136589838958991,,,122
+6,parkinson_to_realised,RUN-2025A,GALR,0.97637708974200832,,,122
+6,parkinson_to_realised,RUN-2025A,HALS,0.91950877907704509,,,122
+6,parkinson_to_realised,RUN-2025A,INDEX,1.0322064452012869,,,122
+6,parkinson_to_realised,RUN-2025A,ISTK,1.0253552692689281,,,122
+6,parkinson_to_realised,RUN-2025A,JORV,1.0265672461373514,,,122
+6,parkinson_to_realised,RUN-2025A,KELT,1.1303545371593575,,,122
+6,parkinson_to_realised,RUN-2025A,LUMX,0.9701764092843983,,,122
+6,parkinson_to_realised,RUN-2025A,MARB,1.244288033613596,,,122
+6,parkinson_to_realised,RUN-2025A,NOVN,0.93694987558769849,,,122
+6,parkinson_to_realised,RUN-2025A,ORBL,0.98472216698452619,,,122
+6,parkinson_to_realised,RUN-2025A,ORBX,0.89166180117046223,,,122
+6,parkinson_to_realised,RUN-2025A,PYRM,1.0342467595104279,,,122
+6,parkinson_to_realised,RUN-2025A,ROSS,1.0088275714391897,,,122
+6,parkinson_to_realised,RUN-2025A,SOLK,1.1151713218334836,,,122
+6,parkinson_to_realised,RUN-2025A,TAVV,0.90433657514164234,,,122
+6,parkinson_to_realised,RUN-2025A,UMBT,0.93404816973360871,,,122
+6,parkinson_to_realised,RUN-2025A,VALX,1.1271151260828405,,,122
+6,parkinson_to_realised,RUN-2025A,WESB,0.94506229695601796,,,122
+6,parkinson_to_realised,RUN-2025A,XERN,1.0405872094129709,,,122
+6,parkinson_to_realised,RUN-2025A,YARL,1.1234559857092203,,,80
+6,parkinson_to_realised,RUN-2025A,ZENM,0.85783287292712485,,,122
+6,parkinson_to_realised,RUN-2025B,ARVT,0.94186909609195657,,,122
+6,parkinson_to_realised,RUN-2025B,ASTR,0.95194415894735585,,,122
+6,parkinson_to_realised,RUN-2025B,BELX,0.86655139791422142,,,122
+6,parkinson_to_realised,RUN-2025B,BRIS,0.93236436820302815,,,122
+6,parkinson_to_realised,RUN-2025B,CELK,0.95452939953456006,,,82
+6,parkinson_to_realised,RUN-2025B,companies (mean),0.96787172322556136,,,30
+6,parkinson_to_realised,RUN-2025B,CORB,1.1128896303612359,,,122
+6,parkinson_to_realised,RUN-2025B,DALN,0.96158192754674721,,,122
+6,parkinson_to_realised,RUN-2025B,DOVV,1.1047091295257239,,,33
+6,parkinson_to_realised,RUN-2025B,ERTL,0.98786161306638631,,,122
+6,parkinson_to_realised,RUN-2025B,FENM,0.8264413717585567,,,122
+6,parkinson_to_realised,RUN-2025B,GALR,1.1310090110709188,,,122
+6,parkinson_to_realised,RUN-2025B,HALS,0.94343548431151225,,,122
+6,parkinson_to_realised,RUN-2025B,INDEX,0.98781207220122302,,,122
+6,parkinson_to_realised,RUN-2025B,ISTK,1.0818825624814501,,,122
+6,parkinson_to_realised,RUN-2025B,JORV,0.95209603780246954,,,122
+6,parkinson_to_realised,RUN-2025B,KELT,0.97257665169692975,,,122
+6,parkinson_to_realised,RUN-2025B,LUMX,0.91834501250712952,,,122
+6,parkinson_to_realised,RUN-2025B,MARB,1.0561287188745128,,,122
+6,parkinson_to_realised,RUN-2025B,NOVN,0.96821106997632411,,,122
+6,parkinson_to_realised,RUN-2025B,ORBL,0.99635959184445699,,,122
+6,parkinson_to_realised,RUN-2025B,ORBX,0.80814330174573168,,,122
+6,parkinson_to_realised,RUN-2025B,PYRM,0.99782775902542442,,,122
+6,parkinson_to_realised,RUN-2025B,ROSS,1.0314536033836641,,,122
+6,parkinson_to_realised,RUN-2025B,SOLK,0.91528968451404968,,,122
+6,parkinson_to_realised,RUN-2025B,TAVV,1.0226853839867636,,,122
+6,parkinson_to_realised,RUN-2025B,UMBT,0.95360805641604751,,,122
+6,parkinson_to_realised,RUN-2025B,VALX,0.92026024735058587,,,122
+6,parkinson_to_realised,RUN-2025B,WESB,0.87307006333426929,,,122
+6,parkinson_to_realised,RUN-2025B,XERN,0.869780021226496,,,122
+6,parkinson_to_realised,RUN-2025B,YARL,0.99481753103520598,,,80
+6,parkinson_to_realised,RUN-2025B,ZENM,0.98842981123312545,,,122
+6,parkinson_to_realised,RUN-2025C,ARVT,0.97354765648239894,,,122
+6,parkinson_to_realised,RUN-2025C,ASTR,1.0578972847401764,,,122
+6,parkinson_to_realised,RUN-2025C,BELX,0.88971699253316627,,,122
+6,parkinson_to_realised,RUN-2025C,BRIS,0.97099787261823456,,,122
+6,parkinson_to_realised,RUN-2025C,CELK,1.0186427555632758,,,82
+6,parkinson_to_realised,RUN-2025C,companies (mean),0.98836234579419302,,,30
+6,parkinson_to_realised,RUN-2025C,CORB,1.0745645244015414,,,122
+6,parkinson_to_realised,RUN-2025C,DALN,1.0013493290305193,,,122
+6,parkinson_to_realised,RUN-2025C,DOVV,1.113250085278479,,,33
+6,parkinson_to_realised,RUN-2025C,ERTL,0.97437412685045799,,,122
+6,parkinson_to_realised,RUN-2025C,FENM,1.0010942103281819,,,122
+6,parkinson_to_realised,RUN-2025C,GALR,0.93419963402745165,,,122
+6,parkinson_to_realised,RUN-2025C,HALS,0.98657551070450999,,,122
+6,parkinson_to_realised,RUN-2025C,INDEX,0.99966889890550314,,,122
+6,parkinson_to_realised,RUN-2025C,ISTK,1.0164512279657194,,,122
+6,parkinson_to_realised,RUN-2025C,JORV,1.0010416024583138,,,122
+6,parkinson_to_realised,RUN-2025C,KELT,0.89633609257790436,,,122
+6,parkinson_to_realised,RUN-2025C,LUMX,0.9991586034967479,,,122
+6,parkinson_to_realised,RUN-2025C,MARB,1.0301615362497638,,,122
+6,parkinson_to_realised,RUN-2025C,NOVN,0.97137565135238635,,,122
+6,parkinson_to_realised,RUN-2025C,ORBL,0.95385707312833556,,,122
+6,parkinson_to_realised,RUN-2025C,ORBX,0.95159396593330781,,,122
+6,parkinson_to_realised,RUN-2025C,PYRM,1.0009966170890467,,,122
+6,parkinson_to_realised,RUN-2025C,ROSS,0.98798554740997158,,,122
+6,parkinson_to_realised,RUN-2025C,SOLK,0.97747158895132391,,,122
+6,parkinson_to_realised,RUN-2025C,TAVV,0.9648891151681297,,,122
+6,parkinson_to_realised,RUN-2025C,UMBT,1.0370407623600137,,,122
+6,parkinson_to_realised,RUN-2025C,VALX,1.0205023720226791,,,122
+6,parkinson_to_realised,RUN-2025C,WESB,0.9036354061326648,,,122
+6,parkinson_to_realised,RUN-2025C,XERN,0.99959260079599643,,,122
+6,parkinson_to_realised,RUN-2025C,YARL,0.96147138919651198,,,80
+6,parkinson_to_realised,RUN-2025C,ZENM,0.98109923897857787,,,122
+6,parkinson_volatility,RUN-2025A,ARVT,0.606602324059062,,,122
+6,parkinson_volatility,RUN-2025A,ASTR,0.58729518895419708,,,122
+6,parkinson_volatility,RUN-2025A,BELX,0.443622686878962,,,122
+6,parkinson_volatility,RUN-2025A,BRIS,0.67134673229581121,,,122
+6,parkinson_volatility,RUN-2025A,CELK,0.20382082768001736,,,82
+6,parkinson_volatility,RUN-2025A,companies (mean),0.51227419516680195,,,30
+6,parkinson_volatility,RUN-2025A,CORB,0.58456246646395615,,,122
+6,parkinson_volatility,RUN-2025A,DALN,0.68707072132484004,,,122
+6,parkinson_volatility,RUN-2025A,DOVV,0.34466627701966651,,,33
+6,parkinson_volatility,RUN-2025A,ERTL,0.62477536586974181,,,122
+6,parkinson_volatility,RUN-2025A,FENM,0.39581364734930458,,,122
+6,parkinson_volatility,RUN-2025A,GALR,0.62416885935214472,,,122
+6,parkinson_volatility,RUN-2025A,HALS,0.43820874198418225,,,122
+6,parkinson_volatility,RUN-2025A,INDEX,0.3380039911192218,,,122
+6,parkinson_volatility,RUN-2025A,ISTK,0.38897796674728502,,,122
+6,parkinson_volatility,RUN-2025A,JORV,0.414651132392577,,,122
+6,parkinson_volatility,RUN-2025A,KELT,0.67224851606813385,,,122
+6,parkinson_volatility,RUN-2025A,LUMX,0.41741142475792731,,,122
+6,parkinson_volatility,RUN-2025A,MARB,0.52219478378640616,,,122
+6,parkinson_volatility,RUN-2025A,NOVN,0.55564853371346568,,,122
+6,parkinson_volatility,RUN-2025A,ORBL,0.47627848224768238,,,122
+6,parkinson_volatility,RUN-2025A,ORBX,0.61513819924736213,,,122
+6,parkinson_volatility,RUN-2025A,PYRM,0.57231604493442156,,,122
+6,parkinson_volatility,RUN-2025A,ROSS,0.4885289095023207,,,122
+6,parkinson_volatility,RUN-2025A,SOLK,0.32327176001309438,,,122
+6,parkinson_volatility,RUN-2025A,TAVV,0.44789320175075681,,,122
+6,parkinson_volatility,RUN-2025A,UMBT,0.7697869253006836,,,122
+6,parkinson_volatility,RUN-2025A,VALX,0.35189108358733728,,,122
+6,parkinson_volatility,RUN-2025A,WESB,0.43321958216578843,,,122
+6,parkinson_volatility,RUN-2025A,XERN,0.32415708944842864,,,122
+6,parkinson_volatility,RUN-2025A,YARL,0.67964092519395647,,,80
+6,parkinson_volatility,RUN-2025A,ZENM,0.70301745491454704,,,122
+6,parkinson_volatility,RUN-2025B,ARVT,0.30784354556128574,,,122
+6,parkinson_volatility,RUN-2025B,ASTR,0.30104147224529537,,,122
+6,parkinson_volatility,RUN-2025B,BELX,0.26118480496961238,,,122
+6,parkinson_volatility,RUN-2025B,BRIS,0.36360546072199035,,,122
+6,parkinson_volatility,RUN-2025B,CELK,0.20939354172821018,,,82
+6,parkinson_volatility,RUN-2025B,companies (mean),0.27958028057630219,,,30
+6,parkinson_volatility,RUN-2025B,CORB,0.29263077458321296,,,122
+6,parkinson_volatility,RUN-2025B,DALN,0.35256811039059838,,,122
+6,parkinson_volatility,RUN-2025B,DOVV,0.48046796384137058,,,33
+6,parkinson_volatility,RUN-2025B,ERTL,0.34953703084517623,,,122
+6,parkinson_volatility,RUN-2025B,FENM,0.20892359298739852,,,122
+6,parkinson_volatility,RUN-2025B,GALR,0.31717920995605242,,,122
+6,parkinson_volatility,RUN-2025B,HALS,0.24272284262660984,,,122
+6,parkinson_volatility,RUN-2025B,INDEX,0.15978409729569784,,,122
+6,parkinson_volatility,RUN-2025B,ISTK,0.21802000020360915,,,122
+6,parkinson_volatility,RUN-2025B,JORV,0.23370705324904667,,,122
+6,parkinson_volatility,RUN-2025B,KELT,0.35937368240492867,,,122
+6,parkinson_volatility,RUN-2025B,LUMX,0.23740860918026194,,,122
+6,parkinson_volatility,RUN-2025B,MARB,0.26187954358191651,,,122
+6,parkinson_volatility,RUN-2025B,NOVN,0.32854976848041473,,,122
+6,parkinson_volatility,RUN-2025B,ORBL,0.23594580216612934,,,122
+6,parkinson_volatility,RUN-2025B,ORBX,0.33394704531172842,,,122
+6,parkinson_volatility,RUN-2025B,PYRM,0.30008965176213681,,,122
+6,parkinson_volatility,RUN-2025B,ROSS,0.24139416318509971,,,122
+6,parkinson_volatility,RUN-2025B,SOLK,0.16410437210269371,,,122
+6,parkinson_volatility,RUN-2025B,TAVV,0.23997307982668034,,,122
+6,parkinson_volatility,RUN-2025B,UMBT,0.35813531176868546,,,122
+6,parkinson_volatility,RUN-2025B,VALX,0.18165044818173828,,,122
+6,parkinson_volatility,RUN-2025B,WESB,0.22123504216189116,,,122
+6,parkinson_volatility,RUN-2025B,XERN,0.1881102093999826,,,122
+6,parkinson_volatility,RUN-2025B,YARL,0.2131577937938415,,,80
+6,parkinson_volatility,RUN-2025B,ZENM,0.38362849007146893,,,122
+6,parkinson_volatility,RUN-2025C,ARVT,0.88533198033275906,,,122
+6,parkinson_volatility,RUN-2025C,ASTR,0.84086084030502561,,,122
+6,parkinson_volatility,RUN-2025C,BELX,0.67131671186288755,,,122
+6,parkinson_volatility,RUN-2025C,BRIS,1.0236007887211163,,,122
+6,parkinson_volatility,RUN-2025C,CELK,0.51645169781394296,,,82
+6,parkinson_volatility,RUN-2025C,companies (mean),0.79280705943603169,,,30
+6,parkinson_volatility,RUN-2025C,CORB,0.88700415856938364,,,122
+6,parkinson_volatility,RUN-2025C,DALN,1.0413003291158722,,,122
+6,parkinson_volatility,RUN-2025C,DOVV,0.91624138120128251,,,33
+6,parkinson_volatility,RUN-2025C,ERTL,0.9854013434266381,,,122
+6,parkinson_volatility,RUN-2025C,FENM,0.61253027745571587,,,122
+6,parkinson_volatility,RUN-2025C,GALR,0.90278165424758094,,,122
+6,parkinson_volatility,RUN-2025C,HALS,0.67393401074359138,,,122
+6,parkinson_volatility,RUN-2025C,INDEX,0.51563461266001553,,,122
+6,parkinson_volatility,RUN-2025C,ISTK,0.6551701223540638,,,122
+6,parkinson_volatility,RUN-2025C,JORV,0.69853587348719448,,,122
+6,parkinson_volatility,RUN-2025C,KELT,1.0551827716047384,,,122
+6,parkinson_volatility,RUN-2025C,LUMX,0.65763622391893484,,,122
+6,parkinson_volatility,RUN-2025C,MARB,0.76399201381281656,,,122
+6,parkinson_volatility,RUN-2025C,NOVN,0.90972301790106125,,,122
+6,parkinson_volatility,RUN-2025C,ORBL,0.72725282680306602,,,122
+6,parkinson_volatility,RUN-2025C,ORBX,0.96238417342458549,,,122
+6,parkinson_volatility,RUN-2025C,PYRM,0.90562508500393213,,,122
+6,parkinson_volatility,RUN-2025C,ROSS,0.78947664827519237,,,122
+6,parkinson_volatility,RUN-2025C,SOLK,0.48986607367193008,,,122
+6,parkinson_volatility,RUN-2025C,TAVV,0.64021279765269079,,,122
+6,parkinson_volatility,RUN-2025C,UMBT,1.0415025928193073,,,122
+6,parkinson_volatility,RUN-2025C,VALX,0.57534897390151829,,,122
+6,parkinson_volatility,RUN-2025C,WESB,0.62235881958811079,,,122
+6,parkinson_volatility,RUN-2025C,XERN,0.51558869112010819,,,122
+6,parkinson_volatility,RUN-2025C,YARL,0.81219035007261275,,,80
+6,parkinson_volatility,RUN-2025C,ZENM,1.0054095538732926,,,122
+7,excess_kurtosis,RUN-2025A,"index (sample-adjusted, as pandas kurt)",5.9442388405277446,,,122
+7,excess_kurtosis,RUN-2025A,"index (Spark kurtosis, population)",5.6546214232840288,,,122
+7,excess_kurtosis,RUN-2025B,"index (sample-adjusted, as pandas kurt)",4.9016478835487414,,,122
+7,excess_kurtosis,RUN-2025B,"index (Spark kurtosis, population)",4.6542721075775066,,,122
+7,excess_kurtosis,RUN-2025C,"index (sample-adjusted, as pandas kurt)",0.92933025272632108,,,122
+7,excess_kurtosis,RUN-2025C,"index (Spark kurtosis, population)",0.84289699717341016,,,122
+7,skewness,RUN-2025A,"index (sample-adjusted, as pandas skew)",-0.043858245163812537,,,122
+7,skewness,RUN-2025A,"index (Spark skewness, population)",-0.043317152138415797,,,122
+7,skewness,RUN-2025B,"index (sample-adjusted, as pandas skew)",-0.92577274943958932,,,122
+7,skewness,RUN-2025B,"index (Spark skewness, population)",-0.91435119857832869,,,122
+7,skewness,RUN-2025C,"index (sample-adjusted, as pandas skew)",0.24767432633946321,,,122
+7,skewness,RUN-2025C,"index (Spark skewness, population)",0.2446186899351436,,,122
+8,volatility_memory,RUN-2025A,"index, lag 1",0.49561380552690698,,,121
+8,volatility_memory,RUN-2025A,"index, lag 20",0.17138783981579894,,,102
+8,volatility_memory,RUN-2025A,"index, lag 5",0.23228918099685278,,,117
+8,volatility_memory,RUN-2025B,"index, lag 1",0.35727664713624402,,,121
+8,volatility_memory,RUN-2025B,"index, lag 20",-0.079857447166822582,,,102
+8,volatility_memory,RUN-2025B,"index, lag 5",0.10935094071218615,,,117
+8,volatility_memory,RUN-2025C,"index, lag 1",0.16240026101371297,,,121
+8,volatility_memory,RUN-2025C,"index, lag 20",-0.046676321364418703,,,102
+8,volatility_memory,RUN-2025C,"index, lag 5",0.095514348824853296,,,117
+9,leverage_effect,RUN-2025A,index,-0.10373133183097978,,,121
+9,leverage_effect,RUN-2025B,index,-0.041868049039734123,,,121
+9,leverage_effect,RUN-2025C,index,0.019586606576635607,,,121
+10,intraday_shape,RUN-2025A,"index, (first + last 30 min) / 12:00-13:30",1.2101578562759252,,,122
+10,intraday_shape,RUN-2025B,"index, (first + last 30 min) / 12:00-13:30",0.99620624611463426,,,122
+10,intraday_shape,RUN-2025C,"index, (first + last 30 min) / 12:00-13:30",1.2460298064580464,,,122
+10,intraday_volume_shape,RUN-2025A,"companies, (first + last 30 min) / 12:00-13:30",1.3411507530061673,,,122
+10,intraday_volume_shape,RUN-2025B,"companies, (first + last 30 min) / 12:00-13:30",0.99590883765549987,,,122
+10,intraday_volume_shape,RUN-2025C,"companies, (first + last 30 min) / 12:00-13:30",1.3606956723260168,,,122
+11,correlation_by_regime,RUN-2025A,calm,0.32691198272799998,,,434
+11,correlation_by_regime,RUN-2025A,normal,0.236234280065,,,406
+11,correlation_by_regime,RUN-2025A,stressed,0.44145052743000002,,,378
+11,correlation_by_regime,RUN-2025A,stressed - calm,0.114538544701,,,
+11,correlation_by_regime,RUN-2025B,calm,0.092576570157999999,,,378
+11,correlation_by_regime,RUN-2025B,normal,0.26456236304000003,,,434
+11,correlation_by_regime,RUN-2025B,stressed,0.40503076921499997,,,406
+11,correlation_by_regime,RUN-2025B,stressed - calm,0.312454199057,,,
+11,correlation_by_regime,RUN-2025C,calm,0.32266460386000001,,,406
+11,correlation_by_regime,RUN-2025C,normal,0.28881626541200001,,,406
+11,correlation_by_regime,RUN-2025C,stressed,0.380966667456,,,406
+11,correlation_by_regime,RUN-2025C,stressed - calm,0.058302063595000002,,,
+12,regime_precision,ALL,calm,1,96,96,
+12,regime_precision,ALL,normal,1,142,142,
+12,regime_precision,ALL,stressed,0.99236599999999997,130,131,
+12,regime_precision,RUN-2025A,calm,1,43,43,
+12,regime_precision,RUN-2025A,normal,1,54,54,
+12,regime_precision,RUN-2025A,stressed,1,26,26,
+12,regime_precision,RUN-2025B,calm,1,35,35,
+12,regime_precision,RUN-2025B,normal,1,63,63,
+12,regime_precision,RUN-2025B,stressed,1,25,25,
+12,regime_precision,RUN-2025C,calm,1,18,18,
+12,regime_precision,RUN-2025C,normal,1,25,25,
+12,regime_precision,RUN-2025C,stressed,0.98750000000000004,79,80,
+12,regime_recall,ALL,calm,1,96,96,
+12,regime_recall,ALL,normal,0.99300699999999997,142,143,
+12,regime_recall,ALL,stressed,1,130,130,
+12,regime_recall,RUN-2025A,calm,1,43,43,
+12,regime_recall,RUN-2025A,normal,1,54,54,
+12,regime_recall,RUN-2025A,stressed,1,26,26,
+12,regime_recall,RUN-2025B,calm,1,35,35,
+12,regime_recall,RUN-2025B,normal,1,63,63,
+12,regime_recall,RUN-2025B,stressed,1,25,25,
+12,regime_recall,RUN-2025C,calm,1,18,18,
+12,regime_recall,RUN-2025C,normal,0.961538,25,26,
+12,regime_recall,RUN-2025C,stressed,1,79,79,

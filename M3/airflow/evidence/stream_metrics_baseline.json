@@ -1,0 +1,273 @@
+{
+  "run": {
+    "run_id": "stream_metrics_review_1",
+    "state": "success",
+    "started_at": "2026-12-07T19:50:46.247519+00:00",
+    "finished_at": "2026-12-07T19:55:36.311801+00:00",
+    "tasks": [
+      {
+        "task_id": "ingest",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:50:46.441977+00:00",
+        "finished_at": "2026-12-07T19:50:49.114621+00:00"
+      },
+      {
+        "task_id": "validate",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:50:49.584335+00:00",
+        "finished_at": "2026-12-07T19:51:08.158942+00:00"
+      },
+      {
+        "task_id": "clean_integrate",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:51:08.537551+00:00",
+        "finished_at": "2026-12-07T19:52:03.191684+00:00"
+      },
+      {
+        "task_id": "warehouse_load",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:52:04.086174+00:00",
+        "finished_at": "2026-12-07T19:53:37.423054+00:00"
+      },
+      {
+        "task_id": "stream_analytics.create_topics",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:53:38.211251+00:00",
+        "finished_at": "2026-12-07T19:53:38.527484+00:00"
+      },
+      {
+        "task_id": "stream_analytics.replay",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:53:39.339107+00:00",
+        "finished_at": "2026-12-07T19:54:00.346363+00:00"
+      },
+      {
+        "task_id": "stream_analytics.consume",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:54:00.533171+00:00",
+        "finished_at": "2026-12-07T19:54:38.77715+00:00"
+      },
+      {
+        "task_id": "stream_analytics.prepare_analysis",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:54:39.754846+00:00",
+        "finished_at": "2026-12-07T19:54:53.892799+00:00"
+      },
+      {
+        "task_id": "stream_analytics.classify_regimes",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:54:54.879541+00:00",
+        "finished_at": "2026-12-07T19:55:07.173768+00:00"
+      },
+      {
+        "task_id": "stream_analytics.spark_analyses",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:55:07.466352+00:00",
+        "finished_at": "2026-12-07T19:55:23.490734+00:00"
+      },
+      {
+        "task_id": "metrics",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T19:55:24.098037+00:00",
+        "finished_at": "2026-12-07T19:55:35.849129+00:00"
+      }
+    ]
+  },
+  "warehouse": {
+    "data_quality_metrics": [
+      34,
+      "-60353149740385056377"
+    ],
+    "dim_date": [
+      129,
+      "58252083044724539931"
+    ],
+    "dim_run": [
+      3,
+      "-2223527875258018907"
+    ],
+    "dim_symbol": [
+      31,
+      "17593002613725447031"
+    ],
+    "dim_time": [
+      390,
+      "-19333364475672471102"
+    ],
+    "fact_bar_1m": [
+      4242126,
+      "8855702226554290724882"
+    ],
+    "fact_bar_daily": [
+      10926,
+      "-743463694393854985702"
+    ],
+    "fact_event": [
+      59,
+      "21145082429531908072"
+    ],
+    "fact_rejected_record": [
+      35865,
+      "664541082131563779425"
+    ],
+    "fact_vendor_daily": [
+      10831,
+      "-578994643651743538648"
+    ],
+    "regime_ours": [
+      369,
+      "31137878308019383788"
+    ],
+    "run_certification": [
+      15,
+      "-16166592523172149339"
+    ],
+    "run_daily_market": [
+      369,
+      "-15363052876690100726"
+    ],
+    "source_file_catalog": [
+      9,
+      "22684089023696989279"
+    ],
+    "symbol_daily_stats": [
+      10926,
+      "226846488571730484428"
+    ],
+    "symbol_history": [
+      3,
+      "6445318811544944389"
+    ],
+    "symbol_version": [
+      34,
+      "5920861798399847006"
+    ]
+  },
+  "analytics": {
+    "daily_ohlcv": [
+      10926,
+      "495320506534534540703"
+    ],
+    "volatility_by_regime": [
+      368,
+      "127409683944345987911"
+    ],
+    "rolling_correlation": [
+      144480,
+      "-2494081185642873003953"
+    ],
+    "intraday_profile": [
+      1170,
+      "300302346002360547045"
+    ],
+    "volatility_memory": [
+      279,
+      "72370555767583475545"
+    ],
+    "most_volatile_stocks": [
+      15,
+      "19268522636459108546"
+    ],
+    "index_drops": [
+      15,
+      "2542778980454158825"
+    ],
+    "sector_correlation": [
+      27,
+      "-7919342326557195922"
+    ],
+    "completeness_and_rejects": [
+      95,
+      "-105321676750083971515"
+    ],
+    "certification_scorecard": [
+      15,
+      "4330622732882474305"
+    ],
+    "required_metrics": [
+      388,
+      "-52289057883396035913"
+    ]
+  },
+  "replay": {
+    "topic": "marketsim.bars",
+    "source_records": 1814,
+    "data_messages": 1813,
+    "end_markers": 3,
+    "delivered": 1816,
+    "by_partition": [
+      782,
+      481,
+      553
+    ],
+    "rate": 100,
+    "status": "passed",
+    "end_offsets": {
+      "0": 782,
+      "1": 481,
+      "2": 553
+    }
+  },
+  "consume": {
+    "status": "passed",
+    "modes": {
+      "marketsim-t13": {
+        "sessions_consumed": [
+          {
+            "received": 1813,
+            "accepted": 1671,
+            "rejected": 142,
+            "offsets_committed": {
+              "0": 782,
+              "1": 481,
+              "2": 553
+            }
+          }
+        ],
+        "committed_offsets": {
+          "0": 782,
+          "1": 481,
+          "2": 553
+        }
+      },
+      "marketsim-t15": {
+        "sessions_consumed": [
+          {
+            "received": 1813,
+            "accepted": 1671,
+            "rejected": 142,
+            "offsets_committed": {
+              "0": 782,
+              "1": 481,
+              "2": 553
+            },
+            "late_beyond_watermark": 0,
+            "windows": 360
+          }
+        ],
+        "committed_offsets": {
+          "0": 782,
+          "1": 481,
+          "2": 553
+        }
+      }
+    },
+    "baseline": {
+      "accepted": 1671,
+      "rejected": 142,
+      "late_accepted": 0
+    }
+  },
+  "score_valid": true
+}

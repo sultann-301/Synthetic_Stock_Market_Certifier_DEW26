@@ -1,0 +1,38 @@
+  sim_runs 3 rows, events 62 rows, symbol_history 3 rows (0.1 s)
+exchange: MarketSim, events: 62
+  every flattened table equals M1's pandas table: same columns, types and values
+  raw bars: 4,276,175 rows match §3.5 (1 s)
+  M1's cleaning: 4,240,455 bars accepted, 35,720 rejected: OUTSIDE_SESSION 16,764, DUPLICATE_BAR 14,913, INVALID_OHLC 1,272, MISSING_REQUIRED_FIELD 850, INVALID_NUMERIC_RANGE 846, MALFORMED_TIMESTAMP 425, UNKNOWN_SYMBOL 393, UNKNOWN_RUN 260 (34 s)
+  curated contracts passed (44 s)
+   zone             table    rows  failed_rows  quarantined action
+curated exchange calendar     129            0            0 passed
+curated           symbols      30            0            0 passed
+curated   symbol versions      34            0            0 passed
+curated          sim runs       3            0            0 passed
+    raw          raw bars 4276175            0            0 passed
+curated      curated bars 4240455            0            0 passed
+curated           rejects   35723            0            0 passed
+curated        daily bars   10926            0            0 passed
+curated    reconciliation   10926            0            0 passed
+  every curated row points at a catalogued file: canonical_bars -> bars_1m.parquet 4,240,455, rejects -> bars_1m.parquet 35,720, rejects -> events.json 3
+                   table    rows  m1_rows  equal
+canonical_bars RUN-2025A 1413522  1413522   True
+canonical_bars RUN-2025B 1413467  1413467   True
+canonical_bars RUN-2025C 1413466  1413466   True
+                 rejects   35723    35723   True
+           daily_derived   10926    10926   True
+          reconciliation   10926    10926   True
+  every curated table equals M1/output
+  curate: done in 57 s
+{
+  "stage": "clean_integrate",
+  "status": "passed",
+  "accepted_bars": 4240455,
+  "rejected_records": 35723,
+  "daily_bars": 10926,
+  "flattened_tables": [
+    "sim_runs",
+    "events",
+    "symbol_history"
+  ]
+}

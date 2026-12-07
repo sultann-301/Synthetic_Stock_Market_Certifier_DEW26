@@ -1,0 +1,127 @@
+{
+  "captured_after": "Final classification, analysis and metrics adapters; before stream_metrics_review_5",
+  "docker_memory_gb": 10,
+  "precision": {
+    "classification_features_and_probabilities_decimals": 12,
+    "sector_mean_correlation_decimals": 12,
+    "crisis_scorecard_value_decimals": 12,
+    "intraday_mean_absolute_returns_decimals": 14
+  },
+  "warehouse": {
+    "data_quality_metrics": [
+      34,
+      "-60353149740385056377"
+    ],
+    "dim_date": [
+      129,
+      "58252083044724539931"
+    ],
+    "dim_run": [
+      3,
+      "-2223527875258018907"
+    ],
+    "dim_symbol": [
+      31,
+      "17593002613725447031"
+    ],
+    "dim_time": [
+      390,
+      "-19333364475672471102"
+    ],
+    "fact_bar_1m": [
+      4242126,
+      "8855702226554290724882"
+    ],
+    "fact_bar_daily": [
+      10926,
+      "-743463694393854985702"
+    ],
+    "fact_event": [
+      59,
+      "21145082429531908072"
+    ],
+    "fact_rejected_record": [
+      35865,
+      "664541082131563779425"
+    ],
+    "fact_vendor_daily": [
+      10831,
+      "-578994643651743538648"
+    ],
+    "regime_ours": [
+      369,
+      "-154091124506197880803"
+    ],
+    "run_certification": [
+      15,
+      "-26388810232910082180"
+    ],
+    "run_daily_market": [
+      369,
+      "-15363052876690100726"
+    ],
+    "source_file_catalog": [
+      9,
+      "22684089023696989279"
+    ],
+    "symbol_daily_stats": [
+      10926,
+      "226846488571730484428"
+    ],
+    "symbol_history": [
+      3,
+      "6445318811544944389"
+    ],
+    "symbol_version": [
+      34,
+      "5920861798399847006"
+    ]
+  },
+  "analytics": {
+    "daily_ohlcv": [
+      10926,
+      "495320506534534540703"
+    ],
+    "volatility_by_regime": [
+      368,
+      "127409683944345987911"
+    ],
+    "rolling_correlation": [
+      144480,
+      "-2494081185642873003953"
+    ],
+    "intraday_profile": [
+      1170,
+      "-165463421388506586586"
+    ],
+    "volatility_memory": [
+      279,
+      "72370555767583475545"
+    ],
+    "most_volatile_stocks": [
+      15,
+      "19268522636459108546"
+    ],
+    "index_drops": [
+      15,
+      "2542778980454158825"
+    ],
+    "sector_correlation": [
+      27,
+      "4003281366665539692"
+    ],
+    "completeness_and_rejects": [
+      95,
+      "-105321676750083971515"
+    ],
+    "certification_scorecard": [
+      15,
+      "-17487587992408696433"
+    ],
+    "required_metrics": [
+      388,
+      "-52289057883396035913"
+    ]
+  },
+  "score_valid": true
+}
