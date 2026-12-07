@@ -3,7 +3,7 @@
 The first checkpoint is implemented: the M3 Docker stack and the manually triggered
 `marketsim_readiness` DAG. The pipeline's Python environment and shared storage are
 also verified. The `marketsim_pipeline` DAG now connects
-`ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics`.
+`ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics -> dashboard_prep`.
 
 ## Run the first checkpoint
 
@@ -135,10 +135,10 @@ and [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
 
 ## Ingest and validate
 
-The manually triggered `marketsim_pipeline` DAG currently runs through metrics:
+The manually triggered `marketsim_pipeline` DAG currently runs through dashboard preparation:
 
 ```text
-ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics
+ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics -> dashboard_prep
 ```
 
 `ingest` reuses M2's catalogue functions to check all nine required input files
@@ -199,6 +199,7 @@ docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py validate
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py clean_integrate
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py warehouse_load
+docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py dashboard_prep
 docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/tests -v
 ```
 
@@ -335,9 +336,43 @@ continues to hold M3's generated files. Apply the Compose change with
 An end-to-end run checks that tasks work together: file paths, schemas, consumer
 progress and ordering can fail even when each task passed separately. It uses the
 same calculations and checks already present. Dashboard preparation and the final
-checks task will be added separately; this checkpoint ends at metrics.
+checks task will be added separately. Dashboard preparation is described below.
 
 TaskGroup reference: [Airflow Task SDK](https://airflow.apache.org/docs/task-sdk/stable/api.html#airflow.sdk.TaskGroup).
+
+## Dashboard preparation
+
+`dashboard_prep` follows metrics. It reuses M2's `aggregates.build` to refresh the
+existing `dw.symbol_daily_stats`, `dw.run_daily_market` and `dw.data_quality_metrics`
+tables. The rebuild preserves the classifier's labels in `run_daily_market` and
+leaves the Spark analyses and required metrics in place for Streamlit to read.
+No extra chart-specific tables are needed at this step.
+
+The refresh and its freshness marker commit in one database transaction. After the
+summaries are rebuilt, the task upserts one row in `dashboard.refresh_status`:
+
+| Column | Meaning |
+|---|---|
+| `singleton` | Always true; the primary key keeps exactly one latest-refresh row. |
+| `dag_run_id` | Airflow run that prepared these results; passed as a bound SQL parameter. |
+| `data_as_of` | Database timestamp at completion of the refresh, including its time zone. |
+
+The dashboard will read this timestamp for its **data as of** label. It describes
+data-refresh completion, rather than Airflow's eventual end time after the future
+checks task. A failed refresh rolls back its summary changes and leaves the previous
+marker intact. Before the first successful refresh there is no marker. On a successful
+rerun, the business results stay the same and the one freshness row advances.
+Freshness metadata lives outside `dw`, so M2's warehouse run-twice comparison remains
+focused on business results.
+
+The fixture-only tests stay under `tests/`. The live refresh/rollback test runs
+separately against a populated M3 warehouse:
+
+```sh
+docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/integration_tests -v
+```
+
+Run it while the DAG is idle; the next successful DAG run replaces its test marker.
 
 ## Implementation order
 
@@ -346,11 +381,11 @@ TaskGroup reference: [Airflow Task SDK](https://airflow.apache.org/docs/task-sdk
    task-history database separate from the market warehouse.
 2. **Done:** start Airflow and run the readiness DAG to check service connections and
    task execution before running the full dataset.
-3. **Implemented through metrics:** individual stages reuse M1/M2 functions and
+3. **Implemented through dashboard preparation:** individual stages reuse M1/M2 functions and
    exchange saved files rather than the M2 runner's in-memory state dictionary.
    Streaming, analyses and metrics are connected. Pass data through files
    and tables, not XCom.
-4. Add dashboard preparation and checks after metrics. The `stream_analytics`
+4. Add the final checks task after dashboard preparation. The `stream_analytics`
    TaskGroup now contains topic creation, replay through end-of-stream, consumption,
    analysis preparation, regime classification and Spark analyses in dependency order.
 5. **Warehouse retry verified:** the existing M2 run-twice test passed, and a deliberate
@@ -461,3 +496,18 @@ Review the [final task states, snapshots and repeatability evidence](evidence/st
 [Spark task log](evidence/stream_analyses.txt), [repeated metrics task log](evidence/stream_metrics_task.txt),
 [warm cleaning log](evidence/stream_warm_cleaning.txt),
 [focused tests](evidence/stream_stage_tests.txt), and [existing M2 tests](evidence/stream_m2_tests.txt).
+
+Dashboard preparation passed on 7 December 2026. The complete twelve-task run
+`dashboard_prep_review_1` succeeded on every first attempt in about five minutes.
+The latest-refresh table contains exactly one row for this Airflow run, with
+`data_as_of = 2026-12-07T21:02:37.637499+00:00`, within the dashboard task's execution
+interval. All 17 business tables retained their pre-run row counts and checksums.
+The 17 existing focused tests passed. One live integration test also passed: two
+successful refreshes preserved the summaries and advanced the single marker, then
+an injected failure rolled back changed summaries and preserved the previous marker.
+No M1/M2 files or dependencies were changed.
+
+Review the [task states, freshness row and warehouse comparison](evidence/dashboard_prep.json),
+[dashboard task log](evidence/dashboard_prep_task.txt),
+[live refresh/rollback test](evidence/dashboard_prep_integration.txt), and
+[existing focused tests](evidence/dashboard_prep_tests.txt).

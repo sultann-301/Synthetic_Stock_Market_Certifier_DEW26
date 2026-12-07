@@ -37,4 +37,8 @@ with DAG(
         analyses = BashOperator(task_id="spark_analyses", bash_command=f"{RUNNER} spark_analyses", cwd="/work/M2")
         create_topics >> replay >> consume >> prepare >> regimes >> analyses
     metrics = BashOperator(task_id="metrics", bash_command=f"{RUNNER} metrics", cwd="/work/M2")
-    ingest >> validate >> clean_integrate >> warehouse_load >> stream_analytics >> metrics
+    dashboard_prep = BashOperator(
+        task_id="dashboard_prep", bash_command=f"{RUNNER} dashboard_prep", cwd="/work/M2",
+        env={"MARKETSIM_RUN_ID": "{{ run_id }}"}, append_env=True,
+    )
+    ingest >> validate >> clean_integrate >> warehouse_load >> stream_analytics >> metrics >> dashboard_prep

@@ -344,12 +344,42 @@ def metrics(raw_dir: Path, output_dir: Path) -> dict:
     return {"stage": "metrics", "status": "passed", "regime_score": "reused M2's one-time evaluation"}
 
 
+def dashboard_prep(raw_dir: Path, output_dir: Path) -> dict:
+    import sqlalchemy as sa
+    from marketsim_m2 import warehouse
+    from marketsim_m2.warehouse import aggregates
+
+    engine = warehouse.engine()
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("CREATE SCHEMA IF NOT EXISTS dashboard")
+            connection.exec_driver_sql("""
+                CREATE TABLE IF NOT EXISTS dashboard.refresh_status (
+                    singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+                    dag_run_id text NOT NULL,
+                    data_as_of timestamptz NOT NULL
+                )
+            """)
+            aggregates.build(connection)
+            status = connection.execute(sa.text("""
+                INSERT INTO dashboard.refresh_status (singleton, dag_run_id, data_as_of)
+                VALUES (true, :run_id, clock_timestamp())
+                ON CONFLICT (singleton) DO UPDATE
+                SET dag_run_id = EXCLUDED.dag_run_id, data_as_of = EXCLUDED.data_as_of
+                RETURNING dag_run_id, data_as_of
+            """), {"run_id": os.environ.get("MARKETSIM_RUN_ID", "manual")}).mappings().one()
+        return {"stage": "dashboard_prep", "status": "passed", **status}
+    finally:
+        engine.dispose()
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     stages = {"ingest": ingest, "validate": validate, "clean_integrate": clean_integrate,
               "warehouse_load": warehouse_load, "stream_replay": stream_replay,
               "stream_consume": stream_consume, "prepare_analysis": prepare_analysis,
-              "classify_regimes": classify_regimes, "spark_analyses": spark_analyses, "metrics": metrics}
+              "classify_regimes": classify_regimes, "spark_analyses": spark_analyses, "metrics": metrics,
+              "dashboard_prep": dashboard_prep}
     parser.add_argument("stage", choices=stages)
     parser.add_argument("--raw-dir", type=Path, default=config.RAW_DIR)
     # Avoid defaulting to the submitted M2/output if this Docker runner is invoked on the host.

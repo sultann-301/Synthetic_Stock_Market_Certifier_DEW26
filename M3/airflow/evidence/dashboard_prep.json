@@ -1,0 +1,270 @@
+{
+  "verified_on": "2026-12-07",
+  "dag_id": "marketsim_pipeline",
+  "run": {
+    "run_id": "dashboard_prep_review_1",
+    "state": "success",
+    "started_at": "2026-12-07T20:57:33.31775+00:00",
+    "finished_at": "2026-12-07T21:02:38.220408+00:00",
+    "tasks": [
+      {
+        "task_id": "ingest",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T20:57:33.370295+00:00",
+        "finished_at": "2026-12-07T20:57:34.074766+00:00"
+      },
+      {
+        "task_id": "validate",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T20:57:34.480323+00:00",
+        "finished_at": "2026-12-07T20:57:53.056484+00:00"
+      },
+      {
+        "task_id": "clean_integrate",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T20:57:53.486726+00:00",
+        "finished_at": "2026-12-07T20:58:47.984888+00:00"
+      },
+      {
+        "task_id": "warehouse_load",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T20:58:48.540714+00:00",
+        "finished_at": "2026-12-07T21:00:35.010739+00:00"
+      },
+      {
+        "task_id": "stream_analytics.create_topics",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T21:00:36.014667+00:00",
+        "finished_at": "2026-12-07T21:00:36.277207+00:00"
+      },
+      {
+        "task_id": "stream_analytics.replay",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T21:00:36.993319+00:00",
+        "finished_at": "2026-12-07T21:00:57.75145+00:00"
+      },
+      {
+        "task_id": "stream_analytics.consume",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T21:00:58.256573+00:00",
+        "finished_at": "2026-12-07T21:01:36.487656+00:00"
+      },
+      {
+        "task_id": "stream_analytics.prepare_analysis",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T21:01:37.436801+00:00",
+        "finished_at": "2026-12-07T21:01:50.55607+00:00"
+      },
+      {
+        "task_id": "stream_analytics.classify_regimes",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T21:01:50.640689+00:00",
+        "finished_at": "2026-12-07T21:01:56.903453+00:00"
+      },
+      {
+        "task_id": "stream_analytics.spark_analyses",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T21:01:57.774589+00:00",
+        "finished_at": "2026-12-07T21:02:14.745124+00:00"
+      },
+      {
+        "task_id": "metrics",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T21:02:15.852942+00:00",
+        "finished_at": "2026-12-07T21:02:28.894151+00:00"
+      },
+      {
+        "task_id": "dashboard_prep",
+        "state": "success",
+        "try_number": 1,
+        "started_at": "2026-12-07T21:02:29.224133+00:00",
+        "finished_at": "2026-12-07T21:02:37.811753+00:00"
+      }
+    ]
+  },
+  "refresh_status": [
+    {
+      "singleton": true,
+      "dag_run_id": "dashboard_prep_review_1",
+      "data_as_of": "2026-12-07T21:02:37.637499+00:00"
+    }
+  ],
+  "timestamp_within_dashboard_task": true,
+  "warehouse_comparison": {
+    "tables": 17,
+    "compared_fields": [
+      "row_count",
+      "checksum"
+    ],
+    "identical": true,
+    "before": {
+      "data_quality_metrics": [
+        34,
+        "-60353149740385056377"
+      ],
+      "dim_date": [
+        129,
+        "58252083044724539931"
+      ],
+      "dim_run": [
+        3,
+        "-2223527875258018907"
+      ],
+      "dim_symbol": [
+        31,
+        "17593002613725447031"
+      ],
+      "dim_time": [
+        390,
+        "-19333364475672471102"
+      ],
+      "fact_bar_1m": [
+        4242126,
+        "8855702226554290724882"
+      ],
+      "fact_bar_daily": [
+        10926,
+        "-743463694393854985702"
+      ],
+      "fact_event": [
+        59,
+        "21145082429531908072"
+      ],
+      "fact_rejected_record": [
+        35865,
+        "664541082131563779425"
+      ],
+      "fact_vendor_daily": [
+        10831,
+        "-578994643651743538648"
+      ],
+      "regime_ours": [
+        369,
+        "-154091124506197880803"
+      ],
+      "run_certification": [
+        15,
+        "-26388810232910082180"
+      ],
+      "run_daily_market": [
+        369,
+        "-15363052876690100726"
+      ],
+      "source_file_catalog": [
+        9,
+        "22684089023696989279"
+      ],
+      "symbol_daily_stats": [
+        10926,
+        "226846488571730484428"
+      ],
+      "symbol_history": [
+        3,
+        "6445318811544944389"
+      ],
+      "symbol_version": [
+        34,
+        "5920861798399847006"
+      ]
+    },
+    "after": {
+      "data_quality_metrics": [
+        34,
+        "-60353149740385056377"
+      ],
+      "dim_date": [
+        129,
+        "58252083044724539931"
+      ],
+      "dim_run": [
+        3,
+        "-2223527875258018907"
+      ],
+      "dim_symbol": [
+        31,
+        "17593002613725447031"
+      ],
+      "dim_time": [
+        390,
+        "-19333364475672471102"
+      ],
+      "fact_bar_1m": [
+        4242126,
+        "8855702226554290724882"
+      ],
+      "fact_bar_daily": [
+        10926,
+        "-743463694393854985702"
+      ],
+      "fact_event": [
+        59,
+        "21145082429531908072"
+      ],
+      "fact_rejected_record": [
+        35865,
+        "664541082131563779425"
+      ],
+      "fact_vendor_daily": [
+        10831,
+        "-578994643651743538648"
+      ],
+      "regime_ours": [
+        369,
+        "-154091124506197880803"
+      ],
+      "run_certification": [
+        15,
+        "-26388810232910082180"
+      ],
+      "run_daily_market": [
+        369,
+        "-15363052876690100726"
+      ],
+      "source_file_catalog": [
+        9,
+        "22684089023696989279"
+      ],
+      "symbol_daily_stats": [
+        10926,
+        "226846488571730484428"
+      ],
+      "symbol_history": [
+        3,
+        "6445318811544944389"
+      ],
+      "symbol_version": [
+        34,
+        "5920861798399847006"
+      ]
+    }
+  },
+  "tests": {
+    "focused_existing": {
+      "passed": 17,
+      "log": "dashboard_prep_tests.txt"
+    },
+    "live_refresh": {
+      "passed": 1,
+      "log": "dashboard_prep_integration.txt",
+      "verified": [
+        "Repeated refresh preserves all three summary tables",
+        "Freshness timestamp advances only on successful refresh",
+        "One latest-refresh row is retained",
+        "Injected refresh failure rolls back summary changes and preserves the previous marker"
+      ]
+    }
+  },
+  "semantics": "data_as_of records successful data-refresh completion. It intentionally advances on refresh and is not the eventual DAG end time after the future checks task.",
+  "remaining_dag_task": "checks"
+}

@@ -1,0 +1,6 @@
+test_repeatable_refresh_and_failed_refresh_preserves_last_success (test_dashboard_prep.TestDashboardPrep.test_repeatable_refresh_and_failed_refresh_preserves_last_success) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 21.349s
+
+OK
