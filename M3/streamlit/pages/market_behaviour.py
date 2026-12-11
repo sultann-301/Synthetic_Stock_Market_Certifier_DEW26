@@ -210,7 +210,7 @@ else:
 # ================================================================================================================
 # 3. The leverage effect and volatility memory
 # ================================================================================================================
-st.markdown("##### 3 · The leverage effect: does a fall today mean a bigger move tomorrow?")
+st.markdown("##### 3a · The leverage effect: does a fall today mean a bigger move tomorrow?")
 moves = market.next_day_moves(mine)
 moves = moves[moves["trading_date"].between(start, end)]
 if f.regimes:
@@ -277,7 +277,7 @@ else:
     st.caption(f"Each point is one day of {subject_label}: its log return against the absolute return of its next "
                f"trading day. The line is a least-squares fit; a leverage effect tilts it down to the right.{note}")
 
-st.markdown("##### 3 · Volatility memory: how long does a big move echo?")
+st.markdown("##### 3b · Volatility memory: how long does a big move echo?")
 memory_subject = sorted(subject)
 if dates_narrowed:
     memory = market.volatility_memory(mine[mine["trading_date"].between(start, end)])

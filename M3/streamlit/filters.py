@@ -79,6 +79,32 @@ def where(f: Filters, *, run=None, security=None, date_col=None, regime_join=Tru
     return " AND ".join(clauses), params, skipped
 
 
+def from_address(runs: list, symbols, first: date, last: date) -> None:
+    """Seed the filters from the page address once per session, so a filtered view can be bookmarked or shared:
+    ?run=RUN-2025B&sector=Energy&symbol=GALR&from=2025-01-02&to=2025-01-31&regime=stressed (run, sector, symbol
+    and regime may repeat). Values the warehouse does not know are ignored; the sidebar can change all of it."""
+    if st.session_state.get("_filters_seeded"):
+        return
+    st.session_state["_filters_seeded"] = True
+    address = st.query_params
+    sectors = [s for s in address.get_all("sector") if s in set(symbols["sector"]) - {"Index"}]
+    pickable = symbols[symbols["sector"].isin(sectors)] if sectors else symbols
+    picks = {"f_runs": [r for r in address.get_all("run") if r in runs], "f_sectors": sectors,
+             "f_symbols": pickable.loc[pickable["ticker"].isin(address.get_all("symbol")), "security_id"].tolist(),
+             "f_regimes": [r for r in address.get_all("regime") if r in REGIMES]}
+    for key, values in picks.items():
+        if values and key not in st.session_state:
+            st.session_state[key] = values
+
+    def day(name: str, default: date) -> date:
+        try:
+            return min(max(date.fromisoformat(address.get(name, "")), first), last)
+        except ValueError:
+            return default
+    if ("from" in address or "to" in address) and "f_dates" not in st.session_state:
+        st.session_state["f_dates"] = (day("from", first), day("to", last))
+
+
 def sidebar() -> Filters:
     """Draw the shared filters once, in app.py, so every page reads the same selection."""
     runs = db.query("SELECT run_id FROM dw.dim_run ORDER BY run_id")["run_id"].tolist()
@@ -87,6 +113,7 @@ def sidebar() -> Filters:
     window = db.query("SELECT min(date) AS first, max(date) AS last FROM dw.dim_date "
                       "WHERE in_batch_window AND is_trading_day").iloc[0]
     first, last = window["first"], window["last"]
+    from_address(runs, symbols, first, last)
 
     st.sidebar.header("Filters")
     chosen_runs = st.sidebar.multiselect("Run", runs, placeholder="All runs", key="f_runs")
@@ -96,7 +123,9 @@ def sidebar() -> Filters:
     labels = {row.security_id: f"{row.ticker} ({row.sector})" for row in pickable.itertuples()}
     chosen_symbols = st.sidebar.multiselect("Symbol", list(labels), format_func=labels.get,
                                             placeholder="All symbols", key="f_symbols")
-    span = st.sidebar.date_input("Dates", value=(first, last), min_value=first, max_value=last, key="f_dates")
+    # The default goes through session state, not value=, so a range seeded from the address raises no warning.
+    st.session_state.setdefault("f_dates", (first, last))
+    span = st.sidebar.date_input("Dates", min_value=first, max_value=last, key="f_dates")
     # While a range is half picked, date_input returns one date: keep the window until both ends exist.
     start, end = span if isinstance(span, tuple) and len(span) == 2 else (first, last)
     chosen_regimes = st.sidebar.multiselect("Regime (our classifier)", REGIMES, placeholder="All regimes",

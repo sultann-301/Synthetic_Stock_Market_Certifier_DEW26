@@ -8,6 +8,20 @@ PASS_COLOUR, FAIL_COLOUR = "#0072B2", "#E69F00"
 # Runs, where a chart compares runs rather than regimes: the remaining Okabe-Ito colours, plus a dash pattern each.
 RUN_COLOURS = {"RUN-2025A": "#009E73", "RUN-2025B": "#CC79A7", "RUN-2025C": "#56B4E9"}
 RUN_DASHES = {"RUN-2025A": [1, 0], "RUN-2025B": [6, 3], "RUN-2025C": [2, 2]}
+# Each M2 reject reason: its label on a chart, and how a sentence names the records it caught.
+REJECT_LABELS = {
+    "DUPLICATE_BAR": ("Duplicate bar", "duplicate bars"),
+    "UNKNOWN_SYMBOL": ("Unknown symbol", "bars for unknown symbols"),
+    "UNKNOWN_RUN": ("Unknown run", "bars for unknown runs"),
+    "MALFORMED_TIMESTAMP": ("Malformed timestamp", "bars with malformed timestamps"),
+    "OUTSIDE_SESSION": ("Outside the session", "bars outside the session"),
+    "INVALID_OHLC": ("Invalid OHLC", "bars with impossible open, high, low or close"),
+    "INVALID_NUMERIC_RANGE": ("Invalid numeric range", "bars with out-of-range numbers"),
+    "MISSING_REQUIRED_FIELD": ("Missing required field", "bars missing a required field"),
+    "LATE_BEYOND_WATERMARK": ("Late beyond the watermark", "late bars"),
+    "UNPARSEABLE_RECORD": ("Unparseable record", "unparseable records"),
+    "SCHEMA_VIOLATION": ("Schema violation", "records that break the schema"),
+}
 
 
 def regime_scale():
@@ -30,6 +44,23 @@ def run_legend(runs: list) -> None:
         f'stroke="{run_colour(r)}" stroke-width="2.5" stroke-dasharray="{" ".join(map(str, RUN_DASHES.get(r, [1, 0])))}"/>'
         f'</svg>{r}' for r in runs)
     st.markdown(f'<span style="font-size:.85rem">Run:&ensp;{keys}</span>', unsafe_allow_html=True)
+
+
+def swatches(title: str, colours: dict) -> None:
+    """A legend line of coloured squares, for bars, cells and dots (run_legend is for lines)."""
+    keys = "&ensp;".join(f'<span style="display:inline-block;width:.8em;height:.8em;background:{colour};'
+                         f'vertical-align:-.05em;margin-right:.3em"></span>{name}' for name, colour in colours.items())
+    st.markdown(f'<span style="font-size:.85rem">{title}:&ensp;{keys}</span>', unsafe_allow_html=True)
+
+
+def reject_label(reason: str) -> str:
+    """'INVALID_OHLC' -> 'Invalid OHLC', for chart axes and pickers."""
+    return REJECT_LABELS.get(reason, (reason.replace("_", " ").capitalize(), ""))[0]
+
+
+def reject_phrase(reason: str) -> str:
+    """'INVALID_OHLC' -> 'bars with impossible open, high, low or close', for finding titles."""
+    return REJECT_LABELS.get(reason, ("", reason.replace("_", " ").lower()))[1]
 
 
 def run_colour(run: str) -> str:
