@@ -53,6 +53,10 @@ services:
       POSTGRES_USER: marketsim
       POSTGRES_PASSWORD: marketsim
       POSTGRES_DB: marketsim
+    volumes:
+      # Creates marketsim_reader, the MCP server's read-only login, when the database is first initialised.
+      # PostgreSQL runs init scripts only on an empty data volume; for an existing one, see mcp/README.md.
+      - ./mcp/reader_role.sql:/docker-entrypoint-initdb.d/20_reader_role.sql:ro
 
   kafka:
     extends:

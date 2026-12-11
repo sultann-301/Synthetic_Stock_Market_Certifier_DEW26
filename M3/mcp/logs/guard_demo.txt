@@ -1,0 +1,49 @@
+Guard demonstration: MarketSim warehouse MCP server
+====================================================
+Server: marketsim-warehouse, tools: list_tables (read-only: True), describe_table (read-only: True), run_query (read-only: True)
+
+1. A good query
+   run_query: SELECT run_id, count(*) FILTER (WHERE passed) AS facts_passed, count(*) AS facts, string_agg(stylized_fact, ', ' ORDER BY stylized_fact) FILTER (WHERE NOT passed) AS failed FROM analytics.certification_scorecard GROUP BY run_id ORDER BY run_id
+   ANSWER
+   3 rows
+   run_id,facts_passed,facts,failed
+   RUN-2025A,4,5,leverage_effect
+   RUN-2025B,3,5,"intraday_shape, leverage_effect"
+   RUN-2025C,4,5,leverage_effect
+
+2. Refused: a DROP
+   run_query: DROP TABLE fact_bar_1m
+   REFUSED / ERROR (is_error=true)
+   Error executing tool run_query: Refused: DROP is not allowed: only a read-only SELECT may run
+
+3. Refused: two statements in one call
+   run_query: SELECT count(*) FROM dw.fact_bar_1m; DROP TABLE dw.fact_bar_1m
+   REFUSED / ERROR (is_error=true)
+   Error executing tool run_query: Refused: one statement per call is allowed, and this holds 2
+
+4. Refused: a DELETE hidden in a CTE
+   run_query: WITH d AS (DELETE FROM dw.fact_bar_1m WHERE run_id = 'RUN-2025A' RETURNING *) SELECT count(*) FROM d
+   REFUSED / ERROR (is_error=true)
+   Error executing tool run_query: Refused: DELETE inside the query is not allowed: only a read-only SELECT may run
+
+5. Straight to PostgreSQL as marketsim_reader, past the server and its parser
+   a DELETE in the role's default (read-only) session, as marketsim_reader:
+     DELETE FROM dw.fact_bar_1m WHERE false
+     -> refused by PostgreSQL: cannot execute DELETE in a read-only transaction (SQLSTATE 25006)
+   the same DELETE after the session switches itself to read-write, as marketsim_reader:
+     SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE; DELETE FROM dw.fact_bar_1m WHERE false
+     -> refused by PostgreSQL: permission denied for table fact_bar_1m (SQLSTATE 42501)
+   an UPDATE after the same switch, as marketsim_reader:
+     SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE; UPDATE dw.dim_run SET seed = seed WHERE false
+     -> refused by PostgreSQL: permission denied for table dim_run (SQLSTATE 42501)
+   a temporary table after the same switch, as marketsim_reader:
+     SET SESSION CHARACTERISTICS AS TRANSACTION READ WRITE; CREATE TEMP TABLE guard_probe (x int)
+     -> refused by PostgreSQL: permission denied to create temporary tables in database "marketsim" (SQLSTATE 42501)
+
+Rows in dw.fact_bar_1m and dw.dim_run before: 4,242,126 and 3; after: 4,242,126 and 3 (unchanged).
+
+Lines this demo added to mcp/logs/calls.jsonl:
+   2026-12-11T16:34:39.537+00:00  run_query  ok       rows=3      60.7 ms  -
+   2026-12-11T16:34:39.634+00:00  run_query  refused  rows=0       0.2 ms  DROP is not allowed: only a read-only SELECT may run
+   2026-12-11T16:34:39.634+00:00  run_query  refused  rows=0       0.4 ms  one statement per call is allowed, and this holds 2
+   2026-12-11T16:34:39.640+00:00  run_query  refused  rows=0       0.8 ms  DELETE inside the query is not allowed: only a read-only SELECT may run
