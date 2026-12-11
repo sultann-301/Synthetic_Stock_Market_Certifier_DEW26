@@ -5,6 +5,46 @@ import streamlit as st
 REGIME_COLOURS = {"calm": "#0072B2", "normal": "#999999", "stressed": "#D55E00"}
 # Pass and fail: blue and orange, told apart by shape and label too, not by colour alone.
 PASS_COLOUR, FAIL_COLOUR = "#0072B2", "#E69F00"
+# Runs, where a chart compares runs rather than regimes: the remaining Okabe-Ito colours, plus a dash pattern each.
+RUN_COLOURS = {"RUN-2025A": "#009E73", "RUN-2025B": "#CC79A7", "RUN-2025C": "#56B4E9"}
+RUN_DASHES = {"RUN-2025A": [1, 0], "RUN-2025B": [6, 3], "RUN-2025C": [2, 2]}
+
+
+def regime_scale():
+    import altair as alt
+    return alt.Scale(domain=list(REGIME_COLOURS), range=list(REGIME_COLOURS.values()))
+
+
+def regime_legend(title: str = "Our regime", regimes=None) -> None:
+    """One legend line above a group of charts, so the legend never takes height from a single chart's plot."""
+    shown = [r for r in REGIME_COLOURS if regimes is None or r in regimes]
+    keys = "&ensp;".join(f'<span style="display:inline-block;width:.8em;height:.8em;background:{REGIME_COLOURS[r]};'
+                         f'vertical-align:-.05em;margin-right:.3em"></span>{r}' for r in shown)
+    st.markdown(f'<span style="font-size:.85rem">{title}:&ensp;{keys}</span>', unsafe_allow_html=True)
+
+
+def run_legend(runs: list) -> None:
+    """The legend line for charts that draw one line per run (colour and dash, as RUN_COLOURS and RUN_DASHES)."""
+    keys = "&ensp;".join(
+        f'<svg width="22" height="8" style="margin-right:.3em"><line x1="0" y1="4" x2="22" y2="4" '
+        f'stroke="{run_colour(r)}" stroke-width="2.5" stroke-dasharray="{" ".join(map(str, RUN_DASHES.get(r, [1, 0])))}"/>'
+        f'</svg>{r}' for r in runs)
+    st.markdown(f'<span style="font-size:.85rem">Run:&ensp;{keys}</span>', unsafe_allow_html=True)
+
+
+def run_colour(run: str) -> str:
+    return RUN_COLOURS.get(run, "#888888")
+
+
+def ink() -> str:
+    """Text-coloured marks (lines, outlines) that stay visible in the light and the dark theme."""
+    return "#f0f2f6" if getattr(st.context.theme, "type", None) == "dark" else "#262730"
+
+
+def join(items: list) -> str:
+    """'a', 'a and b', 'a, b and c'."""
+    items = [str(i) for i in items]
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
 def empty_state(filters=None, what: str = "this chart") -> None:
