@@ -1,0 +1,278 @@
+{
+  "before": {
+    "tables": {
+      "analytics.certification_scorecard": [
+        15,
+        "-9764287869937491266"
+      ],
+      "analytics.completeness_and_rejects": [
+        95,
+        "34644977730394076111"
+      ],
+      "analytics.daily_ohlcv": [
+        10926,
+        "-978323099742342159545"
+      ],
+      "analytics.index_drops": [
+        15,
+        "1780323379954261372"
+      ],
+      "analytics.intraday_profile": [
+        1170,
+        "429958241011473092784"
+      ],
+      "analytics.most_volatile_stocks": [
+        15,
+        "-19010487403049370810"
+      ],
+      "analytics.required_metrics": [
+        388,
+        "272387069753285699754"
+      ],
+      "analytics.rolling_correlation": [
+        144480,
+        "-1062786704518203006216"
+      ],
+      "analytics.sector_correlation": [
+        27,
+        "-26086833394436490864"
+      ],
+      "analytics.volatility_by_regime": [
+        368,
+        "-62040059457748820570"
+      ],
+      "analytics.volatility_memory": [
+        279,
+        "-43190347497493756548"
+      ],
+      "dw.data_quality_metrics": [
+        34,
+        "-60353149740385056377"
+      ],
+      "dw.dim_date": [
+        129,
+        "58252083044724539931"
+      ],
+      "dw.dim_run": [
+        3,
+        "-2223527875258018907"
+      ],
+      "dw.dim_symbol": [
+        31,
+        "17593002613725447031"
+      ],
+      "dw.dim_time": [
+        390,
+        "-19333364475672471102"
+      ],
+      "dw.fact_bar_1m": [
+        4242126,
+        "8855702226554290724882"
+      ],
+      "dw.fact_bar_daily": [
+        10926,
+        "-743463694393854985702"
+      ],
+      "dw.fact_event": [
+        59,
+        "21145082429531908072"
+      ],
+      "dw.fact_rejected_record": [
+        35865,
+        "664541082131563779425"
+      ],
+      "dw.fact_vendor_daily": [
+        10831,
+        "-578994643651743538648"
+      ],
+      "dw.regime_ours": [
+        369,
+        "-154091124506197880803"
+      ],
+      "dw.run_certification": [
+        15,
+        "-26388810232910082180"
+      ],
+      "dw.run_daily_market": [
+        369,
+        "-15363052876690100726"
+      ],
+      "dw.source_file_catalog": [
+        9,
+        "5865033777981853672"
+      ],
+      "dw.symbol_daily_stats": [
+        10926,
+        "226846488571730484428"
+      ],
+      "dw.symbol_history": [
+        3,
+        "6445318811544944389"
+      ],
+      "dw.symbol_version": [
+        34,
+        "5920861798399847006"
+      ],
+      "stream.watermarked_record": [
+        1813,
+        "379449250189199089440"
+      ],
+      "stream.window_5m": [
+        360,
+        "46930821456981630888"
+      ]
+    },
+    "journal": {
+      "00fe3dbf70b1def39f44d68e5777995c257fa9669a412d108a8fbade905d0c83": "a20a81725ef8a6785ca0dd7a95c0abf029d418c7a8de23978ecd29dac2970f3d",
+      "0df41379b7c76eff7419a60fb9b98ac6dc96c96d5f7ba6140b65556ab6ab15a5": "8c90df8268ce03c76a62bb8e115fb4d852e30d926ab8707276f8977d9fa1d7bd",
+      "49c59c24a2446cde9154d3fa1e36b11a5066280c8150d176fb8f5ae40c41b383": "e3c3c65c2c21e654588d32828dc3ce631d88ecfced63dbec0b38c11b96ff5854",
+      "b7d1171b5dcc144d8434e6e3cf955dd88283e66a1c0054b10ad4967318fcf43e": "3fb5e433193af34d47a4c1a2b06fa3647ed3ed74b41f4c6b393f72b1c4be163c",
+      "da11d7d564cb8f686ac7bffc9e4240e931a2ad9623befd944c7a3c4d04fd1650": "5a9e806f107f01249a7ac9faede793ea36cd9e9f97c0bfafb503ff6872324a8b",
+      "dfc07c9b8123370688a2315affc42a3b88bd575a6a65730034158d819bbea4e6": "9708bbe27ca96906c96439527c829a8faaac66f2b9df4eab821d28f0241fc137"
+    }
+  },
+  "after": {
+    "tables": {
+      "analytics.certification_scorecard": [
+        15,
+        "-9764287869937491266"
+      ],
+      "analytics.completeness_and_rejects": [
+        95,
+        "34644977730394076111"
+      ],
+      "analytics.daily_ohlcv": [
+        10926,
+        "-978323099742342159545"
+      ],
+      "analytics.index_drops": [
+        15,
+        "1780323379954261372"
+      ],
+      "analytics.intraday_profile": [
+        1170,
+        "429958241011473092784"
+      ],
+      "analytics.most_volatile_stocks": [
+        15,
+        "-19010487403049370810"
+      ],
+      "analytics.required_metrics": [
+        388,
+        "272387069753285699754"
+      ],
+      "analytics.rolling_correlation": [
+        144480,
+        "-1062786704518203006216"
+      ],
+      "analytics.sector_correlation": [
+        27,
+        "-26086833394436490864"
+      ],
+      "analytics.volatility_by_regime": [
+        368,
+        "-62040059457748820570"
+      ],
+      "analytics.volatility_memory": [
+        279,
+        "-43190347497493756548"
+      ],
+      "dw.data_quality_metrics": [
+        34,
+        "-60353149740385056377"
+      ],
+      "dw.dim_date": [
+        129,
+        "58252083044724539931"
+      ],
+      "dw.dim_run": [
+        3,
+        "-2223527875258018907"
+      ],
+      "dw.dim_symbol": [
+        31,
+        "17593002613725447031"
+      ],
+      "dw.dim_time": [
+        390,
+        "-19333364475672471102"
+      ],
+      "dw.fact_bar_1m": [
+        4242126,
+        "8855702226554290724882"
+      ],
+      "dw.fact_bar_daily": [
+        10926,
+        "-743463694393854985702"
+      ],
+      "dw.fact_event": [
+        59,
+        "21145082429531908072"
+      ],
+      "dw.fact_rejected_record": [
+        35865,
+        "664541082131563779425"
+      ],
+      "dw.fact_vendor_daily": [
+        10831,
+        "-578994643651743538648"
+      ],
+      "dw.regime_ours": [
+        369,
+        "-154091124506197880803"
+      ],
+      "dw.run_certification": [
+        15,
+        "-26388810232910082180"
+      ],
+      "dw.run_daily_market": [
+        369,
+        "-15363052876690100726"
+      ],
+      "dw.source_file_catalog": [
+        9,
+        "5865033777981853672"
+      ],
+      "dw.symbol_daily_stats": [
+        10926,
+        "226846488571730484428"
+      ],
+      "dw.symbol_history": [
+        3,
+        "6445318811544944389"
+      ],
+      "dw.symbol_version": [
+        34,
+        "5920861798399847006"
+      ],
+      "stream.watermarked_record": [
+        1813,
+        "379449250189199089440"
+      ],
+      "stream.window_5m": [
+        360,
+        "46930821456981630888"
+      ]
+    },
+    "journal": {
+      "00fe3dbf70b1def39f44d68e5777995c257fa9669a412d108a8fbade905d0c83": "a20a81725ef8a6785ca0dd7a95c0abf029d418c7a8de23978ecd29dac2970f3d",
+      "0df41379b7c76eff7419a60fb9b98ac6dc96c96d5f7ba6140b65556ab6ab15a5": "8c90df8268ce03c76a62bb8e115fb4d852e30d926ab8707276f8977d9fa1d7bd",
+      "49c59c24a2446cde9154d3fa1e36b11a5066280c8150d176fb8f5ae40c41b383": "e3c3c65c2c21e654588d32828dc3ce631d88ecfced63dbec0b38c11b96ff5854",
+      "b7d1171b5dcc144d8434e6e3cf955dd88283e66a1c0054b10ad4967318fcf43e": "3fb5e433193af34d47a4c1a2b06fa3647ed3ed74b41f4c6b393f72b1c4be163c",
+      "da11d7d564cb8f686ac7bffc9e4240e931a2ad9623befd944c7a3c4d04fd1650": "5a9e806f107f01249a7ac9faede793ea36cd9e9f97c0bfafb503ff6872324a8b",
+      "dfc07c9b8123370688a2315affc42a3b88bd575a6a65730034158d819bbea4e6": "9708bbe27ca96906c96439527c829a8faaac66f2b9df4eab821d28f0241fc137"
+    }
+  },
+  "comparison": {
+    "tables_compared": 30,
+    "changed": [],
+    "missing": [],
+    "added": [],
+    "journal": {
+      "sessions_before": 6,
+      "sessions_after": 6,
+      "earlier_sessions_lost_or_changed": []
+    },
+    "identical": true
+  }
+}

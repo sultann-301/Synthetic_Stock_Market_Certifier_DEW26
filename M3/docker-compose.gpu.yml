@@ -1,0 +1,12 @@
+# Optional: run the agent's model (the ollama service, T8) on an NVIDIA GPU. It needs Docker Desktop with WSL 2 on
+# Windows, or the NVIDIA Container Toolkit on Linux. Without a GPU, leave this file out: the model runs on the CPU.
+#     docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile agent up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -148,9 +148,41 @@ services:
       retries: 5
       start_period: 30s
 
+  # Bonus 1 (T8): the local model behind the analyst agent, as in Lab 10. Behind the "agent" profile, so a plain
+  # `docker compose up -d` does not download it (about 5 GB with the model):
+  #     docker compose --profile agent up -d        (add -f docker-compose.gpu.yml on an NVIDIA machine)
+  ollama:
+    image: ollama/ollama:0.40.22
+    profiles: [agent]
+    ports:
+      - '127.0.0.1:11434:11434'
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ['CMD', 'ollama', 'list']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Downloads the agent's model once into the ollama_models volume, then exits: `docker compose logs -f pull-model`.
+  pull-model:
+    image: ollama/ollama:0.40.22
+    profiles: [agent]
+    entrypoint: ['ollama']
+    command: ['pull', '${MARKETSIM_AGENT_MODEL:-qwen2.5:3b}']
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    restart: 'no'
+    depends_on:
+      ollama:
+        condition: service_healthy
+
 volumes:
   pgdata:
   airflow_metadata:
   airflow_logs:
   pipeline_data:
   pipeline_output:
+  ollama_models:
