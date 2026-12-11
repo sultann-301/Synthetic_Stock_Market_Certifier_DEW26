@@ -40,6 +40,19 @@ The requirements include Streamlit and Altair for the dashboard, the official MC
 SDK with its development CLI, SQLGlot for SQL parsing, and the data/database libraries
 shared with M2. The `.venv` folder is ignored by Git.
 
+## Dashboard
+
+The M3 stack publishes its warehouse on `127.0.0.1:5436`, so the dashboard and MCP
+tools can reach it from `.venv`. The port listens on loopback only, and it differs
+from M1's 5434 and M2's 5435. Once the pipeline has run, start the dashboard from `M3/`:
+
+```powershell
+.\.venv\Scripts\streamlit run streamlit/app.py --server.address 127.0.0.1
+```
+
+See [streamlit/README.md](streamlit/README.md) for the pages, the filters and the
+`MARKETSIM_POSTGRES_URL` override.
+
 ## Airflow
 
 The pinned image is `apache/airflow:3.4.0-python3.11`. With Docker Desktop running:

@@ -11,6 +11,10 @@ x-airflow: &airflow
     AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api:8080/execution/
     # Shared by the API and task processes; this stack is for local coursework.
     AIRFLOW__API_AUTH__JWT_SECRET: marketsim-m3-local-development-signing-key-shared-by-scheduler-and-api
+    # One Fernet key for every Airflow container. Without it each container generates its own, so a Variable
+    # set from the CLI in one container cannot be decrypted by the API server that serves it to tasks, and
+    # the task silently gets the default. (The key is base64 of "marketsim-m3-local-dev-fernetkey".)
+    AIRFLOW__CORE__FERNET_KEY: bWFya2V0c2ltLW0zLWxvY2FsLWRldi1mZXJuZXRrZXk=
     AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: 'true'
     MARKETSIM_POSTGRES_DSN: postgresql://marketsim:marketsim@postgres:5432/marketsim
     POSTGRES_USER: marketsim
@@ -41,7 +45,10 @@ services:
     extends:
       file: ../M2/docker-compose.yml
       service: postgres
-    ports: !reset []
+    # Host access for the dashboard and MCP server run from M3/.venv: loopback only, and a port no other
+    # stack uses (M1 5434, M2 5435, labs 5433).
+    ports: !override
+      - '127.0.0.1:5436:5432'
     environment:
       POSTGRES_USER: marketsim
       POSTGRES_PASSWORD: marketsim

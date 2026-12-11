@@ -428,13 +428,33 @@ docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest disc
 
 Besides the run parameter `fail_warehouse_once`, the Airflow Variable `FAIL_ONCE` (`true`, `1` or `yes`)
 also makes the first `warehouse_load` attempt fail after writing rows. Unlike the parameter it is global:
-while it is set, every run's first warehouse attempt fails, so delete it after the demonstration:
+while it is set, every run's first warehouse attempt fails. The task reads it when `warehouse_load` starts,
+several minutes after the trigger, so delete it only once that task has finished:
 
 ```sh
 docker compose exec airflow-scheduler airflow variables set FAIL_ONCE true
 docker compose exec airflow-scheduler airflow dags trigger marketsim_pipeline
+# wait until warehouse_load has failed once and succeeded on its retry, then:
 docker compose exec airflow-scheduler airflow variables delete FAIL_ONCE
 ```
+
+Tasks receive Variables from the API server, which decrypts them with the Fernet key. All Airflow
+containers therefore share `AIRFLOW__CORE__FERNET_KEY` from the `x-airflow` block in `docker-compose.yml`.
+Before that key was added, each container generated its own. A Variable set from the scheduler's CLI then
+could not be decrypted by the API server ("Can't decrypt _val for key=FAIL_ONCE" in its log), and tasks
+silently got the default. To check the switch, read the `warehouse_load` task log: the first attempt says
+"Deliberate warehouse failure after writes, before commit". Do not rely on `airflow tasks render`. The CLI
+runs outside the task supervisor and never reads Variables from the metadata database, so it always
+renders `'false'` for the Variable.
+
+Checked on 11 December 2026 with a temporary probe DAG that used the same template, since deleted:
+
+| Case | Rendered value in the task |
+| --- | --- |
+| Variable `true` | `true` |
+| Variable `TRUE` | `true` |
+| Param only | `true` |
+| Neither | `false` |
 
 ## Final evidence
 
