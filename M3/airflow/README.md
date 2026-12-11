@@ -3,7 +3,7 @@
 The first checkpoint is implemented: the M3 Docker stack and the manually triggered
 `marketsim_readiness` DAG. The pipeline's Python environment and shared storage are
 also verified. The `marketsim_pipeline` DAG now connects
-`ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics -> dashboard_prep`.
+`ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics -> dashboard_prep -> checks`.
 
 ## Run the first checkpoint
 
@@ -19,6 +19,11 @@ the expanded stack. At 8 GB, repeated full runs could exhaust memory in the exis
 pandas cleaning stage after Spark warmed up, especially with another project's
 container running. Set this in Docker Desktop's Resources settings; changing the
 allocation restarts Docker. M3 continues to inherit M2's original Spark settings.
+
+In a fresh clone, create the git-ignored `M2/data/` folder first (`mkdir M2/data` from the repository
+root). The `pipeline_data` volume is mounted at `/work/M2/data`, inside the read-only `M2/` mount, and
+Docker cannot create that mount point itself: without the folder, `airflow-init` fails with
+`create mountpoint for /work/M2/data mount: ... read-only file system`.
 
 Use Docker Compose 2.24 or newer (the configuration uses `!reset` to remove inherited
 host ports). The first run builds the M3 Airflow image and the M2 Spark image.
@@ -135,10 +140,10 @@ and [Docker volumes](https://docs.docker.com/engine/storage/volumes/).
 
 ## Ingest and validate
 
-The manually triggered `marketsim_pipeline` DAG currently runs through dashboard preparation:
+The manually triggered `marketsim_pipeline` DAG runs through the final checks:
 
 ```text
-ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics -> dashboard_prep
+ingest -> validate -> clean_integrate -> warehouse_load -> stream_analytics -> metrics -> dashboard_prep -> checks
 ```
 
 `ingest` reuses M2's catalogue functions to check all nine required input files
@@ -200,6 +205,7 @@ docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py clean_integrate
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py warehouse_load
 docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py dashboard_prep
+docker compose exec airflow-scheduler /opt/marketsim/bin/python /work/M3/airflow/run_stage.py checks
 docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/tests -v
 ```
 
@@ -273,7 +279,7 @@ docker compose exec -w /work/M2/tests airflow-scheduler /opt/marketsim/bin/pytho
 
 Run this separately from active pipeline runs. It performs real loads against M3's
 warehouse and compares every warehouse table's row count and checksum. The final
-`checks` DAG task will reuse this test when the remaining stages are connected.
+`checks` DAG task runs this whole test file on every complete run (see below).
 
 ## Stream, analyse and compute metrics
 
@@ -336,7 +342,7 @@ continues to hold M3's generated files. Apply the Compose change with
 An end-to-end run checks that tasks work together: file paths, schemas, consumer
 progress and ordering can fail even when each task passed separately. It uses the
 same calculations and checks already present. Dashboard preparation and the final
-checks task will be added separately. Dashboard preparation is described below.
+checks task are described below.
 
 TaskGroup reference: [Airflow Task SDK](https://airflow.apache.org/docs/task-sdk/stable/api.html#airflow.sdk.TaskGroup).
 
@@ -374,6 +380,62 @@ docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest disc
 
 Run it while the DAG is idle; the next successful DAG run replaces its test marker.
 
+## Final checks: run twice inside the DAG
+
+`checks` is the DAG's last task. It proves that a complete second run leaves the warehouse unchanged:
+
+1. It snapshots every table in `dw`, `analytics` and `stream`: row count and checksum, using the same
+   expression as M2's `load.checksum` (`count(*)` and the sum of `hashtextextended(row::text, 0)`), read in
+   one `REPEATABLE READ` transaction. Checksums are strings, as in `warehouse_retry.json`.
+2. It runs M2's run-twice test file, `M2/tests/test_idempotent_load.py`, unchanged, in a child process, so
+   its pandas frames are released when it ends. The task fails if any test fails or errors, and also if any
+   is **skipped**: the test skips itself when PostgreSQL or the cleaned tables are missing, and a skip proves
+   nothing.
+3. It snapshots again. The test's own loads must leave every table exactly as the DAG left it.
+4. It compares that snapshot with the previous successful run's and fails on any change, naming each table
+   with its old and new row count and checksum.
+
+Two tables are left out of the comparison because they are meant to move:
+
+| Table | Why | What is checked instead |
+|---|---|---|
+| `dashboard.refresh_status` | Records each refresh's time (not in the compared schemas). | Nothing; `dashboard_prep` owns it. |
+| `stream.completed_session` | M2's Kafka recovery journal. Each replay adds one session per consumer group, keyed by that replay's offsets and stamped with `now()`. | Append-only: every earlier session must still be present with the same input hash. |
+
+The first complete run has nothing to compare with, so it passes and becomes the baseline. Only a passing
+run replaces the baseline. A retry of a run that already passed compares with the run before it, never with
+itself. The baseline lives in M3's output volume at `/work/M2/output/checks/latest_success.json`, beside
+every run's report in `checks/runs/`. `docker compose down -v` therefore resets it together with the
+warehouse, so the first run after a reset starts a new baseline.
+
+Each run's report and M2 test log are also copied to [`evidence/checks/`](evidence/checks/) through a
+writable bind mount (`./airflow/evidence/checks:/work/M3/evidence/checks`); the rest of `M3/airflow` stays
+read-only in the containers. If that folder cannot be written, the task logs a warning and still passes or
+fails on the comparison alone. A report contains the run ID and try number, the M2 test counts, the full
+snapshot, the run it was compared with, and every difference found.
+
+The task takes about seven minutes, almost all of it M2's eight tests (about 6½ minutes on an 8 GB
+Docker allocation), which load the full warehouse twice. Its unit tests
+use fake snapshots and need no database; the integration test checks, against the live warehouse, that the
+`dw` part of the snapshot equals M2's `load.snapshot` exactly:
+
+```sh
+docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/tests -v
+docker compose exec airflow-scheduler /opt/marketsim/bin/python -m unittest discover -s /work/M3/airflow/integration_tests -v
+```
+
+### A second retry switch: the `FAIL_ONCE` Variable
+
+Besides the run parameter `fail_warehouse_once`, the Airflow Variable `FAIL_ONCE` (`true`, `1` or `yes`)
+also makes the first `warehouse_load` attempt fail after writing rows. Unlike the parameter it is global:
+while it is set, every run's first warehouse attempt fails, so delete it after the demonstration:
+
+```sh
+docker compose exec airflow-scheduler airflow variables set FAIL_ONCE true
+docker compose exec airflow-scheduler airflow dags trigger marketsim_pipeline
+docker compose exec airflow-scheduler airflow variables delete FAIL_ONCE
+```
+
 ## Implementation order
 
 1. **Done:** add the M3 Docker Compose setup with Airflow, its metadata database, and the
@@ -385,13 +447,13 @@ Run it while the DAG is idle; the next successful DAG run replaces its test mark
    exchange saved files rather than the M2 runner's in-memory state dictionary.
    Streaming, analyses and metrics are connected. Pass data through files
    and tables, not XCom.
-4. Add the final checks task after dashboard preparation. The `stream_analytics`
+4. **Done:** the final checks task follows dashboard preparation. The `stream_analytics`
    TaskGroup now contains topic creation, replay through end-of-stream, consumption,
    analysis preparation, regime classification and Spark analyses in dependency order.
 5. **Warehouse retry verified:** the existing M2 run-twice test passed, and a deliberate
    warehouse-load failure rolled back before a successful automatic retry with the
-   same final results. Reuse the test in the final checks task and compare complete
-   pipeline runs once the remaining stages are connected.
+   same final results. The final checks task reuses the test and compares complete
+   pipeline runs.
 6. Save the successful DAG graph and retry evidence. Dashboard preparation must
    refresh its summaries and save the pipeline finish time for "data as of".
 
@@ -511,3 +573,19 @@ Review the [task states, freshness row and warehouse comparison](evidence/dashbo
 [dashboard task log](evidence/dashboard_prep_task.txt),
 [live refresh/rollback test](evidence/dashboard_prep_integration.txt), and
 [existing focused tests](evidence/dashboard_prep_tests.txt).
+
+The final checks task passed its run-twice proof on 11 December 2026, on a fresh M3 stack on Windows with
+Docker's default 8 GB allocation. Run `t1_run_twice_1` succeeded on every first attempt (about 18 minutes);
+its `checks` ran all eight M2 tests (none skipped), snapshotted 30 tables (17 in `dw`, 11 in `analytics`,
+2 in `stream`) and recorded them as the baseline. Run `t1_run_twice_2` also succeeded on every first
+attempt; its `checks` found all 30 tables identical to the first run's, row counts and checksums, while
+the stream journal grew from 2 to 4 sessions with none lost or changed. Then one marked row was inserted
+into `stream.window_5m` and the stage was run from the CLI as `t1_drift_demo`: it failed with
+`stream.window_5m [360, ...] -> [361, ...]` and kept `t1_run_twice_2` as the baseline. The row was deleted
+and the warehouse again matched that baseline. The 22 new unit tests and the 17 existing ones pass, as do
+the three live snapshot tests, which confirm that the `dw` part of the snapshot equals M2's `load.snapshot`.
+
+Review the [first run's snapshot](evidence/checks/t1_run_twice_1_d30ed4c0.json),
+[the second run's comparison](evidence/checks/t1_run_twice_2_45fc74eb.json),
+[the drift demonstration](evidence/checks/t1_drift_demo_ca325bf6.json), and each run's
+M2 test log beside it.

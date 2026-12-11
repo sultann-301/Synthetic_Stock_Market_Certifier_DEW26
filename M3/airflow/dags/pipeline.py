@@ -24,7 +24,11 @@ with DAG(
     clean_integrate = BashOperator(task_id="clean_integrate", bash_command=f"{RUNNER} clean_integrate", cwd="/work/M2")
     warehouse_load = BashOperator(
         task_id="warehouse_load", bash_command=f"{RUNNER} warehouse_load", cwd="/work/M2",
-        env={"MARKETSIM_FAIL_WAREHOUSE_ONCE": "{{ params.fail_warehouse_once | lower }}",
+        # Either switch fails the first attempt: the run's parameter, or the Airflow Variable FAIL_ONCE
+        # (global: while it is true, every run's first warehouse attempt fails; delete it afterwards).
+        env={"MARKETSIM_FAIL_WAREHOUSE_ONCE": "{{ (params.fail_warehouse_once or "
+                                              "var.value.get('FAIL_ONCE', 'false') | lower in ('true', '1', 'yes'))"
+                                              " | lower }}",
              "MARKETSIM_TRY_NUMBER": "{{ ti.try_number }}", "MARKETSIM_RUN_ID": "{{ run_id }}"},
         append_env=True,
     )
@@ -41,4 +45,12 @@ with DAG(
         task_id="dashboard_prep", bash_command=f"{RUNNER} dashboard_prep", cwd="/work/M2",
         env={"MARKETSIM_RUN_ID": "{{ run_id }}"}, append_env=True,
     )
-    ingest >> validate >> clean_integrate >> warehouse_load >> stream_analytics >> metrics >> dashboard_prep
+    # Last: M2's run-twice test, then every dw/analytics/stream table compared with the previous successful run.
+    checks = BashOperator(
+        task_id="checks", bash_command=f"{RUNNER} checks", cwd="/work/M2",
+        env={"MARKETSIM_RUN_ID": "{{ run_id }}", "MARKETSIM_TRY_NUMBER": "{{ ti.try_number }}",
+             "MARKETSIM_CHECKS_EVIDENCE": "/work/M3/evidence/checks"},
+        append_env=True,
+    )
+    (ingest >> validate >> clean_integrate >> warehouse_load >> stream_analytics >> metrics >> dashboard_prep
+     >> checks)

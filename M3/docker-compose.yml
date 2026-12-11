@@ -29,6 +29,8 @@ x-airflow: &airflow
     # Preserve access to M2's one-time evaluation evidence underneath M3's output mount.
     - ../M2/output:/work/M2_reference_output:ro
     - ./airflow:/work/M3/airflow:ro
+    # The checks task copies each run's snapshot and comparison here (writable; everything else stays read-only).
+    - ./airflow/evidence/checks:/work/M3/evidence/checks
     # M2's fixed output paths point to M3-owned storage inside these containers.
     - pipeline_data:/work/M2/data
     - pipeline_output:/work/M2/output

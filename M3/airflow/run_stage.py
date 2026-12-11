@@ -373,13 +373,19 @@ def dashboard_prep(raw_dir: Path, output_dir: Path) -> dict:
         engine.dispose()
 
 
+def checks(raw_dir: Path, output_dir: Path) -> dict:
+    import checks as final_checks
+
+    return final_checks.checks(output_dir)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     stages = {"ingest": ingest, "validate": validate, "clean_integrate": clean_integrate,
               "warehouse_load": warehouse_load, "stream_replay": stream_replay,
               "stream_consume": stream_consume, "prepare_analysis": prepare_analysis,
               "classify_regimes": classify_regimes, "spark_analyses": spark_analyses, "metrics": metrics,
-              "dashboard_prep": dashboard_prep}
+              "dashboard_prep": dashboard_prep, "checks": checks}
     parser.add_argument("stage", choices=stages)
     parser.add_argument("--raw-dir", type=Path, default=config.RAW_DIR)
     # Avoid defaulting to the submitted M2/output if this Docker runner is invoked on the host.

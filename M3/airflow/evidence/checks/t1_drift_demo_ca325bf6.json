@@ -1,0 +1,178 @@
+{
+  "stage": "checks",
+  "run_id": "t1_drift_demo",
+  "try_number": 1,
+  "status": "failed",
+  "problems": [
+    "the warehouse differs from successful run t1_run_twice_2: stream.window_5m [360, '46930821456981630888'] -> [361, '52973210415255354738']"
+  ],
+  "schemas": [
+    "dw",
+    "analytics",
+    "stream"
+  ],
+  "left_out": [
+    "dashboard.refresh_status",
+    "stream.completed_session (checked append-only)"
+  ],
+  "m2_run_twice": {
+    "test": "M2/tests/test_idempotent_load.py",
+    "returncode": 0,
+    "tests_run": 8,
+    "skipped": 0,
+    "failures": 0,
+    "errors": 0,
+    "unexpected_successes": 0,
+    "skip_reasons": [],
+    "passed": true
+  },
+  "m2_test_left_warehouse_unchanged": true,
+  "compared_with_run_id": "t1_run_twice_2",
+  "comparison": {
+    "tables_compared": 30,
+    "changed": [
+      {
+        "table": "stream.window_5m",
+        "before": [
+          360,
+          "46930821456981630888"
+        ],
+        "after": [
+          361,
+          "52973210415255354738"
+        ]
+      }
+    ],
+    "missing": [],
+    "added": [],
+    "journal": {
+      "sessions_before": 4,
+      "sessions_after": 4,
+      "earlier_sessions_lost_or_changed": []
+    },
+    "identical": false
+  },
+  "snapshot": {
+    "analytics.certification_scorecard": [
+      15,
+      "-9764287869937491266"
+    ],
+    "analytics.completeness_and_rejects": [
+      95,
+      "34644977730394076111"
+    ],
+    "analytics.daily_ohlcv": [
+      10926,
+      "-978323099742342159545"
+    ],
+    "analytics.index_drops": [
+      15,
+      "1780323379954261372"
+    ],
+    "analytics.intraday_profile": [
+      1170,
+      "429958241011473092784"
+    ],
+    "analytics.most_volatile_stocks": [
+      15,
+      "-19010487403049370810"
+    ],
+    "analytics.required_metrics": [
+      388,
+      "272387069753285699754"
+    ],
+    "analytics.rolling_correlation": [
+      144480,
+      "-1062786704518203006216"
+    ],
+    "analytics.sector_correlation": [
+      27,
+      "-26086833394436490864"
+    ],
+    "analytics.volatility_by_regime": [
+      368,
+      "-62040059457748820570"
+    ],
+    "analytics.volatility_memory": [
+      279,
+      "-43190347497493756548"
+    ],
+    "dw.data_quality_metrics": [
+      34,
+      "-60353149740385056377"
+    ],
+    "dw.dim_date": [
+      129,
+      "58252083044724539931"
+    ],
+    "dw.dim_run": [
+      3,
+      "-2223527875258018907"
+    ],
+    "dw.dim_symbol": [
+      31,
+      "17593002613725447031"
+    ],
+    "dw.dim_time": [
+      390,
+      "-19333364475672471102"
+    ],
+    "dw.fact_bar_1m": [
+      4242126,
+      "8855702226554290724882"
+    ],
+    "dw.fact_bar_daily": [
+      10926,
+      "-743463694393854985702"
+    ],
+    "dw.fact_event": [
+      59,
+      "21145082429531908072"
+    ],
+    "dw.fact_rejected_record": [
+      35865,
+      "664541082131563779425"
+    ],
+    "dw.fact_vendor_daily": [
+      10831,
+      "-578994643651743538648"
+    ],
+    "dw.regime_ours": [
+      369,
+      "-154091124506197880803"
+    ],
+    "dw.run_certification": [
+      15,
+      "-26388810232910082180"
+    ],
+    "dw.run_daily_market": [
+      369,
+      "-15363052876690100726"
+    ],
+    "dw.source_file_catalog": [
+      9,
+      "-44854592937169484224"
+    ],
+    "dw.symbol_daily_stats": [
+      10926,
+      "226846488571730484428"
+    ],
+    "dw.symbol_history": [
+      3,
+      "6445318811544944389"
+    ],
+    "dw.symbol_version": [
+      34,
+      "5920861798399847006"
+    ],
+    "stream.watermarked_record": [
+      1813,
+      "379449250189199089440"
+    ],
+    "stream.window_5m": [
+      361,
+      "52973210415255354738"
+    ]
+  },
+  "stream_sessions": 4
+}
