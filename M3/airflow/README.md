@@ -436,6 +436,47 @@ docker compose exec airflow-scheduler airflow dags trigger marketsim_pipeline
 docker compose exec airflow-scheduler airflow variables delete FAIL_ONCE
 ```
 
+## Final evidence
+
+This is the submitted evidence for the finished DAG, produced on 11 December 2026 from a clean stack
+(`docker compose down -v`, then `docker compose up -d`) on Windows with Docker's default 8 GB allocation.
+It supersedes the earlier `warehouse_retry*`, `warehouse_baseline.json` and `warehouse_run_twice.txt`
+evidence, which predates the stream and checks stages. Everything is in [`evidence/final/`](evidence/final/).
+
+| Run | Result | Duration |
+|---|---|---|
+| `t2_clean_1` | All 13 tasks succeeded on their first try; `checks` recorded the baseline. | 16 m 34 s |
+| `t2_clean_2` | All 13 tasks succeeded on their first try; `checks` found all 30 tables identical to `t2_clean_1`. | 16 m 10 s |
+| `t2_retry` (`fail_warehouse_once=true`) | `warehouse_load` try 1 failed on purpose after writing every fact, rolled back, and was retried automatically; try 2 and every later task succeeded. | 19 m 17 s |
+
+- **Graph view:** [the full run page](evidence/final/graph_view_t2_clean_2.png), with the run's state and
+  task list, and [a close-up of the graph](evidence/final/graph_view_t2_clean_2_graph.png), both with the
+  `stream_analytics` TaskGroup expanded and every task successful.
+- **Run twice:** `t2_clean_2`'s [checks report](evidence/checks/) compares 30 tables (17 `dw`, 11
+  `analytics`, 2 `stream`): none changed, none missing, none added; all 8 M2 run-twice tests passed,
+  none skipped. The stream journal grew from 2 to 4 sessions with none lost or changed.
+- **Fail and retry:** [try 1's log](evidence/final/retry_warehouse_load_try_1.log) ends with
+  "Deliberate warehouse failure after writes, before commit" after writing 4,240,455 minute bars, 10,926
+  daily bars, 10,831 vendor rows, 59 events and 35,723 rejects; its
+  [snapshot](evidence/final/retry_warehouse_load_try_1.json) shows all 17 `dw` tables back at their
+  pre-attempt row counts and checksums. [Try 2's log](evidence/final/retry_warehouse_load_try_2.log) exits
+  with code 0, and its [snapshot](evidence/final/retry_warehouse_load_try_2.json) equals the clean run's
+  for all 17 tables. The retry run's own `checks` then compared all 30 tables with `t2_clean_2`: identical.
+- **Summary:** [`final_evidence.json`](evidence/final/final_evidence.json) holds every task try of the three
+  runs (state, try number, times), the run-twice comparison, and the retry's row counts and checksums.
+
+To regenerate it, from `M3/` after the three runs (Node 22+ and Chrome or Edge on the host):
+
+```sh
+node airflow/graph_screenshot.mjs t2_clean_2 airflow/evidence/final/graph_view_t2_clean_2.png
+python airflow/collect_evidence.py t2_clean_1 t2_clean_2 t2_retry
+```
+
+`graph_screenshot.mjs` drives headless Chrome through its DevTools protocol (no packages): it opens the
+run, switches to the Graph view, presses **Expand all task groups** and **Fit View**, and saves the page and
+a close-up at twice the pixel density. `collect_evidence.py` reads task tries from Airflow's API on
+`localhost:8083`, and the logs and attempt snapshots through `docker compose exec`.
+
 ## Implementation order
 
 1. **Done:** add the M3 Docker Compose setup with Airflow, its metadata database, and the
@@ -454,7 +495,7 @@ docker compose exec airflow-scheduler airflow variables delete FAIL_ONCE
    warehouse-load failure rolled back before a successful automatic retry with the
    same final results. The final checks task reuses the test and compares complete
    pipeline runs.
-6. Save the successful DAG graph and retry evidence. Dashboard preparation must
+6. **Done:** save the successful DAG graph and retry evidence (see Final evidence). Dashboard preparation must
    refresh its summaries and save the pipeline finish time for "data as of".
 
 Start with one active pipeline run at a time to avoid competing warehouse writes

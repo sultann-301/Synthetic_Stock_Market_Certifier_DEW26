@@ -1,0 +1,427 @@
+{
+  "dag_id": "marketsim_pipeline",
+  "runs": {
+    "t2_clean_1": {
+      "state": "success",
+      "start_date": "2026-12-11T13:30:23.760142Z",
+      "end_date": "2026-12-11T13:46:57.650334Z",
+      "task_tries": [
+        {
+          "task_id": "ingest",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:30:24.113441Z",
+          "end_date": "2026-12-11T13:30:32.129468Z"
+        },
+        {
+          "task_id": "validate",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:30:33.172547Z",
+          "end_date": "2026-12-11T13:31:12.728915Z"
+        },
+        {
+          "task_id": "clean_integrate",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:31:13.192095Z",
+          "end_date": "2026-12-11T13:33:17.646562Z"
+        },
+        {
+          "task_id": "warehouse_load",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:33:18.342783Z",
+          "end_date": "2026-12-11T13:36:33.756303Z"
+        },
+        {
+          "task_id": "stream_analytics.create_topics",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:36:35.431102Z",
+          "end_date": "2026-12-11T13:36:36.586418Z"
+        },
+        {
+          "task_id": "stream_analytics.replay",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:36:36.980558Z",
+          "end_date": "2026-12-11T13:36:57.886692Z"
+        },
+        {
+          "task_id": "stream_analytics.consume",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:36:58.380417Z",
+          "end_date": "2026-12-11T13:38:29.060155Z"
+        },
+        {
+          "task_id": "stream_analytics.prepare_analysis",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:38:29.908793Z",
+          "end_date": "2026-12-11T13:38:50.117961Z"
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:38:50.370830Z",
+          "end_date": "2026-12-11T13:39:19.684278Z"
+        },
+        {
+          "task_id": "stream_analytics.spark_analyses",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:39:19.479362Z",
+          "end_date": "2026-12-11T13:39:48.921615Z"
+        },
+        {
+          "task_id": "metrics",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:39:49.473669Z",
+          "end_date": "2026-12-11T13:40:10.373049Z"
+        },
+        {
+          "task_id": "dashboard_prep",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:40:10.522226Z",
+          "end_date": "2026-12-11T13:40:21.123049Z"
+        },
+        {
+          "task_id": "checks",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:40:22.039943Z",
+          "end_date": "2026-12-11T13:46:57.356981Z"
+        }
+      ]
+    },
+    "t2_clean_2": {
+      "state": "success",
+      "start_date": "2026-12-11T13:47:56.661012Z",
+      "end_date": "2026-12-11T14:04:06.139351Z",
+      "task_tries": [
+        {
+          "task_id": "ingest",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:47:57.167549Z",
+          "end_date": "2026-12-11T13:47:59.475878Z"
+        },
+        {
+          "task_id": "validate",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:48:00.744058Z",
+          "end_date": "2026-12-11T13:48:43.002220Z"
+        },
+        {
+          "task_id": "clean_integrate",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:48:43.247160Z",
+          "end_date": "2026-12-11T13:50:34.514729Z"
+        },
+        {
+          "task_id": "warehouse_load",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:50:37.997779Z",
+          "end_date": "2026-12-11T13:54:23.352424Z"
+        },
+        {
+          "task_id": "stream_analytics.create_topics",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:54:24.728403Z",
+          "end_date": "2026-12-11T13:54:26.178183Z"
+        },
+        {
+          "task_id": "stream_analytics.replay",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:54:27.824066Z",
+          "end_date": "2026-12-11T13:54:49.260500Z"
+        },
+        {
+          "task_id": "stream_analytics.consume",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:54:49.487456Z",
+          "end_date": "2026-12-11T13:56:16.601198Z"
+        },
+        {
+          "task_id": "stream_analytics.prepare_analysis",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:56:17.006875Z",
+          "end_date": "2026-12-11T13:56:38.812877Z"
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:56:40.140014Z",
+          "end_date": "2026-12-11T13:57:06.267587Z"
+        },
+        {
+          "task_id": "stream_analytics.spark_analyses",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:57:07.084701Z",
+          "end_date": "2026-12-11T13:57:36.845619Z"
+        },
+        {
+          "task_id": "metrics",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:57:37.143987Z",
+          "end_date": "2026-12-11T13:57:58.261881Z"
+        },
+        {
+          "task_id": "dashboard_prep",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:57:59.272004Z",
+          "end_date": "2026-12-11T13:58:10.443813Z"
+        },
+        {
+          "task_id": "checks",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T13:58:11.501180Z",
+          "end_date": "2026-12-11T14:04:05.810119Z"
+        }
+      ]
+    },
+    "t2_retry": {
+      "state": "success",
+      "start_date": "2026-12-11T14:04:42.066944Z",
+      "end_date": "2026-12-11T14:23:59.359520Z",
+      "task_tries": [
+        {
+          "task_id": "ingest",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:04:42.753766Z",
+          "end_date": "2026-12-11T14:04:46.603506Z"
+        },
+        {
+          "task_id": "validate",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:04:47.221290Z",
+          "end_date": "2026-12-11T14:05:31.707071Z"
+        },
+        {
+          "task_id": "clean_integrate",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:05:32.169313Z",
+          "end_date": "2026-12-11T14:07:19.296091Z"
+        },
+        {
+          "task_id": "warehouse_load",
+          "try_number": 1,
+          "state": "failed",
+          "start_date": "2026-12-11T14:07:21.523767Z",
+          "end_date": "2026-12-11T14:10:49.648313Z"
+        },
+        {
+          "task_id": "warehouse_load",
+          "try_number": 2,
+          "state": "success",
+          "start_date": "2026-12-11T14:11:07.221639Z",
+          "end_date": "2026-12-11T14:14:23.466193Z"
+        },
+        {
+          "task_id": "stream_analytics.create_topics",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:14:26.304687Z",
+          "end_date": "2026-12-11T14:14:28.767055Z"
+        },
+        {
+          "task_id": "stream_analytics.replay",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:14:30.041926Z",
+          "end_date": "2026-12-11T14:14:51.286816Z"
+        },
+        {
+          "task_id": "stream_analytics.consume",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:14:51.635849Z",
+          "end_date": "2026-12-11T14:16:18.903756Z"
+        },
+        {
+          "task_id": "stream_analytics.prepare_analysis",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:16:19.208884Z",
+          "end_date": "2026-12-11T14:16:37.605247Z"
+        },
+        {
+          "task_id": "stream_analytics.classify_regimes",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:16:38.005545Z",
+          "end_date": "2026-12-11T14:17:07.609569Z"
+        },
+        {
+          "task_id": "stream_analytics.spark_analyses",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:17:07.872878Z",
+          "end_date": "2026-12-11T14:17:28.623292Z"
+        },
+        {
+          "task_id": "metrics",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:17:29.362671Z",
+          "end_date": "2026-12-11T14:17:49.168180Z"
+        },
+        {
+          "task_id": "dashboard_prep",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:17:49.394395Z",
+          "end_date": "2026-12-11T14:18:00.728996Z"
+        },
+        {
+          "task_id": "checks",
+          "try_number": 1,
+          "state": "success",
+          "start_date": "2026-12-11T14:18:00.656108Z",
+          "end_date": "2026-12-11T14:23:58.602897Z"
+        }
+      ]
+    }
+  },
+  "run_twice": {
+    "first_run": "t2_clean_1",
+    "second_run": "t2_clean_2",
+    "second_run_checks": "passed",
+    "compared_with": "t2_clean_1",
+    "tables_compared": 30,
+    "changed": [],
+    "missing": [],
+    "added": [],
+    "stream_journal": {
+      "sessions_before": 2,
+      "sessions_after": 4,
+      "earlier_sessions_lost_or_changed": []
+    },
+    "m2_run_twice_test": {
+      "test": "M2/tests/test_idempotent_load.py",
+      "returncode": 0,
+      "tests_run": 8,
+      "skipped": 0,
+      "failures": 0,
+      "errors": 0,
+      "unexpected_successes": 0,
+      "skip_reasons": [],
+      "passed": true
+    }
+  },
+  "retry": {
+    "run": "t2_retry",
+    "try_1": {
+      "status": "injected_failure",
+      "failure_requested": true,
+      "facts_written_before_failure": {
+        "fact_bar_1m": 4240455,
+        "fact_bar_daily": 10926,
+        "fact_vendor_daily": 10831,
+        "fact_event": 59,
+        "fact_rejected_record": 35723
+      },
+      "rolled_back_to_previous_counts_and_checksums": true
+    },
+    "try_2": {
+      "status": "passed",
+      "failure_requested": false
+    },
+    "dw_after_try_2_equals_clean_run": true,
+    "dw_tables": 17,
+    "checks_after_retry": "passed",
+    "checks_compared_with": "t2_clean_2",
+    "checks_tables_compared": 30,
+    "checks_changed": [],
+    "row_counts_and_checksums_after_try_2": {
+      "data_quality_metrics": [
+        34,
+        "-60353149740385056377"
+      ],
+      "dim_date": [
+        129,
+        "58252083044724539931"
+      ],
+      "dim_run": [
+        3,
+        "-2223527875258018907"
+      ],
+      "dim_symbol": [
+        31,
+        "17593002613725447031"
+      ],
+      "dim_time": [
+        390,
+        "-19333364475672471102"
+      ],
+      "fact_bar_1m": [
+        4242126,
+        "8855702226554290724882"
+      ],
+      "fact_bar_daily": [
+        10926,
+        "-743463694393854985702"
+      ],
+      "fact_event": [
+        59,
+        "21145082429531908072"
+      ],
+      "fact_rejected_record": [
+        35865,
+        "664541082131563779425"
+      ],
+      "fact_vendor_daily": [
+        10831,
+        "-578994643651743538648"
+      ],
+      "regime_ours": [
+        369,
+        "-154091124506197880803"
+      ],
+      "run_certification": [
+        15,
+        "-26388810232910082180"
+      ],
+      "run_daily_market": [
+        369,
+        "-15363052876690100726"
+      ],
+      "source_file_catalog": [
+        9,
+        "5865033777981853672"
+      ],
+      "symbol_daily_stats": [
+        10926,
+        "226846488571730484428"
+      ],
+      "symbol_history": [
+        3,
+        "6445318811544944389"
+      ],
+      "symbol_version": [
+        34,
+        "5920861798399847006"
+      ]
+    }
+  }
+}

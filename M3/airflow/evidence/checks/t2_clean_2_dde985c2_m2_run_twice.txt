@@ -1,0 +1,16 @@
+test_counts (test_idempotent_load.TestFactRows.test_counts) ... ok
+test_each_daily_bar_carries_the_vendor_verdict (test_idempotent_load.TestFactRows.test_each_daily_bar_carries_the_vendor_verdict) ... ok
+test_every_row_names_its_batch_source (test_idempotent_load.TestFactRows.test_every_row_names_its_batch_source) ... ok
+test_the_three_rejected_events_are_left_out (test_idempotent_load.TestFactRows.test_the_three_rejected_events_are_left_out) ... ok
+test_a_failed_load_changes_nothing (test_idempotent_load.TestRunTwice.test_a_failed_load_changes_nothing)
+A bad row anywhere undoes the whole load, even after every old bar was already removed. ... ok
+test_every_link_holds_and_every_row_names_its_source (test_idempotent_load.TestRunTwice.test_every_link_holds_and_every_row_names_its_source) ... ok
+test_loading_twice_changes_nothing (test_idempotent_load.TestRunTwice.test_loading_twice_changes_nothing)
+The brief's test: load again, and every table's row count and checksum stay the same. ... ok
+test_the_batch_replaces_only_its_own_slice (test_idempotent_load.TestRunTwice.test_the_batch_replaces_only_its_own_slice)
+A stream row (T13) survives a batch load; a batch row no longer in the source leaves. ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 337.191s
+
+OK
