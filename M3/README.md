@@ -10,47 +10,47 @@ runs in one Docker Compose stack, except the MCP server and the agent, which run
 flowchart TB
     subgraph SRC["1 · Course pack: M1/data/raw (read-only)"]
         direction LR
-        RAW["bars_1m.parquet · events.json · sim_runs.json · symbols.csv · symbol_history.csv<br/>exchange_calendar.csv · vendor_daily.csv · regime_labels.csv · SHA256SUMS"]
-        SB["stream_bars.json<br/>(replayed to Kafka)"]
+        RAW["bars_1m.parquet<br/>events.json<br/>sim_runs.json<br/>symbols.csv<br/>+ 5 more files"]
+        SB["stream_bars.json<br/>(for Kafka)"]
     end
 
-    subgraph AF["2 · Airflow 3.4 · DAG marketsim_pipeline · each task runs airflow/run_stage.py, which calls the M1/M2 functions"]
+    subgraph AF["2 · Airflow 3.4 · DAG marketsim_pipeline · every task runs run_stage.py → M1/M2 code"]
         direction LR
-        ING["ingest"] --> VAL["validate"] --> CI["clean_integrate"] --> WL["warehouse_load<br/>retries 2 × 10 s<br/>FAIL_ONCE retry test"]
+        ING["ingest"] --> VAL["validate"] --> CI["clean_integrate"] --> WL["warehouse_load<br/>retries 2 × 10 s<br/>FAIL_ONCE test"]
         WL --> SA
-        subgraph SA["TaskGroup stream_analytics"]
+        subgraph SA["stream_analytics"]
             direction TB
             CT["create_topics"] --> RP["replay"] --> CO["consume"] --> PA["prepare_analysis"] --> CR["classify_regimes"] --> SP["spark_analyses"]
         end
-        SA --> MET["metrics"] --> DP["dashboard_prep"] --> CHK["checks<br/>M2 run-twice test<br/>+ table checksums"]
+        SA --> MET["metrics"] --> DP["dashboard_prep"] --> CHK["checks<br/>run-twice test<br/>+ checksums"]
     end
 
     subgraph STORE["3 · Storage and engines (docker compose)"]
         direction LR
-        FILES[("Files between tasks<br/>volumes pipeline_data, pipeline_output<br/>catalogue, quarantine, curated Parquet lake")]
-        KAFKA[["Kafka<br/>marketsim.bars / .curated / .rejected<br/>written by replay, read by consume"]]
-        SPARK[["Spark Connect sc://spark:15002<br/>reads the Parquet lake read-only<br/>runs spark_analyses"]]
-        PG[("PostgreSQL warehouse 127.0.0.1:5436<br/>dw · analytics · stream · dashboard<br/>written by warehouse_load, consume, classify_regimes,<br/>spark_analyses, metrics, dashboard_prep")]
-        EV["airflow/evidence/checks/<br/>written by checks"]
+        FILES[("Task files<br/>2 volumes<br/>curated Parquet")]
+        KAFKA[["Kafka<br/>marketsim.bars<br/>replay → consume"]]
+        SPARK[["Spark Connect<br/>:15002<br/>spark_analyses"]]
+        PG[("PostgreSQL :5436<br/>dw · analytics<br/>stream<br/>dashboard")]
+        EV["evidence/checks/<br/>from checks"]
         FILES --> SPARK -- "analytics.*" --> PG
-        KAFKA --> PG
+        KAFKA -- "stream.*" --> PG
     end
 
     subgraph USE["4 · Readers of the warehouse"]
         direction LR
-        DASH["Streamlit dashboard<br/>compose service dashboard, :8501<br/>read-only sessions, st.cache_data"]
-        MCP["MCP server mcp/server.py (stdio)<br/>list_tables · describe_table · run_query<br/>sqlglot guard · role marketsim_reader<br/>200-row cap · 5 s timeout"]
-        LOG["mcp/logs/calls.jsonl"]
-        AGENT["Analyst agent mcp/agent.py<br/>+ eval set mcp/evals/"]
-        OLLAMA["Ollama qwen2.5:3b, :11434<br/>compose profile agent"]
+        DASH["Streamlit<br/>dashboard :8501<br/>read-only"]
+        MCP["MCP server<br/>3 tools<br/>sqlglot guard<br/>read-only role<br/>200 rows · 5 s"]
+        LOG["calls.jsonl<br/>call log"]
+        AGENT["Analyst agent<br/>+ eval set"]
+        OLLAMA["Ollama :11434<br/>qwen2.5:3b"]
         MCP --> LOG
-        AGENT <-- "MCP tools" --> MCP
-        AGENT <-- "chat API" --> OLLAMA
+        AGENT <-- "MCP" --> MCP
+        AGENT <-- "chat" --> OLLAMA
     end
 
-    SRC -- "ingest reads the files; replay reads stream_bars.json" --> AF
-    AF -- "files, Kafka records, Spark jobs, warehouse loads (no XCom)" --> STORE
-    STORE -- "read-only connections" --> USE
+    SRC -- "read by tasks" --> AF
+    AF -- "files, loads" --> STORE
+    STORE -- "read-only" --> USE
 ```
 
 The source of this diagram is [`docs/architecture.mmd`](docs/architecture.mmd). How it maps to the code:
@@ -59,6 +59,12 @@ The source of this diagram is [`docs/architecture.mmd`](docs/architecture.mmd). 
   [`airflow/run_stage.py <stage>`](airflow/run_stage.py) in the pipeline's own Python environment. That script
   calls the existing M1 and M2 functions, which are mounted read-only. Tasks hand data to each other through
   files in two Docker volumes and through warehouse tables, never through XCom.
+- **Who writes what:** `warehouse_load` loads the `dw` dimensions and facts in one transaction; `replay`
+  sends `stream_bars.json` to Kafka and `consume` writes it to `dw.fact_bar_1m` and `stream.*`;
+  `prepare_analysis` writes the curated Parquet lake that Spark reads read-only; `classify_regimes` writes
+  `dw.regime_ours`; `spark_analyses` writes `analytics.*` through Spark Connect; `metrics` writes
+  `analytics.required_metrics`; `dashboard_prep` refreshes the `dw` summaries and `dashboard.refresh_status`
+  ("data as of"); `checks` writes its snapshots to `airflow/evidence/checks/`.
 - **Services** (all in [`docker-compose.yml`](docker-compose.yml)):
   - `postgres`, `kafka` and `spark` reuse M2's definitions;
   - `airflow-db`, `airflow-init`, `airflow-api`, `airflow-scheduler` and `airflow-dag-processor` run Airflow;
