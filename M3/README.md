@@ -11,7 +11,7 @@ flowchart TB
     subgraph SRC["1 · Course pack: M1/data/raw (read-only)"]
         direction LR
         RAW["bars_1m.parquet<br/>events.json<br/>sim_runs.json<br/>symbols.csv<br/>+ 5 more files"]
-        SB["stream_bars.json<br/>(for Kafka)"]
+        SB["stream_bars<br/>.json (Kafka)"]
     end
 
     subgraph AF["2 · Airflow 3.4 · DAG marketsim_pipeline · every task runs run_stage.py → M1/M2 code"]
@@ -28,9 +28,9 @@ flowchart TB
     subgraph STORE["3 · Storage and engines (docker compose)"]
         direction LR
         FILES[("Task files<br/>2 volumes<br/>curated Parquet")]
-        KAFKA[["Kafka<br/>marketsim.bars<br/>replay → consume"]]
+        KAFKA[["Kafka<br/>marketsim.bars<br/>replay →<br/>consume"]]
         SPARK[["Spark Connect<br/>:15002<br/>spark_analyses"]]
-        PG[("PostgreSQL :5436<br/>dw · analytics<br/>stream<br/>dashboard")]
+        PG[("PostgreSQL<br/>:5436<br/>dw · analytics<br/>stream<br/>dashboard")]
         EV["evidence/checks/<br/>from checks"]
         FILES --> SPARK -- "analytics.*" --> PG
         KAFKA -- "stream.*" --> PG
