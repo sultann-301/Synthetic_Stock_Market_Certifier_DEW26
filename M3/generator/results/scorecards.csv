@@ -1,0 +1,7 @@
+generator,stylized_fact,measure,value,threshold,rule,observations,passed
+generator,volatility_clustering,lag-1 autocorrelation of |daily log return|,0.037038,0.0327737,passes above,2519,True
+generator,fat_tails,excess kurtosis of daily log returns,37.1063,0.160526,passes above,2520,True
+generator,leverage_effect,"corr(today's return, tomorrow's |return|)",0.0121629,-0.0327737,passes below,2519,False
+broken,volatility_clustering,lag-1 autocorrelation of |daily log return|,-0.0335405,0.0327737,passes above,2519,False
+broken,fat_tails,excess kurtosis of daily log returns,-0.0831945,0.160526,passes above,2520,False
+broken,leverage_effect,"corr(today's return, tomorrow's |return|)",0.0180248,-0.0327737,passes below,2519,False

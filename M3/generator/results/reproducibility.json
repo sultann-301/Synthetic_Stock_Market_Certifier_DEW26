@@ -1,0 +1,9 @@
+{
+  "seed": 8522640,
+  "sha256_first": "b763d66e6aa58696d141414dcac9944b1f52666c49b90b2a00f21a0cf811e535",
+  "sha256_again": "b763d66e6aa58696d141414dcac9944b1f52666c49b90b2a00f21a0cf811e535",
+  "sha256_seed_plus_1": "c40d31042f4010f2b615a492c5863700758c33a635492b013980ccd5e5703d4c",
+  "same_seed_identical": true,
+  "different_seed_differs": true,
+  "broken_same_seed_identical": true
+}

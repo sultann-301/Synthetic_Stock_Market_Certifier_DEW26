@@ -162,6 +162,7 @@ M3/
   airflow/            DAG, stage runner, checks task, Airflow image, orchestration evidence
   streamlit/          dashboard app, pages, headless check, screenshots, dashboard image
   mcp/                MCP server, SQL guard, reader role, guard demo, agent, eval set, call logs
+  generator/          Bonus 2: a seeded market generator, a broken one, and their certification
   docs/               architecture diagram source
   docker-compose.yml  the whole stack; docker-compose.gpu.yml adds a GPU to Ollama
   requirements.txt    the host environment for the dashboard, MCP server and agent
@@ -200,3 +201,4 @@ The headless check and the screenshot script run the same way:
 | Its call log and the guard demonstration | [`mcp/logs/calls.jsonl`](mcp/logs/calls.jsonl), [`mcp/logs/guard_demo.txt`](mcp/logs/guard_demo.txt) |
 | Bonus 1: eval set with gold SQL, answers, pass rate, failure tags | [`mcp/evals/cases.json`](mcp/evals/cases.json), [`mcp/evals/results/qwen2.5-3b/report.md`](mcp/evals/results/qwen2.5-3b/report.md) |
 | Architecture diagram and run instructions | this README; diagram source [`docs/architecture.mmd`](docs/architecture.mmd) |
+| Bonus 2: certify a generator: real and broken generator, scorecards, verdicts, seed proof | [`generator/`](generator/README.md): [`generator.py`](generator/generator.py), [`results/`](generator/results/), [`tests/`](generator/tests/test_generator.py) |
