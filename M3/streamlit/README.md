@@ -7,6 +7,10 @@ timeout.
 
 ## Run it
 
+`docker compose up -d` in `M3/` starts the dashboard as the `dashboard` service at http://127.0.0.1:8501. It is
+built from `streamlit/Dockerfile` and reads the warehouse over the Compose network. The steps below run the same
+app from `.venv` instead; stop the service first (`docker compose stop dashboard`), because both use port 8501.
+
 Start the M3 stack and let the pipeline finish once (`cd M3; docker compose up -d`).
 The stack publishes its warehouse on `127.0.0.1:5436`, which is the dashboard's
 default. Then, from `M3/`:

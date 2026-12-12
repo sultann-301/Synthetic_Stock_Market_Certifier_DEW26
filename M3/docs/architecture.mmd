@@ -1,0 +1,56 @@
+%% MarketSim M3 architecture. The same diagram is embedded in M3/README.md, where GitHub renders it.
+%% To export an image: npx -y @mermaid-js/mermaid-cli -i docs/architecture.mmd -o architecture.png, or paste it into
+%% https://mermaid.live.
+flowchart LR
+    subgraph SRC["Course pack: M1/data/raw (read-only)"]
+        RAW["bars_1m.parquet · events.json · sim_runs.json<br/>symbols.csv · symbol_history.csv · exchange_calendar.csv<br/>vendor_daily.csv · regime_labels.csv · SHA256SUMS"]
+        SB["stream_bars.json"]
+    end
+
+    subgraph AF["Airflow 3.4 (docker compose): DAG marketsim_pipeline, each task runs airflow/run_stage.py, which calls the M1/M2 functions"]
+        direction LR
+        ING["ingest"] --> VAL["validate"] --> CI["clean_integrate"] --> WL["warehouse_load<br/>(retries 2 × 10 s,<br/>FAIL_ONCE retry test)"]
+        WL --> SA
+        subgraph SA["TaskGroup stream_analytics"]
+            direction LR
+            CT["create_topics"] --> RP["replay"] --> CO["consume"] --> PA["prepare_analysis"] --> CR["classify_regimes"] --> SP["spark_analyses"]
+        end
+        SA --> MET["metrics"] --> DP["dashboard_prep"] --> CHK["checks<br/>(M2 run-twice test +<br/>table checksums)"]
+    end
+
+    FILES[("Files between tasks<br/>volumes pipeline_data, pipeline_output:<br/>catalogue, validation report, quarantine,<br/>curated Parquet lake")]
+    KAFKA[["Kafka<br/>marketsim.bars / .curated / .rejected"]]
+    SPARK[["Spark Connect<br/>sc://spark:15002"]]
+    PG[("PostgreSQL warehouse 'marketsim'<br/>127.0.0.1:5436<br/>schemas dw · analytics · stream · dashboard")]
+    EV["airflow/evidence/checks/<br/>snapshots and comparisons"]
+
+    RAW --> ING
+    SB --> RP
+    CI -. "writes" .-> FILES
+    FILES -. "reads" .-> WL
+    WL -- "dims + facts, one transaction" --> PG
+    CT & RP --> KAFKA
+    KAFKA --> CO
+    CO -- "dw.fact_bar_1m, stream.*" --> PG
+    PA -- "Parquet lake" --> FILES
+    FILES -. "read-only mount" .-> SPARK
+    SP --> SPARK
+    SPARK -- "JDBC: analytics.*" --> PG
+    CR -- "dw.regime_ours" --> PG
+    MET -- "analytics.required_metrics" --> PG
+    DP -- "dw summaries,<br/>dashboard.refresh_status (data as of)" --> PG
+    CHK --> EV
+
+    subgraph USE["Read the warehouse"]
+        DASH["Streamlit dashboard<br/>service 'dashboard', :8501<br/>read-only sessions, st.cache_data"]
+        MCP["MCP server mcp/server.py (stdio)<br/>list_tables · describe_table · run_query<br/>sqlglot guard · role marketsim_reader<br/>200-row cap · 5 s timeout"]
+        LOG["mcp/logs/calls.jsonl"]
+        AGENT["Analyst agent mcp/agent.py<br/>+ eval set mcp/evals/"]
+        OLLAMA["Ollama qwen2.5:3b, :11434<br/>(compose profile 'agent')"]
+    end
+
+    PG -- "read-only" --> DASH
+    PG -- "read-only role" --> MCP
+    MCP --> LOG
+    AGENT <-- "MCP tools" --> MCP
+    AGENT <-- "chat API" --> OLLAMA

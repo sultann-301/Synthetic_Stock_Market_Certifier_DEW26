@@ -1,0 +1,6 @@
+**
+!requirements.txt
+!streamlit/
+streamlit/screenshots/
+streamlit/tests/
+**/__pycache__/
