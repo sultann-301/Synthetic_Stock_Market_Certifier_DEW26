@@ -26,6 +26,12 @@ else:
     stamp = refreshed["data_as_of"].tz_convert("UTC").strftime("%d %b %Y, %H:%M UTC")
     st.caption(f":material/schedule: Data as of **{stamp}**, from Airflow run `{refreshed['dag_run_id']}`")
 
+if not db.pipeline_loaded():
+    st.info("The warehouse has no pipeline results yet. Trigger `marketsim_pipeline` in Airflow "
+            "(http://localhost:8083) and reload this page once the run has finished; a first run takes about "
+            "15 to 20 minutes.", icon=":material/hourglass_empty:")
+    st.stop()
+
 st.session_state.filters = filters.sidebar()
 
 page = st.navigation([

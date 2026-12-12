@@ -115,9 +115,8 @@ its six tasks. The run is finished when `checks` is green. To prove idempotence,
 its `checks` task fails if any table in `dw`, `analytics` or `stream` differs from the first run.
 
 **4. Open the dashboard** at <http://127.0.0.1:8501>. Every page shows **Data as of** with the time the
-`dashboard_prep` task finished. Open it once the DAG run has succeeded. Before that, the warehouse is empty and
-the pages show errors or empty states. Their cached results last up to ten minutes: if you opened the dashboard
-too early, choose **Clear cache** from the app menu (⋮) and rerun.
+`dashboard_prep` task finished. Before the first DAG run, the dashboard says that the warehouse has no pipeline
+results yet: reload it once the run has succeeded.
 
 **5. Run the MCP server and the guard demo.** These need the local Python environment:
 

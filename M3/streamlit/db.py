@@ -37,12 +37,25 @@ def query(sql: str, params: dict | None = None) -> pd.DataFrame:
 
 def data_as_of():
     """The last successful dashboard_prep refresh, or None before the first one (or on M2's warehouse,
-    which has no dashboard schema)."""
-    exists = query("SELECT to_regclass('dashboard.refresh_status') IS NOT NULL AS present")
-    if not exists["present"].iloc[0]:
+    which has no dashboard schema). Never cached: one cheap row, so a finished DAG run shows at once."""
+    with engine().connect() as connection:
+        if connection.exec_driver_sql("SELECT to_regclass('dashboard.refresh_status')").scalar() is None:
+            return None
+        row = connection.exec_driver_sql(
+            "SELECT data_as_of, dag_run_id FROM dashboard.refresh_status WHERE singleton").mappings().first()
+    if row is None:
         return None
-    rows = query("SELECT data_as_of, dag_run_id FROM dashboard.refresh_status WHERE singleton")
-    return None if rows.empty else rows.iloc[0]
+    return {"data_as_of": pd.Timestamp(row["data_as_of"]), "dag_run_id": row["dag_run_id"]}
+
+
+def pipeline_loaded() -> bool:
+    """Whether the pipeline has loaded the warehouse far enough for the pages: the runs, and the certification
+    scorecard. False on a fresh stack before its first DAG run. Never cached, like data_as_of()."""
+    with engine().connect() as connection:
+        present = connection.exec_driver_sql(
+            "SELECT to_regclass('dw.dim_run') IS NOT NULL "
+            "AND to_regclass('analytics.certification_scorecard') IS NOT NULL").scalar()
+        return bool(present) and connection.exec_driver_sql("SELECT EXISTS (SELECT 1 FROM dw.dim_run)").scalar()
 
 
 def reachable() -> str | None:
